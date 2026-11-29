@@ -1,39 +1,8 @@
 "use strict";
 
-//convert text into numbers for seed
-Math.hash = s => {
-    let h = 9
-    for (let i = 0; i < s.length;) h = Math.imul(h ^ s.charCodeAt(i++), 9 ** 9);
-    return h ^ h >>> 9
-}
-
-document.getElementById("seed").placeholder = Math.initialSeed = String(Math.floor(Date.now() % 100000))
-Math.seed = Math.abs(Math.hash(Math.initialSeed)) //update randomizer seed in case the player changed it
-Math.seededRandom = function (min = 0, max = 1) { // in order to work 'Math.seed' must NOT be undefined
-    Math.seed = (Math.seed * 9301 + 49297) % 233280;
-    return min + Math.seed / 233280 * (max - min);
-}
-//Math.seed is set to document.getElementById("seed").value in level.populate level at the start of runs
-// console.log(Math.seed)
-
-
-function seededShuffle(array) {
-    let currentIndex = array.length,
-        temporaryValue,
-        randomIndex;
-    // While there remain elements
-    while (0 !== currentIndex) {
-        // Pick a remaining element...
-        // randomIndex = Math.floor(Math.random() * currentIndex);
-        randomIndex = Math.floor(Math.seededRandom(0, currentIndex)) //Math.floor(Math.random() * currentIndex);
-        currentIndex -= 1;
-        // And swap it with the current element.
-        temporaryValue = array[currentIndex];
-        array[currentIndex] = array[randomIndex];
-        array[randomIndex] = temporaryValue;
-    }
-    return array;
-}
+//seedRng, Math.hash, Math.seededRandom, and seededShuffle live in js/seed.js
+document.getElementById("seed").placeholder = Math.initialSeed = String(Math.floor(Date.now() % 100000));
+seedRng.init(Math.initialSeed);
 function vertexCollision(v1, v1End, domains, minHitDistance2 = 0) {  //= [map, body, [playerBody, playerHead]]     //m.isCloak ? [map, body] : [map, body, [playerBody, playerHead]]
     let best = { x: null, y: null, dist2: Infinity, who: null, v1: null, v2: null };
     const rayX = v1End.x - v1.x;
@@ -42,24 +11,27 @@ function vertexCollision(v1, v1End, domains, minHitDistance2 = 0) {  //= [map, b
     const rayMaxX = v1.x > v1End.x ? v1.x : v1End.x;
     const rayMinY = v1.y < v1End.y ? v1.y : v1End.y;
     const rayMaxY = v1.y > v1End.y ? v1.y : v1End.y;
-    for (let j = 0; j < domains.length; j++) {
-        let domain = domains[j]
+    for (let d = 0; d < domains.length; d++) {
+        const domain = domains[d];
         for (let i = 0; i < domain.length; ++i) {
             const bounds = domain[i].bounds;
             if (rayMaxX < bounds.min.x || bounds.max.x < rayMinX || rayMaxY < bounds.min.y || bounds.max.y < rayMinY) continue;
             if (domain[i].mob && !domain[i].alive) continue;
-            let vertices = domain[i].vertices;
-            const len = vertices.length - 1;
-            for (let j = 0; j < len; j++) {
-                const edgeX = vertices[j + 1].x - vertices[j].x;
-                const edgeY = vertices[j + 1].y - vertices[j].y;
+            const vertices = domain[i].vertices;
+            const count = vertices.length;
+            for (let j = 0; j < count; j++) {
+                const p1 = vertices[j];
+                const p2 = vertices[j + 1 < count ? j + 1 : 0];
+                const edgeX = p2.x - p1.x;
+                const edgeY = p2.y - p1.y;
                 const denominator = edgeY * rayX - edgeX * rayY;
                 if (denominator !== 0) {
-                    const offsetY = v1.y - vertices[j].y;
-                    const offsetX = v1.x - vertices[j].x;
+                    const offsetY = v1.y - p1.y;
+                    const offsetX = v1.x - p1.x;
                     const a = (edgeX * offsetY - edgeY * offsetX) / denominator;
                     const b = (rayX * offsetY - rayY * offsetX) / denominator;
-                    if (!(a > 0 && a < 1 && b > 0 && b < 1)) continue;
+                    //Edges include their corners. At equal distance the first edge supplies the reflection.
+                    if (!(a > 0 && a < 1 && b >= 0 && b <= 1)) continue;
                     const x = v1.x + a * rayX;
                     const y = v1.y + a * rayY;
                     const dx = v1.x - x;
@@ -71,34 +43,8 @@ function vertexCollision(v1, v1End, domains, minHitDistance2 = 0) {  //= [map, b
                             y: y,
                             dist2: dist2,
                             who: domain[i],
-                            v1: vertices[j],
-                            v2: vertices[j + 1]
-                        };
-                    }
-                }
-            }
-            const edgeX = vertices[len].x - vertices[0].x;
-            const edgeY = vertices[len].y - vertices[0].y;
-            const denominator = edgeY * rayX - edgeX * rayY;
-            if (denominator !== 0) {
-                const offsetY = v1.y - vertices[0].y;
-                const offsetX = v1.x - vertices[0].x;
-                const a = (edgeX * offsetY - edgeY * offsetX) / denominator;
-                const b = (rayX * offsetY - rayY * offsetX) / denominator;
-                if (a > 0 && a < 1 && b > 0 && b < 1) {
-                    const x = v1.x + a * rayX;
-                    const y = v1.y + a * rayY;
-                    const dx = v1.x - x;
-                    const dy = v1.y - y;
-                    const dist2 = dx * dx + dy * dy;
-                    if (dist2 >= minHitDistance2 && dist2 < best.dist2) {
-                        best = {
-                            x: x,
-                            y: y,
-                            dist2: dist2,
-                            who: domain[i],
-                            v1: vertices[0],
-                            v2: vertices[len]
+                            v1: p1,
+                            v2: p2
                         };
                     }
                 }
@@ -405,7 +351,7 @@ ${fullscreenRow}
             <br>
             <br> ${level.levelAnnounce()}
             <span style="float: right;">position (${player.position.x.toFixed(0)}, ${player.position.y.toFixed(0)})</span>
-            <br>seed ${Math.initialSeed}
+            <br>seed ${seedRng.escape(Math.initialSeed)}${seedRng.worldCount ? ` #${seedRng.worldCount}` : ""} <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.copySeed(Math.initialSeed, this)" title="copy seed">copy</button>
             <span style="float: right;">mouse (${simulation.mouseInGame.x.toFixed(0)}, ${simulation.mouseInGame.y.toFixed(0)})</span>
             <br>cycles ${m.cycle - 600}
             <span style="float: right;">velocity (${player.velocity.x.toFixed(2)}, ${player.velocity.y.toFixed(2)})</span>
@@ -1048,12 +994,14 @@ async function openExperimentMenu() {
     document.getElementById("community-button").style.display = "none";
     document.getElementById("start-button").style.display = "none";
     document.getElementById("level-editor-splash-button").style.display = "none";
+    document.getElementById("tutorial-button").style.display = "none";
     const el = document.getElementById("experiment-grid")
     el.style.display = "grid"
     document.body.style.overflowY = "scroll";
     document.body.style.overflowX = "hidden";
     document.getElementById("info").style.display = 'none'
     levelPoolMenu.close()
+    seedRng.closeInspector()
     await build.reset();
 
 }
@@ -1113,21 +1061,25 @@ const input = {
         previousGun: "KeyQ",
         testing: "KeyT"
     },
+    defaultKey: Object.freeze({
+        fire: "KeyF",
+        field: "Space",
+        up: "KeyW", // jump
+        down: "KeyS", // crouch
+        left: "KeyA",
+        right: "KeyD",
+        pause: "KeyP",
+        fullscreen: "KeyO",
+        nextGun: "KeyE",
+        previousGun: "KeyQ",
+        testing: "KeyT"
+    }),
     setDefault() {
-        input.key = {
-            fire: "KeyF",
-            field: "Space",
-            up: "KeyW", // jump
-            down: "KeyS", // crouch
-            left: "KeyA",
-            right: "KeyD",
-            pause: "KeyP",
-            fullscreen: "KeyO",
-            nextGun: "KeyE",
-            previousGun: "KeyQ",
-            testing: "KeyT"
-        }
+        input.key = { ...input.defaultKey }
         input.controlTextUpdate()
+    },
+    isRebound() { //the player changed a control from its default, level.isTutorialNeeded() takes it as knowing the game, a key missing from an old save isn't a change
+        return Object.keys(input.defaultKey).some(name => input.key[name] && input.key[name] !== input.defaultKey[name])
     },
     controlTextUpdate() {
         function cleanText(text) {
@@ -1157,6 +1109,7 @@ const input = {
 
         localSettings.key = input.key
         if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+        level.updateTutorialButton() //rebinding a key hides it, reset shows it again
     },
     focus: null,
     setTextFocus() {
@@ -1318,7 +1271,7 @@ window.addEventListener("keydown", function (event) {
 });
 
 window.addEventListener("keydown", function (event) {
-    if (event.target.id === "sort-input" || event.target.id === "pause-sort-input") return //typing in a menu search box, don't move, switch guns, or pause
+    if (event.target.id === "sort-input" || event.target.id === "pause-sort-input" || event.target.id === "seed" || event.target.id === "seed-inspector-input") return //typing in a menu input, don't move, switch guns, or pause
     // input.lastDown = event.code
     // console.log(event.code)
     switch (event.code) {
@@ -1929,6 +1882,9 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     }
     if (localSettings.isExperimentShowAll === undefined) localSettings.isExperimentShowAll = true //saves from before show all start with it on
+    if (localSettings.isTrainingBasicsDone === undefined) localSettings.isTrainingBasicsDone = false
+    if (localSettings.isTrainingGunsAttempted === undefined) localSettings.isTrainingGunsAttempted = false
+    if (localSettings.isTrainingDone === undefined) localSettings.isTrainingDone = false
 } else {
     console.log('setting default localSettings') // eslint-disable-line no-console
     const isAllowed = localSettings.isAllowed //don't overwrite isAllowed value
@@ -1946,6 +1902,9 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         estimatedDisplayFps: null,
         runCount: 0,
         isTrainingNotAttempted: true,
+        isTrainingBasicsDone: false, //finished the tutorial up to level.trainingSecondPart, a tutorial run ends there until this is set
+        isTrainingGunsAttempted: false, //made it past the first gun level of the tutorial
+        isTrainingDone: false, //finished the tutorial's last level, hides the title page's tutorial button, see level.updateTutorialButton()
         levelsClearedLastGame: 0,
         loreCount: 0,
         isLoreDoesNotNeedReset: false,
@@ -2203,6 +2162,7 @@ const levelPoolMenu = {
         if (menu.matches(":popover-open")) menu.hidePopover()
     },
     showProgression() { //the settings shortcut opens the same picker with progression selected
+        seedRng.closeInspector()
         if (!level.isTrainingMenuOpen()) level.chooseCommunityTraining()
         document.getElementById("level-pool").showPopover()
     },
@@ -2223,7 +2183,8 @@ const levelPoolMenu = {
     //a manual pop up, clicking outside it doesn't close it because a click on the title art starts a run
     window.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return
-        if (menu.matches(":popover-open")) levelPoolMenu.showTraining()
+        if (seedRng.isInspectorOpen()) seedRng.closeInspector()
+        else if (menu.matches(":popover-open")) levelPoolMenu.showTraining()
         else if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
     })
     for (const details of document.querySelectorAll('details[name="front-page-group"]')) { //one title page menu at a time, opening one closes the training menu, see level.chooseCommunityTraining()
@@ -2565,3 +2526,4 @@ function cycle() {
 }
 
 saveGame.updateContinueButton() //show continue on the title page when there is an autosave
+level.updateTutorialButton()

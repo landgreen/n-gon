@@ -190,7 +190,7 @@ const powerUps = {
     totalPowerUps: 0, //used for tech that count power ups at the end of a level
     do() { },
     setPowerUpMode() { //choose the per cycle power up work once, instead of checking tech every cycle
-        const isDuplication = tech.duplicationChance() > 0 || tech.isAnthropicTech || tech.isGUT || tech.isPortalDuplicate //beam splitter
+        const isDuplication = tech.duplicationChance() > 0 || tech.isAnthropicTech || tech.isGUT || tech.isPortalDuplicate || tech.isPhosphorescence //beam splitter, phosphorescence
         const isExplode = isDuplication && tech.isPowerUpsVanish //metastability
         const isAttract = tech.isHealAttract //accretion
         powerUps.draw = isDuplication ? powerUps.drawDup : powerUps.drawCircle
@@ -286,15 +286,16 @@ const powerUps = {
             if (tech.isExtraGunTech) {
                 //find tech that matches field
                 const techPool = []
-                for (let j = 0, len = tech.tech.length; j < len; j++) {
-                    if (tech.tech[j].isFieldTech && tech.tech[j].allowed() && !tech.tech[j].isJunk && !tech.tech[j].isBadRandomOption && tech.tech[j].count < tech.tech[j].maxCount) {
-                        techPool.push(j)
+                const source = tech.defaultOrder || tech.tech
+                for (let j = 0, len = source.length; j < len; j++) {
+                    if (source[j].isFieldTech && source[j].allowed() && !source[j].isJunk && !source[j].isBadRandomOption && source[j].count < source[j].maxCount) {
+                        techPool.push(source[j].name)
                     }
                 }
                 if (techPool.length) {
-                    const index = Math.floor(Math.random() * techPool.length)
-                    simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${tech.tech[techPool[index]].name}</strong>")`, 360)
-                    tech.giveTech(techPool[index])
+                    const pickName = seedRng.pick("bonusTech", techPool)
+                    simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")`, 360)
+                    tech.giveTech(pickName)
                     simulation.boldActiveGunHUD();
                 }
             }
@@ -320,15 +321,16 @@ const powerUps = {
             }
             if (tech.isExtraGunTech && isSkin) {
                 const pool = []
-                for (let j = 0, len = tech.tech.length; j < len; j++) {
-                    if (tech.tech[j].isSkinUpgrade && tech.tech[j].allowed() && tech.tech[j].count < tech.tech[j].maxCount) {
-                        pool.push(j)
+                const source = tech.defaultOrder || tech.tech
+                for (let j = 0, len = source.length; j < len; j++) {
+                    if (source[j].isSkinUpgrade && source[j].allowed() && source[j].count < source[j].maxCount) {
+                        pool.push(source[j].name)
                     }
                 }
                 if (pool.length) {
-                    const index = Math.floor(Math.random() * pool.length)
-                    simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${tech.tech[pool[index]].name}</strong>")`, 360)
-                    tech.giveTech(pool[index])
+                    const pickName = seedRng.pick("bonusTech", pool)
+                    simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")`, 360)
+                    tech.giveTech(pickName)
                 }
             }
         }
@@ -631,10 +633,15 @@ const powerUps = {
         updateScale() {
             //Retain a separate scale for legacy continuous enemy/healing formulas.
             //The named gameplay effects below always use the individual flags.
-            const o = simulation.difficultyOptions;
-            simulation.difficultyMode = 1 + 0.5 * (Number(o.isHalfDamage) + Number(o.isDoubleDamageTaken)) + Number(o.isSecondBoss) + Number(o.isMobTier4)
+            simulation.difficultyMode = this.mode(simulation.difficultyOptions);
+        },
+        mode(o = {}) { //the legacy difficulty scale for a set of options, without changing simulation, also used by seedRng.inspect()
+            return 1 + 0.5 * (Number(o.isHalfDamage) + Number(o.isDoubleDamageTaken)) + Number(o.isSecondBoss) + Number(o.isMobTier4)
                 + 0.5 * (Number(o.isFewerAmmoHeal) + Number(o.isLateEquipment) + Number(o.isConstraint))
                 + 0.5 * (Number(o.isFewerTech) + Number(o.isStrongerConstraints));
+        },
+        runOptions() { //the difficulty options the next run starts with, the same as simulation.startGame()
+            return this.normalize(localSettings.difficultyOptions);
         },
         signature(options = simulation.difficultyOptions) { //used to compare two difficulty selections
             return this.options.map(option => options[option.key] ? "1" : "0").join("");
@@ -752,12 +759,14 @@ const powerUps = {
                     level.updateDifficulty();
                     if (initial.isConstraint !== selected.isConstraint || initial.isStrongerConstraints !== selected.isStrongerConstraints) level.setConstraints();
                     lore.setTechGoal();
-                    localSettings.difficultyOptions = { ...simulation.difficultyOptions };
-                    localSettings.difficultyMode = simulation.difficultyMode; //compatibility with older saves
-                    localSettings.levelsClearedLastGame = 0;
-                    localSettings.entanglement = undefined;
-                    if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings));
-                    if (level.levelsCleared === 0) {
+                    if (!simulation.isTraining) {
+                        localSettings.difficultyOptions = { ...simulation.difficultyOptions };
+                        localSettings.difficultyMode = simulation.difficultyMode; //compatibility with older saves
+                        localSettings.levelsClearedLastGame = 0;
+                        localSettings.entanglement = undefined;
+                        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings));
+                    }
+                    if (level.levelsCleared === 0 && !simulation.isTraining) {
                         for (const item of powerUp) Matter.Composite.remove(engine.world, item);
                         powerUp = [];
                         level.initialPowerUps();
@@ -798,8 +807,8 @@ const powerUps = {
             m.displayHealth();
             powerUps.Casimir.random();
         },
-        switchWorlds(isApplied) { //alternate realities keep qubits, but more than 5 are randomized from 0.5x to 1.5x
-            const scale = this.count > 5 ? 0.5 + Math.random() : 1;
+        switchWorlds(isApplied, random = Math.random) { //alternate realities keep qubits, but more than 5 are randomized from 0.5x to 1.5x
+            const scale = this.count > 5 ? 0.5 + random() : 1;
             const count = Math.round(this.count * scale);
             const damageCount = Math.round(this.damageCount * scale);
             //isApplied: the old qubits are still in m.damageReduction, because localization skipped resetAllTech
@@ -841,7 +850,7 @@ const powerUps = {
             if (tech.isCasimirRandom) {
                 if (Math.random() < 0.25) {
                     m.energy = 0.001
-                } else if (m.energy < 6 * m.maxEnergy) {
+                } else if (!tech.isNoEnergyRegen && m.energy < 6 * m.maxEnergy) {
                     m.energy = 6 * m.maxEnergy
                     for (let i = 0; i < 6; i++) simulation.energyGenGraphic()
                 }
@@ -1071,7 +1080,7 @@ const powerUps = {
                     if (m.cycle >= this.endCycle) {
                         if (m.alive && (m.pos.x - x) ** 2 + (m.pos.y - y) ** 2 <= 220 ** 2) {
                             if (powerUps.healGiveMaxEnergy) { //ionization energy: fill energy instead of health
-                                if (m.energy < m.maxEnergy) m.energy = m.maxEnergy
+                                if (!tech.isNoEnergyRegen && m.energy < m.maxEnergy) m.energy = m.maxEnergy
                             } else if (!tech.isEnergyHealth) {
                                 const healOutput = m.maxHealth - m.health
                                 m.health = m.maxHealth;
@@ -1283,7 +1292,8 @@ const powerUps = {
     },
     hideStyle: `style="height:auto; border: none; background-color: transparent;"`,
     blurClass() { //constraint that blurs some choices
-        return level.blurryChoices && Math.random() < (simulation.difficultyOptions.isStrongerConstraints ? 1 : 0.55) ? "blurry-text" : ""
+        const rand = seedRng.next("blur")
+        return level.blurryChoices && rand < (simulation.difficultyOptions.isStrongerConstraints ? 1 : 0.55) ? "blurry-text" : ""
     },
     card(title, description, click, id = "") { //the layout shared by every choice
         return `<div ${id ? `id = "${id}" ` : ""}class="choose-grid-module card-background ${powerUps.blurClass()}" onclick="${click}" onauxclick="${click}"${powerUps.hideStyle}>
@@ -1352,6 +1362,97 @@ const powerUps = {
         if (t.isInstant) return powerUps.instantTechText(choose, click)
         return powerUps.techText(choose, click)
     },
+    decks: null, //precalculated seeded decks rebuilt from seedRng.seed at run start and checkpoint load
+    deckCursors: { tech: 0, instant: 0, gun: 0, field: 0, extraGun: 0, extraField: 0, bot: 0, junk: 0 },
+    initDecks(saved) {
+        const defaults = { tech: 0, instant: 0, gun: 0, field: 0, extraGun: 0, extraField: 0, bot: 0, junk: 0 }
+        powerUps.deckCursors = { ...defaults }
+        if (saved && typeof saved === "object") {
+            for (const key of Object.keys(defaults)) {
+                if (Number.isInteger(saved[key]) && saved[key] >= 0) powerUps.deckCursors[key] = saved[key]
+            }
+        }
+        if (typeof seedRng === "undefined") {
+            powerUps.decks = null
+            return
+        }
+        const canonicalTech = (typeof tech !== "undefined" && (tech.defaultOrder || tech.tech)) || []
+        for (let i = 0; i < canonicalTech.length; i++) {
+            if (canonicalTech[i]._seedKey === undefined) canonicalTech[i]._seedKey = seedRng.hash(canonicalTech[i].name)
+        }
+        const gunDeck = []
+        if (typeof b !== "undefined" && b.guns) {
+            for (let i = 0; i < b.guns.length; i++) gunDeck.push(i)
+            seededShuffle(gunDeck, seedRng.make(`${seedRng.seed}:deck:gun`))
+        }
+        const fieldDeck = []
+        if (typeof m !== "undefined" && m.fieldUpgrades) {
+            for (let i = 1; i < m.fieldUpgrades.length; i++) {
+                if (!m.fieldUpgrades[i].isLoreField) fieldDeck.push(i)
+            }
+            seededShuffle(fieldDeck, seedRng.make(`${seedRng.seed}:deck:field`))
+        }
+        const botDeck = canonicalTech.filter(t => t.isBotTech)
+        seededShuffle(botDeck, seedRng.make(`${seedRng.seed}:deck:bot`))
+        const junkDeck = canonicalTech.filter(t => t.isJunk)
+        seededShuffle(junkDeck, seedRng.make(`${seedRng.seed}:deck:junk`))
+        powerUps.decks = { gun: gunDeck, field: fieldDeck, bot: botDeck, junk: junkDeck }
+    },
+    deckState() {
+        return { ...powerUps.deckCursors }
+    },
+    drawFromDeck(deckName, cursorName, count, isEligible, isRecentlyShown = () => false) {
+        if (!powerUps.decks) powerUps.initDecks(powerUps.deckCursors)
+        const deck = powerUps.decks?.[deckName]
+        if (!deck || !deck.length || count <= 0) return []
+        const len = deck.length
+        const start = (powerUps.deckCursors[cursorName] || 0) % len
+        const picked = []
+        const seen = new Set()
+        let lastFresh = -1
+        let lastFallback = -1
+        for (let step = 0; step < len && picked.length < count; step++) {
+            const pos = (start + step) % len
+            const item = deck[pos]
+            if (!seen.has(item) && isEligible(item) && !isRecentlyShown(item)) {
+                picked.push(item)
+                seen.add(item)
+                lastFresh = pos
+            }
+        }
+        if (picked.length < count) {
+            for (let step = 0; step < len && picked.length < count; step++) {
+                const pos = (start + step) % len
+                const item = deck[pos]
+                if (!seen.has(item) && isEligible(item)) {
+                    picked.push(item)
+                    seen.add(item)
+                    lastFallback = pos
+                }
+            }
+        }
+        const advancePos = lastFresh !== -1 ? lastFresh : lastFallback
+        if (advancePos !== -1) powerUps.deckCursors[cursorName] = (advancePos + 1) % len
+        return picked
+    },
+    drawWeightedTech(count, channelName, filterFn, excludeSet = null) {
+        //Weighted exponential-race ranking: exact weighted sampling without replacement,
+        //invariant to adding/removing unrelated gun/field tech and immune to tech.tech HUD/pause sorting.
+        const canonicalTech = tech.defaultOrder || tech.tech
+        const draftIndex = powerUps.deckCursors[channelName]++
+        const draftSeed = seedRng.hash(`${seedRng.seed}:draft:${channelName}:${draftIndex}`)
+        const eligible = []
+        let totalEligible = 0
+        for (let i = 0; i < canonicalTech.length; i++) {
+            const t = canonicalTech[i]
+            if (!filterFn(t)) continue
+            totalEligible++
+            if (excludeSet && excludeSet.has(t)) continue
+            eligible.push(t)
+        }
+        const picked = seedRng.rankWeighted(eligible, draftSeed, count, t => t.frequency, t => t.isRecentlyShown)
+        return { picked, totalEligible }
+    },
     botDraftOptions() {
         const botTech = []
         if (!tech.isExtraBotOption) return botTech
@@ -1361,8 +1462,17 @@ const powerUps = {
         return botTech
     },
     extraBotChoice(isSkipRecentlyShown = false) { //open-source adds a random bot tech to gun, field, and tech choices
-        const botTech = powerUps.botDraftOptions().filter(i => !isSkipRecentlyShown || !tech.tech[i].isRecentlyShown)
-        return botTech.length ? powerUps.botTechText(botTech[Math.floor(Math.random() * botTech.length)]) : ""
+        if (!tech.isExtraBotOption) return ""
+        const [picked] = powerUps.drawFromDeck(
+            "bot",
+            "bot",
+            1,
+            t => t.count < t.maxCount && t.allowed(),
+            t => isSkipRecentlyShown && t.isRecentlyShown
+        )
+        if (!picked) return ""
+        const idx = tech.tech.indexOf(picked)
+        return idx !== -1 ? powerUps.botTechText(idx) : ""
     },
     incoherentTechText() {
         return `<div class="choose-grid-module card-background" ${powerUps.hideStyle}>
@@ -1386,17 +1496,18 @@ const powerUps = {
         }
         let totalChoices = (isTech ? 3 : 2) + tech.extraChoices + (tech.isInPilot ? 6 : 3) * (m.fieldMode === 8) - level.fewerChoices
         if (expanded) totalChoices *= 3
+        if (tech.isFluorescence && tech.fluorescenceChoiceEnd > m.cycle) totalChoices += 10
         if (tech.isDeterminism) totalChoices = 1
         totalChoices = Math.max(1, Math.min(totalChoices, options.length))
         const unique = new Set(options)
         const resetBanish = isTech && tech.isBanish && unique.size <= totalChoices
         if (isTech && tech.isTooManyTechChoices) totalChoices = unique.size
         totalChoices = Math.min(totalChoices, unique.size)
-        // Keep the existing repeat suppression. Each removed tech uses up its draw weight.
+        // Keep repeat suppression: each suppressed item removes 1 unique entry.
         let remaining = unique.size
         for (let i = 0; i < items.length && remaining > totalChoices; i++) {
             if (items[i].isRecentlyShown && unique.delete(i)) {
-                remaining -= isTech ? Math.ceil(items[i].frequency) : 1
+                remaining -= 1
             }
         }
         return { items, options: options.filter(i => unique.has(i)), totalChoices, resetBanish }
@@ -1414,10 +1525,11 @@ const powerUps = {
                 const isAmmoChoice = options.length === 0 && ammoTech > -1 && tech.tech[ammoTech].count < tech.tech[ammoTech].maxCount //you have every gun, so offer the ammo tech instead
                 if (options.length > 0 || isAmmoChoice || !tech.isSuperDeterminism) {
                     if (tech.isCancelTech && tech.cancelTechCount === 1) tech.cancelTechCount++
+                    const picks = powerUps.drawFromDeck("gun", "gun", totalChoices, i => !b.guns[i].have, i => b.guns[i].isRecentlyShown)
                     for (let i = 0; i < b.guns.length; i++) b.guns[i].isRecentlyShown = false //reset recently shown back to zero
                     let text = powerUps.buildColumns(totalChoices, "gun")
-                    for (let i = 0; i < totalChoices; i++) {
-                        const [choose] = options.splice(Math.floor(Math.seededRandom(0, options.length)), 1)
+                    for (let i = 0; i < picks.length; i++) {
+                        const choose = picks[i]
                         text += powerUps.gunText(choose, `powerUps.choose('gun',${choose})`)
                         b.guns[choose].isRecentlyShown = true
                     }
@@ -1440,12 +1552,13 @@ const powerUps = {
             if (m.alive) {
                 const { options, totalChoices } = powerUps.draftPool("field")
                 if (tech.isCancelTech && tech.cancelTechCount === 1) tech.cancelTechCount++
+                const picks = powerUps.drawFromDeck("field", "field", totalChoices, i => i !== 0 && i !== m.fieldMode && !m.fieldUpgrades[i].isLoreField, i => m.fieldUpgrades[i].isRecentlyShown)
                 for (let i = 0; i < m.fieldUpgrades.length; i++) m.fieldUpgrades[i].isRecentlyShown = false //reset recently shown back to zero
 
-                if (options.length > 0 || tech.isExtraBotOption) {
+                if (picks.length > 0 || tech.isExtraBotOption) {
                     let text = powerUps.buildColumns(totalChoices, "field")
-                    for (let i = 0; i < totalChoices; i++) {
-                        const [choose] = options.splice(Math.floor(Math.seededRandom(0, options.length)), 1)
+                    for (let i = 0; i < picks.length; i++) {
+                        const choose = picks[i]
                         text += powerUps.fieldText(choose, `powerUps.choose('field',${choose})`)
                         m.fieldUpgrades[choose].isRecentlyShown = true
                     }
@@ -1464,65 +1577,108 @@ const powerUps = {
         },
         effect() {
             if (m.alive) {
-                const draft = powerUps.draftPool("tech")
-                let options = draft.options
-                const totalChoices = draft.totalChoices
-                const optionLengthNoDuplicates = new Set(options).size
+                const expanded = tech.isCancelTech && tech.cancelTechCount === 1
+                const isEligibleTech = t => t.count < t.maxCount && t.allowed() && !t.isBanished && t.frequency > 0
+                let totalChoices = 3 + tech.extraChoices + (tech.isInPilot ? 6 : 3) * (m.fieldMode === 8) - level.fewerChoices
+                if (expanded) totalChoices *= 3
+                if (tech.isFluorescence && tech.fluorescenceChoiceEnd > m.cycle) totalChoices += 10
+                if (tech.isDeterminism) totalChoices = 1
+
+                const canonicalTech = tech.defaultOrder || tech.tech
+                const countEligible = () => {
+                    let count = 0
+                    for (let i = 0; i < canonicalTech.length; i++) if (isEligibleTech(canonicalTech[i])) count++
+                    return count
+                }
+                let eligibleCount = countEligible()
+                const baseChoices = totalChoices
+                const resetBanish = tech.isBanish && eligibleCount <= Math.max(1, Math.min(baseChoices, eligibleCount))
+
                 if (tech.isCancelTech && tech.cancelTechCount === 1) tech.cancelTechCount++
-                if (draft.resetBanish) {
+                if (resetBanish) {
                     for (let i = 0; i < tech.tech.length; i++) {
                         if (tech.tech[i].name === "decoherence") powerUps.ejectTech(i, true)
                     }
                     simulation.inGameConsole(`decoherence <span class='color-var'>tech</span> ejected<br>options reset`)
+                    eligibleCount = countEligible() //recount after decoherence unbanished the pool
                 }
-                if (tech.isTooManyTechChoices) tech.isTooManyTechChoices = false
-                for (let i = 0; i < tech.tech.length; i++) tech.tech[i].isRecentlyShown = false //reset recently shown back to zero
-                if (options.length > 0) {
-                    let text = powerUps.buildColumns(totalChoices, "tech")
+                if (tech.isTooManyTechChoices) {
+                    totalChoices = eligibleCount
+                    tech.isTooManyTechChoices = false
+                } else {
+                    totalChoices = Math.min(Math.max(1, baseChoices), eligibleCount)
+                }
+                const optionLengthNoDuplicates = eligibleCount
 
+                if (eligibleCount > 0) {
+                    let text = powerUps.buildColumns(totalChoices, "tech")
+                    const offeredSet = new Set()
+                    const newlyOffered = []
                     const addTech = choose => { text += powerUps.anyTechText(choose) }
-                    const removeOption = index => { options = options.filter(option => option !== index) }
-                    const offerTech = choose => {
-                        removeOption(choose)
-                        tech.tech[choose].isRecentlyShown = true
-                        if (tech.isBanish) tech.tech[choose].isBanished = true
-                        if (tech.isRetain && !powerUps.retainList.includes(tech.tech[choose].name)) powerUps.retainList.push(tech.tech[choose].name)
+                    const offerTechObj = t => {
+                        const choose = tech.tech.indexOf(t)
+                        if (choose === -1) return
+                        offeredSet.add(t)
+                        newlyOffered.push(t)
+                        if (tech.isBanish) t.isBanished = true
+                        if (tech.isRetain && !powerUps.retainList.includes(t.name)) powerUps.retainList.push(t.name)
                         addTech(choose)
                     }
                     if (tech.isRetain) { //coherence shows every tech you've been offered
                         for (let i = 0, len = powerUps.retainList.length; i < len; i++) {
-                            for (let j = 0, len = tech.tech.length; j < len; j++) {
-                                if (tech.tech[j].name === powerUps.retainList[i] && tech.tech[j].count < tech.tech[j].maxCount && tech.tech[j].allowed() && tech.tech[j].frequency > 0) {
+                            for (let j = 0, tLen = tech.tech.length; j < tLen; j++) {
+                                const t = tech.tech[j]
+                                if (t.name === powerUps.retainList[i] && t.count < t.maxCount && t.allowed() && t.frequency > 0) {
                                     addTech(j)
-                                    removeOption(j) //don't show it twice
+                                    offeredSet.add(t) //don't show it twice
                                 }
                             }
                         }
                     }
+
+                    const junkProb = tech.junkChance + level.junkAdded
+                    const slotIsJunk = []
+                    let junkSlots = 0
                     for (let i = 0; i < totalChoices; i++) {
-                        if (options.length < 1) break
-                        if (Math.random() < tech.junkChance + level.junkAdded) { // choose is set to a random JUNK tech
-                            const list = []
-                            for (let i = 0; i < tech.tech.length; i++) {
-                                if (tech.tech[i].isJunk) list.push(i)
-                            }
-                            const chooseJUNK = list[Math.floor(Math.random() * list.length)]
-                            if (tech.isRetain && !powerUps.retainList.includes(tech.tech[chooseJUNK].name)) powerUps.retainList.push(tech.tech[chooseJUNK].name)
+                        const isJunkSlot = junkProb > 0 && seedRng.next("junk") < junkProb
+                        slotIsJunk.push(isJunkSlot)
+                        if (isJunkSlot) junkSlots++
+                    }
+                    const isEligibleJunk = t => t.count < t.maxCount && t.allowed() && !t.isBanished && !offeredSet.has(t)
+                    const junkPicks = junkSlots > 0 ? powerUps.drawFromDeck("junk", "junk", junkSlots, isEligibleJunk, t => t.isRecentlyShown) : []
+                    const normalSlots = totalChoices - junkPicks.length
+                    const normalPicks = normalSlots > 0 ? powerUps.drawWeightedTech(normalSlots, "tech", isEligibleTech, offeredSet).picked : []
+
+                    let normalIdx = 0
+                    let junkIdx = 0
+                    let loggedBanish = false
+                    for (let i = 0; i < totalChoices; i++) {
+                        if (slotIsJunk[i] && junkIdx < junkPicks.length) {
+                            const jt = junkPicks[junkIdx++]
+                            const chooseJUNK = tech.tech.indexOf(jt)
+                            if (chooseJUNK === -1) continue
+                            offeredSet.add(jt)
+                            newlyOffered.push(jt)
+                            if (tech.isBanish) jt.isBanished = true
+                            if (tech.isRetain && !powerUps.retainList.includes(jt.name)) powerUps.retainList.push(jt.name)
                             text += powerUps.junkTechText(chooseJUNK, `powerUps.choose('tech',${chooseJUNK})`)
                         } else {
-                            const choose = options[Math.floor(Math.seededRandom(0, options.length))] //pick an element from the array of options
-                            if (tech.isBanish && i === 0) simulation.inGameConsole(`options.length = ${optionLengthNoDuplicates} <em class='color-text'>//removed from pool by decoherence</em>`)
-                            offerTech(choose)
+                            const picked = normalPicks[normalIdx++]
+                            if (!picked) continue
+                            if (tech.isBanish && !loggedBanish) {
+                                loggedBanish = true
+                                simulation.inGameConsole(`options.length = ${optionLengthNoDuplicates} <em class='color-text'>//removed from pool by decoherence</em>`)
+                            }
+                            offerTechObj(picked)
                         }
                     }
                     if (tech.isInstantChoices) { //instanton: +2 choices that are only instant tech
-                        for (let i = 0; i < 2; i++) {
-                            const instantOptions = options.filter(j => tech.tech[j].isInstant)
-                            if (!instantOptions.length) break
-                            const choose = instantOptions[Math.floor(Math.seededRandom(0, instantOptions.length))]
-                            offerTech(choose)
-                        }
+                        const instantPicks = powerUps.drawWeightedTech(2, "instant", t => isEligibleTech(t) && t.isInstant, offeredSet).picked
+                        for (const t of instantPicks) offerTechObj(t)
                     }
+                    //Clear old recently-shown markers only after both main and instanton picks used them, then mark this draft's offers
+                    for (let i = 0; i < tech.tech.length; i++) tech.tech[i].isRecentlyShown = false
+                    for (const t of newlyOffered) t.isRecentlyShown = true
                     text += powerUps.extraBotChoice(true)
                     if (tech.isMassProduction) {
                         for (let i = 0, len = tech.tech.length; i < len; i++) {
@@ -1530,20 +1686,13 @@ const powerUps = {
                         }
                     }
                     if (tech.isExtraGunField) {
-                        if (Math.random() > 0.5 && b.inventory.length < b.guns.length) {
-                            let gunOptions = [];
-                            for (let i = 0; i < b.guns.length; i++) {
-                                if (!b.guns[i].have) gunOptions.push(i);
-                            }
-                            const pick = gunOptions[Math.floor(Math.seededRandom(0, gunOptions.length))] //pick an element from the array of options
-                            text += powerUps.gunText(pick, `powerUps.choose('gun',${pick})`)
+                        const pickGun = seedRng.next("extraGunField") > 0.5
+                        if (pickGun && b.inventory.length < b.guns.length) {
+                            const [pick] = powerUps.drawFromDeck("gun", "extraGun", 1, i => !b.guns[i].have)
+                            if (pick !== undefined) text += powerUps.gunText(pick, `powerUps.choose('gun',${pick})`)
                         } else {
-                            let fieldOptions = [];
-                            for (let i = 1; i < m.fieldUpgrades.length; i++) { //skip field emitter
-                                if (i !== m.fieldMode && !m.fieldUpgrades[i].isLoreField) fieldOptions.push(i);
-                            }
-                            const pick = fieldOptions[Math.floor(Math.seededRandom(0, fieldOptions.length))] //pick an element from the array of options
-                            text += powerUps.fieldText(pick, `powerUps.choose('field',${pick})`)
+                            const [pick] = powerUps.drawFromDeck("field", "extraField", 1, i => i !== 0 && i !== m.fieldMode && !m.fieldUpgrades[i].isLoreField)
+                            if (pick !== undefined) text += powerUps.fieldText(pick, `powerUps.choose('field',${pick})`)
                         }
                     }
                     if (tech.isBrainstorm && !tech.isBrainstormActive && !simulation.isChoosing) {
@@ -1585,7 +1734,7 @@ const powerUps = {
             return 40
         },
         effect() {
-            if (m.alive && localSettings.entanglement) {
+            if (m.alive && !simulation.isTraining && localSettings.entanglement) {
                 // let text = ""
                 // document.getElementById("choose-grid").style.gridTemplateColumns = "384px 384px 384px"
                 let text = powerUps.buildColumns(3, "entanglement")
@@ -1665,6 +1814,11 @@ const powerUps = {
     onPickUp(who) {
         powerUps.totalUsed++
         powerUps.research.currentRerollCount = 0
+        if (who.carriedBy) {
+            if (who.carriedBy.alive && !m.isCloak) who.carriedBy.foundPlayer();
+            who.carriedBy = null;
+        }
+        who.isCollected = true;
         if (tech.isTechDamage && who.name === "tech") {
             if ((!tech.isEnergyHealth && m.health < 0.1 * m.defense()) || (tech.isEnergyHealth && m.energy < 0.1 * Math.pow(m.defense(), 0.6))) {
                 for (let i = 0; i < tech.tech.length; i++) {
@@ -1712,6 +1866,23 @@ const powerUps = {
             }
         }
         if (level.isNoDamage) level.noDamageCycle = m.cycle
+        if (tech.isFluorescence) { //12 second boosts, each pickup restarts its timer
+            if (who.name === "ammo") {
+                const wasFast = tech.fluorescenceFireEnd > m.cycle
+                tech.fluorescenceFireEnd = m.cycle + 720
+                if (!wasFast) b.setFireCD()
+            } else if (who.name === "research") {
+                tech.fluorescenceChoiceEnd = m.cycle + 720
+            }
+        }
+        if (tech.isPhosphorescence) {
+            if (who.name === "heal") {
+                tech.phosphorescenceDefenseEnd = m.cycle + 720
+            } else if (who.name === "tech" || who.name === "gun" || who.name === "field") {
+                tech.phosphorescenceDupEnd = m.cycle + 720
+                tech.phosphorescenceDupColor = who.color
+            }
+        }
     },
     spawnTechPowerUps(x, y, isRepeat = false) { //power up chances from tech after mobs die, double beta decay rolls them again with isRepeat
         const dropScale = tech.isCrystallography && powerUp.length === 0 ? 3 : 1;
@@ -1762,18 +1933,19 @@ const powerUps = {
     isFieldSpawned: false, //makes it so a field spawns once but not more times
     spawnBossPowerUp(x, y) { //boss spawns field and gun tech upgrades
         if (level.levels[level.onLevel] !== "final") {
+            const dropRand = () => (level.isBuildingLevel || level.isUsingLocalSeed) ? Math.random() : (typeof seedRng !== "undefined" ? seedRng.next("drops") : Math.random())
             if (!powerUps.isFieldSpawned && (level.levelsCleared >= 1 + powerUps.difficulty.equipmentDelay())) {
                 powerUps.isFieldSpawned = true
                 powerUps.spawn(x, y, "field")
             } else {
-                if (Math.random() < 0.97) {
+                if (dropRand() < 0.97) {
                     powerUps.spawn(x, y, "tech")
                 } else {
                     powerUps.spawn(x, y, "gun")
                 }
             }
             if (!simulation.difficultyOptions.isSecondBoss) { //second bosses split the tech rewards
-                if (Math.random() < 0.97) {
+                if (dropRand() < 0.97) {
                     powerUps.spawn(x, y, "tech")
                 } else {
                     powerUps.spawn(x, y, "gun")
@@ -1822,7 +1994,8 @@ const powerUps = {
                 if (!simulation.difficultyOptions.isLateEquipment || level.levelsCleared > 0) powerUps.spawn(x - 22, y - 50, "ammo", false); //some ammo
                 powerUps.spawn(x, y, "tech", false);
             } else if (b.inventory.length === 1 && level.levelsCleared >= powerUps.difficulty.equipmentDelay()) { //second gun or extra ammo
-                if (Math.random() < 0.4) {
+                const dropRand = (level.isBuildingLevel || level.isUsingLocalSeed) ? Math.random() : (typeof seedRng !== "undefined" ? seedRng.next("drops") : Math.random())
+                if (dropRand < 0.4) {
                     powerUps.spawn(x, y, "gun", false);
                 } else {
                     for (let i = 0; i < 5; i++) powerUps.spawn(x, y, "ammo", false);
@@ -1840,11 +2013,14 @@ const powerUps = {
             //find which tech you have
             if (choose === 'random') {
                 const have = []
-                for (let i = 0; i < tech.tech.length; i++) {
-                    if (tech.tech[i].count > 0 && !tech.tech[i].isInstant) have.push(i)
+                const source = tech.defaultOrder || tech.tech
+                for (let i = 0; i < source.length; i++) {
+                    if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
                 }
                 if (have.length) {
-                    choose = have[Math.floor(Math.random() * have.length)]
+                    const picked = seedRng.pick("bonusTech", have)
+                    choose = tech.tech.indexOf(picked)
+                    if (choose === -1) return false
                     simulation.inGameConsole(`<span class='color-var'>tech</span>.remove("<strong class='color-text'>${tech.tech[choose].name}</strong>")`)
 
                     for (let i = 0; i < tech.tech[choose].count; i++) {

@@ -32,10 +32,12 @@ const levelData = {
         data.zoom = Number(data.zoom) || defaults.zoom
         if (typeof data.levelCode !== "string") data.levelCode = "" //the level info box's code, see runCode()
         data.typedCode = levelData.normalizeTyped(data.typedCode)
-        for (const key of ["author", "log"]) if (typeof data[key] !== "string") data[key] = "" //not in level.defaults(), the typical level properties button keeps them
+        for (const key of ["author", "log", "seed"]) if (typeof data[key] !== "string") data[key] = "" //not in level.defaults(), the typical level properties button keeps them
+        data.seed = data.seed.trim()
         if (!Array.isArray(data.mobVeto)) data.mobVeto = []
         data.loadout = levelData.normalizeLoadout(data.loadout)
         if (data.mobTier === undefined) data.mobTier = null //a training level's tier, "1" to "5", checkValues() below makes anything else null
+        delete data.level //removed training-level setting, mobTier sets training difficulty instead
         data.isTraining = data.isTraining !== false //a training level unless it's a progression level, see level.isTrainingLevel() and the info box's training | progression
         data.elements = Array.isArray(data.elements) ? data.elements.filter(el => el && typeof el === "object" && typeof el.type === "string" && /^\w+$/.test(el.type)) : [] //a type is a name, the editor shows it
         const isId = id => Number.isSafeInteger(id) && id > 0 && id < Number.MAX_SAFE_INTEGER //ids are whole numbers, the editor shows them, so an imported level can't put html there
@@ -112,7 +114,10 @@ const levelData = {
             }
         }
         if (field === "field emitter" && !guns.length && !Object.keys(tech).length) return null //the same as starting with nothing
-        return { field, guns, tech }
+        const setup = { field, guns, tech }
+        const mode = loadout.molecularMode
+        if (field === "molecular assembler" && Number.isInteger(mode) && mode >= 0 && mode < 5) setup.molecularMode = mode
+        return setup
     },
     normalizeTyped(typed) { //lines typed between elements in the code panel, [{ after, runsAfter, part, lines }], see typedOf()
         if (!Array.isArray(typed)) return []
@@ -946,8 +951,17 @@ const levelData = {
         isBlank(name) { //the same as the blank level new makes, nothing added or changed
             const data = levelData.store.levels[name]
             if (!data) return false
-            const withoutNames = (key, value) => key === "codeName" || key === "codeNameCounts" || key === "name" ? undefined : value
-            return JSON.stringify(data, withoutNames) === JSON.stringify(levelData.blank(name), withoutNames)
+            const canonical = value => {
+                if (Array.isArray(value)) return value.map(canonical)
+                if (!value || typeof value !== "object") return value
+                const out = {}
+                for (const key of Object.keys(value).sort()) {
+                    if (key === "codeName" || key === "codeNameCounts" || key === "name") continue
+                    if (value[key] !== undefined) out[key] = canonical(value[key])
+                }
+                return out
+            }
+            return JSON.stringify(canonical(data)) === JSON.stringify(canonical(levelData.blank(name)))
         },
         remove(name) {
             levelData.store.load()
@@ -1068,6 +1082,7 @@ const levelEditor = {
         try {
             tech.resetAllTech(false) //changing equipment keeps this level's mob types and boss order
             b.resetAllGuns()
+            if (loadout.molecularMode !== undefined) simulation.molecularMode = loadout.molecularMode
             m.setField(Math.max(0, m.fieldUpgrades.findIndex(field => field.name === loadout.field)))
             for (const name of loadout.guns) b.giveGuns(name)
             const counts = loadout.tech

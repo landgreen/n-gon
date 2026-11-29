@@ -5,6 +5,7 @@ const tech = {
     aperiodicTiling: 0,
     qubit: 0,
     resetAllTech(resetSpawnOrder = true) {
+        if (tech.defaultOrder) tech.tech.splice(0, tech.tech.length, ...tech.defaultOrder);
         for (let i = 0, len = tech.tech.length; i < len; i++) {
             tech.tech[i].isLost = false
             tech.tech[i].isBanished = false
@@ -40,11 +41,14 @@ const tech = {
     removeTech(index = 'random', isLost = true) {
         if (index === 'random') {
             const have = [] //find which tech you have
-            for (let i = 0; i < tech.tech.length; i++) {
-                if (tech.tech[i].count > 0 && !tech.tech[i].isInstant) have.push(i)
+            const source = tech.defaultOrder || tech.tech
+            for (let i = 0; i < source.length; i++) {
+                if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
             }
             if (have.length) {
-                index = have[Math.floor(Math.random() * have.length)]
+                const picked = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", have) : have[Math.floor(Math.random() * have.length)]
+                index = tech.tech.indexOf(picked)
+                if (index === -1) return 0
             } else {
                 return 0 //if none found don't remove any tech
             }
@@ -89,14 +93,15 @@ const tech = {
     giveTech(index = 'random', isSwap = false) {
         if (index === 'random') {
             let options = [];
-            for (let i = 0; i < tech.tech.length; i++) {
-                if (tech.tech[i].count < tech.tech[i].maxCount && tech.tech[i].allowed() && !tech.tech[i].isJunk && !tech.tech[i].isLore && !tech.tech[i].isBadRandomOption) options.push(i);
+            const source = tech.defaultOrder || tech.tech;
+            for (let i = 0; i < source.length; i++) {
+                if (source[i].count < source[i].maxCount && source[i].allowed() && !source[i].isJunk && !source[i].isLore && !source[i].isBadRandomOption) options.push(source[i].name);
             }
             // give a random tech from the tech I don't have
             if (options.length > 0) {
-                let newTech = options[Math.floor(Math.random() * options.length)]
-                simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${tech.tech[newTech].name}</strong>")<em> //random tech</em>`);
-                tech.giveTech(newTech)
+                const pickName = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", options) : options[Math.floor(Math.random() * options.length)];
+                simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")<em> //random tech</em>`);
+                tech.giveTech(pickName)
             }
         } else {
             if (isNaN(index)) { //find index by name
@@ -233,19 +238,20 @@ const tech = {
         const originalActiveGun = b.activeGun
         b.activeGun = gun //so allowed() checks this gun even if it isn't equipped
         const pool = []
-        for (let j = 0, len = tech.tech.length; j < len; j++) {
-            const t = tech.tech[j]
+        const source = tech.defaultOrder || tech.tech
+        for (let j = 0, len = source.length; j < len; j++) {
+            const t = source[j]
             if (t.isGunTech && !t.isJunk && !t.isBadRandomOption && t.count < t.maxCount && t.allowed()) {
                 const nameIndex = t.requires.search(b.guns[gun].name)
                 const notIndex = t.requires.search(' not ')
-                if (nameIndex !== -1 && (notIndex === -1 || notIndex > nameIndex)) pool.push(j) //the gun name needs to show up before the word ' not '
+                if (nameIndex !== -1 && (notIndex === -1 || notIndex > nameIndex)) pool.push(t.name) //the gun name needs to show up before the word ' not '
             }
         }
         b.activeGun = originalActiveGun
         if (pool.length) {
-            const index = pool[Math.floor(Math.random() * pool.length)]
-            simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${tech.tech[index].name}</strong>")`, 360)
-            tech.giveTech(index)
+            const pickName = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", pool) : pool[Math.floor(Math.random() * pool.length)]
+            simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")`, 360)
+            tech.giveTech(pickName)
             simulation.boldActiveGunHUD();
         }
     },
@@ -321,6 +327,7 @@ const tech = {
         if (tech.lastHitDamage && m.lastHit) dmg *= 1 + tech.lastHitDamage * m.lastHit
         if (tech.lowHealthDmgCount) dmg *= 1 + 0.6 * tech.lowHealthDmgCount * Math.max(0, (tech.isEnergyHealth ? m.maxEnergy - m.energy : m.maxHealth - m.health))
         if (tech.isJunkDNA) dmg *= 1 + 2 * (tech.junkChance + level.junkAdded)
+        if (tech.isParallelTransport && m.fieldMode === 9) dmg *= 1 + m.fieldUpgrades[9].holonomyProgress()
         if (tech.isDemineralize) {
             //reduce mineral percent based on time since last check
             const seconds = (simulation.cycle - tech.mineralLastCheck) / 60
@@ -333,7 +340,45 @@ const tech = {
     },
     duplicationChance() {
         if (level.isNoDuplicate) return 0
-        return Math.min(1, Math.max(0, (tech.isPowerUpsVanish ? 0.13 : 0) + (tech.isStimulatedEmission ? 0.22 : 0) + tech.duplication + tech.duplicateChance + 0.05 * tech.isExtraGunField + m.duplicateChance + tech.fieldDuplicate + 0.08 * tech.isDuplicateMobs + 0.03 * tech.isMassProduction + 0.05 * tech.isHealAttract + tech.cloakDuplication + (tech.isAnthropicTech && tech.isDeathAvoidedThisLevel ? 0.6 : 0) + 0.06 * tech.isDupEnergy + tech.blockDupCount + ((tech.wire && tech.wire.segments.length) ? 0.01 * tech.wire.segments.length : 0)))
+        return Math.min(1, Math.max(0, (tech.isPowerUpsVanish ? 0.13 : 0) + (tech.isStimulatedEmission ? 0.22 : 0) + tech.duplication + tech.duplicateChance + 0.05 * tech.isExtraGunField + m.duplicateChance + tech.fieldDuplicate + 0.08 * tech.isDuplicateMobs + 0.03 * tech.isMassProduction + 0.05 * tech.isHealAttract + tech.cloakDuplication + (tech.isAnthropicTech && tech.isDeathAvoidedThisLevel ? 0.6 : 0) + 0.06 * tech.isDupEnergy + tech.blockDupCount + ((tech.wire && tech.wire.segments.length) ? 0.01 * tech.wire.segments.length : 0) + (tech.isPhosphorescence && tech.phosphorescenceDupEnd > m.cycle ? 0.5 : 0)))
+    },
+    ensureLuminescenceEphemera() { //shared ephemera for fluorescence and phosphorescence: updates fire CD and draws shrinking power-up colored orbs above the player
+        if (simulation.ephemera.some(e => e.name === "luminescence")) return
+        simulation.ephemera.push({
+            name: "luminescence",
+            isFast: false,
+            do() {
+                const isFast = tech.isFluorescence && tech.fluorescenceFireEnd > m.cycle
+                if (isFast !== this.isFast) {
+                    this.isFast = isFast
+                    b.setFireCD()
+                }
+                if (!m.alive || localSettings.isHideHUD) return
+                const orbs = []
+                if (tech.isFluorescence) {
+                    if (tech.fluorescenceFireEnd > m.cycle) orbs.push({ end: tech.fluorescenceFireEnd, color: powerUps.ammo.color })
+                    if (tech.fluorescenceChoiceEnd > m.cycle) orbs.push({ end: tech.fluorescenceChoiceEnd, color: powerUps.research.color })
+                }
+                if (tech.isPhosphorescence) {
+                    if (tech.phosphorescenceDefenseEnd > m.cycle) orbs.push({ end: tech.phosphorescenceDefenseEnd, color: powerUps.heal.color })
+                    if (tech.phosphorescenceDupEnd > m.cycle) orbs.push({ end: tech.phosphorescenceDupEnd, color: tech.phosphorescenceDupColor || powerUps.tech.color })
+                }
+                if (!orbs.length) return
+                const spacing = 24
+                const startX = m.pos.x - 0.5 * (orbs.length - 1) * spacing
+                const y = m.pos.y - 75
+                for (let i = 0; i < orbs.length; i++) {
+                    const fraction = Math.min(1, (orbs[i].end - m.cycle) / 120) //full size until the last 2 seconds, then shrinks away
+                    const radius = 11 * fraction
+                    if (radius > 0.25) {
+                        ctx.beginPath()
+                        ctx.arc(startX + i * spacing, y, radius, 0, 2 * Math.PI)
+                        ctx.fillStyle = orbs[i].color
+                        ctx.fill()
+                    }
+                }
+            },
+        })
     },
     setTechFrequency(name, frequency) {
         for (let i = 0, len = tech.tech.length; i < len; i++) {
@@ -1532,7 +1577,10 @@ const tech = {
             for (let i = 0; i < b.guns.length; i++) {
                 if (b.guns[i].ammoPack !== Infinity) options.push(i)
             }
-            this.gun = options[Math.floor(Math.random() * options.length)]
+            if (!options.length) return
+            this.gun = typeof seedRng !== "undefined"
+                ? options[seedRng.hash(`${seedRng.seed}:marginalUtility`) % options.length]
+                : options[Math.floor(Math.random() * options.length)]
         },
         descriptionFunction() {
             if (this.count === 0) this.chooseGun()
@@ -1546,7 +1594,7 @@ const tech = {
         requires: "",
         gun: undefined,
         effect() {
-            if (this.gun === undefined || b.guns[this.gun].ammoPack === Infinity) this.chooseGun()
+            if (typeof seedRng !== "undefined" || this.gun === undefined || b.guns[this.gun].ammoPack === Infinity) this.chooseGun()
 
             simulation.inGameConsole(`${b.guns[this.gun].ammoPack} → ${2 * b.guns[this.gun].ammoPack} average <strong class='color-ammo'>ammo</strong> per ${powerUps.orb.ammo(1)} for <strong class='color-g'>${b.guns[this.gun].name}</strong>`)
             this.onAmmoPackReset()
@@ -1581,7 +1629,8 @@ const tech = {
         effect() {
             let options = []
             for (let i = 0; i < b.inventory.length; i++) options.push(b.inventory[i])
-            options.sort(() => Math.random() - 0.5);
+            if (typeof seedRng !== "undefined") seedRng.shuffle("bonusTech", options);
+            else options.sort(() => Math.random() - 0.5);
             for (let i = 0; i < options.length; i++) {
                 const index = options[i]
                 const scale = (i < options.length / 2) ? 4 : 0.25
@@ -3382,7 +3431,8 @@ const tech = {
                     simulation.inGameConsole(`tech.isDynamoBotUpgrade = true`)
                 })
 
-                notUpgradedBots[Math.floor(Math.random() * notUpgradedBots.length)]() //choose random function from the array and run it
+                const pickBot = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", notUpgradedBots) : notUpgradedBots[Math.floor(Math.random() * notUpgradedBots.length)]
+                pickBot() //choose random function from the array and run it
             })
         },
         remove() { }
@@ -3501,9 +3551,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isTokamak || tech.isThrowBlocks) && m.fieldMode !== 8 && m.fieldMode !== 9
+            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isTokamak || tech.isThrowBlocks || tech.haveGunCheck("mine")) && m.fieldMode !== 8 && m.fieldMode !== 9
         },
-        requires: "mass driver, additive manufacturing, tokamak, not wormhole, pilot wave",
+        requires: "mass driver, mine, additive manufacturing, tokamak, not wormhole, pilot wave",
         effect() {
             tech.isGroupThrow = true
         },
@@ -3520,9 +3570,9 @@ const tech = {
         frequency: 3,
         frequencyDefault: 3,
         allowed() {
-            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks) && m.fieldMode !== 8 && m.fieldMode !== 9 && !tech.isTokamak
+            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks || tech.haveGunCheck("mine")) && m.fieldMode !== 8 && m.fieldMode !== 9 && !tech.isTokamak
         },
-        requires: "mass driver, additive manufacturing, not pilot wave, tokamak, wormhole",
+        requires: "mass driver, mine, additive manufacturing, not pilot wave, tokamak, wormhole",
         effect() {
             tech.isAddBlockMass = true
         },
@@ -3538,9 +3588,9 @@ const tech = {
         frequency: 3,
         frequencyDefault: 3,
         allowed() {
-            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks) && m.fieldUpgrades[m.fieldMode].name !== "pilot wave" && m.fieldUpgrades[m.fieldMode].name !== "wormhole" && !tech.isTokamak
+            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks || tech.haveGunCheck("mine")) && m.fieldUpgrades[m.fieldMode].name !== "pilot wave" && m.fieldUpgrades[m.fieldMode].name !== "wormhole" && !tech.isTokamak
         },
-        requires: "mass driver, additive manufacturing, not pilot wave, tokamak, wormhole",
+        requires: "mass driver, mine, additive manufacturing, not pilot wave, tokamak, wormhole",
         effect() {
             tech.isBlockRestitution = true
         },
@@ -3556,9 +3606,9 @@ const tech = {
         frequency: 3,
         frequencyDefault: 3,
         allowed() {
-            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks)
+            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks || tech.haveGunCheck("mine"))
         },
-        requires: "mass driver, additive manufacturing",
+        requires: "mass driver, mine, additive manufacturing",
         effect() {
             tech.isMobBlockFling = true
         },
@@ -3577,9 +3627,9 @@ const tech = {
         frequencyDefault: 3,
         isMobDeathTech: true,
         allowed() {
-            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks) && !tech.isTokamak
+            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks || tech.haveGunCheck("mine")) && !tech.isTokamak
         },
-        requires: "mass driver, additive manufacturing, not tokamak",
+        requires: "mass driver, mine, additive manufacturing, not tokamak",
         effect() {
             tech.isBlockPowerUps = true
         },
@@ -4254,6 +4304,62 @@ const tech = {
         },
         remove() {
             tech.isEnergyRecovery = false;
+        }
+    },
+    {
+        name: "fluorescence",
+        descriptionFunction() {
+            return `after picking up ${powerUps.orb.ammo()} <strong>4x</strong> <span class='color-fire-rate' data-help='fire-rate'>fire rate</span><em style ="float: right;">(12s)</em><br>after picking up ${powerUps.orb.research(1)} <strong>+10</strong> <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ces</span></strong><em style ="float: right;">(12s)</em>`
+        },
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        allowed() {
+            return true
+        },
+        requires: "",
+        effect() {
+            tech.isFluorescence = true
+            tech.ensureLuminescenceEphemera()
+        },
+        remove() {
+            tech.isFluorescence = false
+            tech.fluorescenceFireEnd = 0
+            tech.fluorescenceChoiceEnd = 0
+            if (this.count) {
+                if (!tech.isPhosphorescence) simulation.removeEphemera("luminescence", true)
+                b.setFireCD()
+            }
+        }
+    },
+    {
+        name: "phosphorescence",
+        descriptionFunction() {
+            return `after using ${powerUps.orb.heal()} <strong>0.1x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong><em style ="float: right;">(12s)</em><br>after ${powerUps.orb.tech()} ${powerUps.orb.gun()} ${powerUps.orb.field()} <strong>+50%</strong> <strong class='color-dup' data-help='duplicate'>duplication</strong><em style ="float: right;">(12s)</em>`
+        },
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        allowed() {
+            return true
+        },
+        requires: "",
+        effect() {
+            tech.isPhosphorescence = true
+            tech.ensureLuminescenceEphemera()
+            powerUps.setPowerUpMode(); //duplicated power ups need the duplication draw mode
+        },
+        remove() {
+            tech.isPhosphorescence = false
+            tech.phosphorescenceDefenseEnd = 0
+            tech.phosphorescenceDupEnd = 0
+            tech.phosphorescenceDupColor = ""
+            if (this.count) {
+                if (!tech.isFluorescence) simulation.removeEphemera("luminescence", true)
+                powerUps.setPowerUpMode();
+            }
         }
     },
     {
@@ -6872,9 +6978,11 @@ const tech = {
 
                 requestAnimationFrame(() => {
                     const options = []
-                    for (let i = 0, len = tech.tech.length; i < len; i++)    if (tech.tech[i].isRemoveBenefit && tech.tech[i].count === 0) options.push(i)
-                    const index = options[Math.floor(Math.random() * options.length)]
-                    tech.giveTech(tech.tech[index].name)
+                    const source = tech.defaultOrder || tech.tech
+                    for (let i = 0, len = source.length; i < len; i++) if (source[i].isRemoveBenefit && source[i].count === 0) options.push(source[i].name)
+                    if (!options.length) return
+                    const pickName = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", options) : options[Math.floor(Math.random() * options.length)]
+                    tech.giveTech(pickName)
                 });
             }
         }
@@ -7205,11 +7313,14 @@ const tech = {
         requires: "at least 4 tech, not superdeterminism",
         effect() {
             const have = [] //find which tech you have
-            for (let i = 0; i < tech.tech.length; i++) {
-                if (tech.tech[i].count > 0 && !tech.tech[i].isInstant) have.push(i)
+            const source = tech.defaultOrder || tech.tech
+            for (let i = 0; i < source.length; i++) {
+                if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
             }
             if (!have.length) return
-            const choose = have[Math.floor(Math.random() * have.length)]
+            const picked = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", have) : have[Math.floor(Math.random() * have.length)]
+            const choose = tech.tech.indexOf(picked)
+            if (choose === -1) return
             for (let i = 0; i < tech.tech[choose].count; i++) {
                 powerUps.spawn(m.pos.x, m.pos.y - 20, "gun");
             }
@@ -7234,11 +7345,14 @@ const tech = {
         requires: "at least 4 tech, not superdeterminism",
         effect() {
             const have = [] //find which tech you have
-            for (let i = 0; i < tech.tech.length; i++) {
-                if (tech.tech[i].count > 0 && !tech.tech[i].isInstant) have.push(i)
+            const source = tech.defaultOrder || tech.tech
+            for (let i = 0; i < source.length; i++) {
+                if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
             }
             if (!have.length) return
-            const choose = have[Math.floor(Math.random() * have.length)]
+            const picked = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", have) : have[Math.floor(Math.random() * have.length)]
+            const choose = tech.tech.indexOf(picked)
+            if (choose === -1) return
             for (let i = 0; i < tech.tech[choose].count; i++) {
                 powerUps.spawn(m.pos.x, m.pos.y - 20, "field");
             }
@@ -7307,6 +7421,25 @@ const tech = {
         },
         remove() {
             tech.isNeedleTunnel = false
+        }
+    },
+    {
+        name: "delamination",
+        description: `after a <strong>needle</strong> hits a mob<br>it splits into <strong>5</strong> needles at <strong>±10°</strong>, <strong>±20°</strong>`,
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return ((tech.haveGunCheck("nail gun") || tech.haveGunCheck("shotgun")) && tech.isNeedles) || (m.fieldMode === 4 && simulation.molecularMode === 4)
+        },
+        requires: "needle gun (nail gun or shotgun) or molecular assembler needles",
+        effect() {
+            tech.isNeedleSplit = true
+        },
+        remove() {
+            tech.isNeedleSplit = false
         }
     },
     {
@@ -7501,9 +7634,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("nail gun")
+            return tech.haveGunCheck("nail gun") && !tech.isNailAttract
         },
-        requires: "nail gun",
+        requires: "nail gun, not electromagnetic induction",
         effect() {
             tech.isIceCrystals = true;
             b.guns[0].recordedAmmoPack = b.guns[0].ammoPack
@@ -7592,6 +7725,25 @@ const tech = {
         }
     },
     {
+        name: "electromagnetic induction",
+        description: `<strong>nails</strong>, <strong>needles</strong>, and <strong>rivets</strong><br>curve towards nearby mobs`,
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return !tech.isIceCrystals && ((m.fieldMode === 4 && simulation.molecularMode === 4) || tech.haveGunCheck("nail gun") || (tech.haveGunCheck("shotgun") && (tech.isNeedles || tech.isNailShot || tech.isRivets)) || tech.isNailBotUpgrade || ((tech.isMineDrop || tech.haveGunCheck("mine")) && !(tech.isFoamMine || tech.isSuperMine || tech.isLaserMine)))
+        },
+        requires: "nail gun, shotgun (needles, nail-shot, rivets), mine, nail-bot upgrade, or molecular assembler needles, not ice crystal nucleation",
+        effect() {
+            tech.isNailAttract = true
+        },
+        remove() {
+            tech.isNailAttract = false
+        }
+    },
+    {
         name: "irradiated",
         link: `<a target="_blank" href='https://en.wikipedia.org/wiki/Irradiation' class="link">irradiated nails</a>`,
         description: "<strong class='color-p' data-help='radioactive'>radioactive</strong>: <strong>nails</strong>, <strong>needles</strong>, <strong>rivets</strong>, <strong class='color-s' data-help='slow'>ice IX</strong>, <strong class='block' data-help='block'>blocks</strong><br><strong>2x</strong> <strong class='color-d' data-help='damage'>damage</strong> over <strong>3</strong> seconds",
@@ -7601,7 +7753,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return (m.fieldMode === 4 && simulation.molecularMode === 4) || tech.isNailBotUpgrade || ((tech.isMineDrop || tech.haveGunCheck("mine")) && !(tech.isFoamMine || tech.isSuperMine)) || tech.haveGunCheck("nail gun") || (tech.haveGunCheck("shotgun") && (tech.isNeedles || tech.isNailShot || tech.isRivets)) || tech.isIceShot || (m.fieldMode === 4 && (simulation.molecularMode === 2 || simulation.molecularMode === 4)) || (m.coupling > 10 && m.fieldMode === 2) || tech.blockDamage > 0.075
+            return (m.fieldMode === 4 && simulation.molecularMode === 4) || tech.isNailBotUpgrade || tech.haveGunCheck("mine") || (tech.isMineDrop && !(tech.isFoamMine || tech.isSuperMine)) || tech.haveGunCheck("nail gun") || (tech.haveGunCheck("shotgun") && (tech.isNeedles || tech.isNailShot || tech.isRivets)) || tech.isIceShot || (m.fieldMode === 4 && (simulation.molecularMode === 2 || simulation.molecularMode === 4)) || (m.coupling > 10 && m.fieldMode === 2) || tech.blockDamage > 0.075
         },
         requires: "nail gun, nails, rivets, mine, ice IX, blocks, molecular assembler needles",
         effect() {
@@ -8726,9 +8878,9 @@ const tech = {
         frequency: 1,
         frequencyDefault: 1,
         allowed() {
-            return !tech.isExplodeRadio && ((tech.haveGunCheck("harpoon") && !tech.isFoamBall) || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb) || tech.hasMissileSourceCheck() || tech.isRivets || tech.blockDamage > 0.075 || tech.isThrowBlocks || tech.isHookDefense)
+            return !tech.isExplodeRadio && ((tech.haveGunCheck("harpoon") && !tech.isFoamBall) || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb) || tech.hasMissileSourceCheck() || tech.isRivets || tech.blockDamage > 0.075 || tech.haveGunCheck("mine") || tech.isThrowBlocks || tech.isHookDefense)
         },
-        requires: "grenades, missiles, rivets, harpoon, or mass driver, not iridium-192, not polyurethane foam",
+        requires: "grenades, missiles, rivets, harpoon, mine, or mass driver, not iridium-192, not polyurethane foam",
         effect() {
             tech.fragments++
         },
@@ -8796,7 +8948,7 @@ const tech = {
     },
     {
         name: "shock wave",
-        description: "<strong>mines</strong>, <strong class='spore' data-help='spore' style='letter-spacing: 2px;'>sporangium</strong> <strong>stun</strong> for <strong>3-5</strong> seconds<br><strong class='explode' data-help='explode'>explosions</strong> <strong>stun</strong> for <strong>0.5</strong> seconds",
+        description: "<strong class='block' data-help='block'>mines</strong>, <strong class='spore' data-help='spore' style='letter-spacing: 2px;'>sporangium</strong> <strong>stun</strong> for <strong>3-5</strong> seconds<br><strong class='explode' data-help='explode'>explosions</strong> <strong>stun</strong> for <strong>0.5</strong> seconds",
         isGunTech: true,
         maxCount: 1,
         count: 0,
@@ -9159,7 +9311,7 @@ const tech = {
     },
     {
         name: "booby trap",
-        description: "<strong>50%</strong> chance to drop a <strong>mine</strong> from <strong>power ups</strong><br><strong>+30%</strong> chance to get <strong class='color-junk' data-help='junk'>JUNK</strong> <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ces</span></strong>",
+        description: "<strong>50%</strong> chance to drop a <strong class='block' data-help='block'>mine</strong> from <strong>power ups</strong><br><strong>+30%</strong> chance to get <strong class='color-junk' data-help='junk'>JUNK</strong> <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ces</span></strong>",
         isGunTech: true,
         maxCount: 1,
         count: 0,
@@ -9185,7 +9337,7 @@ const tech = {
     },
     {
         name: "elephants toothpaste",
-        description: "instead of nails <strong>mines</strong> catalyze a reaction<br>that yields <strong data-help='foam'>foam</strong> bubbles",
+        description: "instead of nails <strong class='block' data-help='block'>mines</strong> catalyze a reaction<br>that yields <strong data-help='foam'>foam</strong> bubbles",
         isGunTech: true,
         maxCount: 1,
         count: 0,
@@ -9205,7 +9357,7 @@ const tech = {
     {
         name: "blast ball",
         descriptionFunction() {
-            return `<strong>mines</strong> fire <strong>bouncy balls</strong> instead of nails`
+            return `<strong class='block' data-help='block'>mines</strong> fire <strong>bouncy balls</strong> instead of nails`
         },
         isGunTech: true,
         maxCount: 1,
@@ -9226,7 +9378,7 @@ const tech = {
     {
         name: "laser-mines",
         link: `<a target="_blank" href='https://en.wikipedia.org/wiki/Laser' class="link">laser-mines</a>`,
-        description: "<strong>mines</strong> laid while you are <strong>crouched</strong><br>use <strong class='energy' data-help='energy'>energy</strong> to emit <strong>3</strong> unaimed <strong class='color-laser' data-help='laser'>lasers</strong>",
+        description: "<strong class='block' data-help='block'>mines</strong> laid while you are <strong>crouched</strong><br>use <strong class='energy' data-help='energy'>energy</strong> to emit <strong>3</strong> unaimed <strong class='color-laser' data-help='laser'>lasers</strong>",
         isGunTech: true,
         maxCount: 1,
         count: 0,
@@ -9246,7 +9398,7 @@ const tech = {
     {
         name: "sentry",
         descriptionFunction() {
-            return `<strong>mines</strong> fire one ${b.guns[10].nameString()} at a time<br><strong>mines</strong> fire <strong>2x</strong> more ${b.guns[10].nameString('s')}`
+            return `<strong class='block' data-help='block'>mines</strong> fire one ${b.guns[10].nameString()} at a time and<br>fire <strong>2x</strong> more ${b.guns[10].nameString('s')}`
         },
         isGunTech: true,
         maxCount: 1,
@@ -9267,7 +9419,7 @@ const tech = {
     {
         name: "extended magazine",
         descriptionFunction() {
-            return `sentry <strong>mines</strong> fire <strong>2x</strong> more ${b.guns[10].nameString('s')}`
+            return `sentry <strong class='block' data-help='block'>mines</strong> fire <strong>2x</strong> more ${b.guns[10].nameString('s')}`
         },
         isGunTech: true,
         maxCount: 9,
@@ -9936,6 +10088,27 @@ const tech = {
         }
     },
     {
+        name: "aerosol",
+        description: "<strong data-help='foam'>foam</strong> slows to a stop and hangs in the air<br><strong>1.5x</strong> <strong>size</strong>, <strong>4x</strong> duration, but <strong class='color-s' data-help='slow'>slows</strong> <strong>you</strong>",
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return tech.hasFoamSourceCheck() && !tech.isLaminarFoam
+        },
+        requires: "foam, not laminar flow",
+        effect() {
+            tech.isFoamAerosol = true;
+        },
+        remove() {
+            tech.isFoamAerosol = false;
+            b.foamSlowCycle = 0;
+            b.foamSlowCount = 0;
+        }
+    },
+    {
         name: "Marangoni effect",
         description: "<strong>1.4x</strong> <strong data-help='foam'>foam</strong> <strong class='color-d' data-help='damage'>damage</strong>",
         isGunTech: true,
@@ -10040,9 +10213,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("foam") && !tech.isFoamBubble
+            return tech.haveGunCheck("foam") && !tech.isFoamBubble && !tech.isFoamAerosol
         },
-        requires: "foam, not surface tension",
+        requires: "foam, not surface tension, aerosol",
         effect() {
             tech.isLaminarFoam = true
         },
@@ -10545,7 +10718,7 @@ const tech = {
             requestAnimationFrame(() => {
                 let techGiven = 0
                 for (let j = 0; j < 3; j++) {
-                    const names = ["lens", "compound lens", "arc length", "acousto-optic modulator", "infrared diode", "free-electron laser", "dye laser", "relativistic momentum", "specular reflection", "diffraction grating", "diffuse beam", "output coupler", "slow light", "laser-bot", "laser-bot upgrade", "collimator", "optical tweezers"]
+                    const names = ["lens", "compound lens", "arc length", "acousto-optic modulator", "infrared diode", "free-electron laser", "dye laser", "relativistic momentum", "specular reflection", "optical cavity", "diffraction grating", "diffuse beam", "output coupler", "slow light", "laser-bot", "laser-bot upgrade", "collimator", "optical tweezers"]
                     //convert names into indexes
                     const options = []
                     for (let i = 0; i < names.length; i++) {
@@ -10703,6 +10876,25 @@ const tech = {
         }
     },
     {
+        name: "optical cavity",
+        description: "<strong class='color-laser' data-help='laser'>laser</strong> reflections increase <strong class='color-d' data-help='damage'>damage</strong><br>by <strong>1.5x</strong> after each reflection",
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return (tech.haveGunCheck("laser") || (tech.haveGunCheck("mine") && tech.isLaserMine) || tech.isLaserBotUpgrade || tech.isLaserField || (tech.isLaserShot && tech.haveGunCheck("shotgun"))) && tech.laserReflections > 2 && !tech.isWideLaser && !tech.isPulseLaser
+        },
+        requires: "laser, specular reflection, not diffuse beam, pulse",
+        effect() {
+            tech.isLaserReflectDamage = true;
+        },
+        remove() {
+            tech.isLaserReflectDamage = false;
+        }
+    },
+    {
         name: "diffraction grating",
         description: `<strong>+1</strong> diverging <strong class='color-laser' data-help='laser'>laser</strong> beam`,
         isGunTech: true,
@@ -10761,9 +10953,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("laser") && tech.laserReflections < 3 && !tech.beamSplitter && !tech.historyLaser
+            return tech.haveGunCheck("laser") && tech.laserReflections < 3 && !tech.beamSplitter && !tech.historyLaser && !tech.isLaserReflectDamage
         },
-        requires: "laser gun, not specular reflection, diffraction grating, slow light",
+        requires: "laser gun, not specular reflection, optical cavity, diffraction grating, slow light",
         effect() {
             if (tech.wideLaser === 0) tech.wideLaser = 3
             tech.isWideLaser = true;
@@ -10851,7 +11043,7 @@ const tech = {
         requires: "laser, 2 research, not pulse, infrared diode, free-electron laser, dye laser",
         modeAllowed(name) {
             return name !== "pulse" || (tech.haveGunCheck("laser") &&
-                !tech.isStuckOn && !tech.isBeamCollimator && !tech.isLaserGrabPowerUp);
+                !tech.isStuckOn && !tech.isBeamCollimator && !tech.isLaserGrabPowerUp && !tech.isLaserReflectDamage);
         },
         setMode(name) {
             if ((name !== "none" && !this.modes.includes(name)) || !this.modeAllowed(name)) return;
@@ -10962,9 +11154,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return !tech.isTunableLaser && tech.haveGunCheck("laser") && tech.laserDrain === 0.003 && !tech.isStuckOn && !tech.isBeamCollimator && !tech.isLaserGrabPowerUp
+            return !tech.isTunableLaser && tech.haveGunCheck("laser") && tech.laserDrain === 0.003 && !tech.isStuckOn && !tech.isBeamCollimator && !tech.isLaserGrabPowerUp && !tech.isLaserReflectDamage
         },
-        requires: "laser gun, not acousto-optic modulator, free-electron laser, optical amplifier, collimator, tweezers",
+        requires: "laser gun, not acousto-optic modulator, free-electron laser, optical amplifier, optical cavity, collimator, tweezers",
         effect() {
             tech.isPulseLaser = true;
             b.guns[11].chooseFireMethod()
@@ -12943,6 +13135,50 @@ const tech = {
             tech.isWormholeRadiation = false
         }
     },
+    {
+        name: "holonomy",
+        descriptionFunction() {
+            const defense = m.fieldMode === 9 ? m.fieldUpgrades[9].holonomyDefense() : 1
+            return `down to <strong>0.1x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong><br>far from your <strong class='color-worm' data-help='wormhole'>wormhole</strong><em style ="float: right;">(${defense.toFixed(2)}x)</em>`
+        },
+        isFieldTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return m.fieldMode === 9
+        },
+        requires: "wormhole",
+        effect() {
+            tech.isHolonomy = true
+        },
+        remove() {
+            tech.isHolonomy = false
+        }
+    },
+    {
+        name: "parallel transport",
+        descriptionFunction() {
+            const progress = m.fieldMode === 9 ? m.fieldUpgrades[9].holonomyProgress() : 0
+            return `up to <strong>5%</strong> max <strong class='energy' data-help='energy'>energy</strong>/s <em style ="float: right;">(${(5 * progress).toFixed(1)}%/s)</em><br>up to <strong>2x</strong> <strong class='color-d' data-help='damage'>damage</strong> far from <strong class='color-worm' data-help='wormhole'>wormhole</strong> <em style ="float: right;">(${(1 + progress).toFixed(2)}x)</em>`
+        },
+        isFieldTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return m.fieldMode === 9 && tech.isHolonomy
+        },
+        requires: "wormhole, holonomy",
+        effect() {
+            tech.isParallelTransport = true
+        },
+        remove() {
+            tech.isParallelTransport = false
+        }
+    },
     // {
     //     name: "rip",
     //     description: "after a <strong class='color-worm' data-help='wormhole'>wormhole</strong> goes away it leaves behind a rip in spacetime that <strong class='color-d' data-help='damage'>damages</strong> mobs and also you",
@@ -13183,6 +13419,29 @@ const tech = {
     //     },
     //     remove() {}
     // },
+    {
+        name: "primary cell",
+        description: "increase max <strong class='energy' data-help='energy'>energy</strong> and <strong class='energy' data-help='energy'>energy</strong> to <strong>5000</strong><br>no longer regen <strong class='energy' data-help='energy'>energy</strong> through any process",
+        maxCount: 1,
+        count: 0,
+        frequency: 0,
+        frequencyDefault: 0,
+        isJunk: true,
+        allowed: () => true,
+        requires: "",
+        effect() {
+            tech.isNoEnergyRegen = true
+            m.setMaxEnergy()
+            if (m.energy < 50) m.energy = 50
+        },
+        remove() {
+            tech.isNoEnergyRegen = false
+            if (this.count) {
+                m.setMaxEnergy()
+                if (m.energy > m.maxEnergy) m.energy = m.maxEnergy
+            }
+        }
+    },
     {
         name: "autopilot",
         descriptionFunction() {
@@ -15368,6 +15627,7 @@ const tech = {
                     Matter.Body.setVelocity(player, { x: m.moverX * (1 - stoppingFriction) + player.velocity.x * stoppingFriction, y: player.velocity.y * stoppingFriction });
                 }
                 m.moverX = 0 //reset the level mover offset
+                m.moverY = 0
             }
         },
         remove() { }
@@ -16096,7 +16356,7 @@ const tech = {
     {
         name: "NFT",
         descriptionFunction() {
-            return `buy your current game seed: <strong style = 'font-size:120%;'>${Math.initialSeed}</strong><br><em>no one is allowed to use your seeds<br>if they use them they are gonna get in trouble</em><br>your seeds:<br><span style = 'font-size:50%;'>${localSettings.personalSeeds.join(", ")}</span>`
+            return `buy your current game seed: <strong style = 'font-size:120%;'>${seedRng.escape(Math.initialSeed)}</strong><br><em>no one is allowed to use your seeds<br>if they use them they are gonna get in trouble</em><br>your seeds:<br><span style = 'font-size:50%;'>${localSettings.personalSeeds.map(seedRng.escape).join(", ")}</span>`
         },
         maxCount: 1,
         count: 0,
@@ -16652,3 +16912,4 @@ const tech = {
     // isCasimirRandom: null,
     // mergedList: null,
 }
+tech.defaultOrder = tech.tech.slice(); //unshuffled canonical order; resetAllTech restores this, and seeded drafts iterate it so pause sorting or giveTech unshifting never alters draft choices

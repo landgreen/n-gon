@@ -49,23 +49,29 @@
     <div style="position: absolute; top:0;right:0;">
         <div id="pause-grid-right" class="pause-grid"></div>
     </div>
-    <svg class="SVG-button SVG-button-splash" id="start-button" width="82" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="simulation.startGame()">
-        <text x="10" y="32">start</text>
-    </svg>
-    <svg class="SVG-button SVG-button-splash" id="level-editor-splash-button" width="96" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="levelEditor.open()">
-        <title>level editor</title>
-        <text x="10" y="32">editor</text>
-    </svg>
-    <svg class="SVG-button SVG-button-splash" id="community-button" width="166" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="level.chooseCommunityTraining()">
-        <text x="10" y="32">community</text>
-    </svg>
-    <svg class="SVG-button SVG-button-splash" id="experiment-button" width="170" height="45">
-        <text stroke='none' fill='#333' stroke-width="2" font-size="30px" font-family="Arial, sans-serif" x="10" y="32">experiment</text>
-    </svg>
-    <svg class="SVG-button SVG-button-splash" id="continue-button" width="135" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="saveGame.continueRun()">
-        <title>continue</title>
-        <text x="10" y="32">continue</text>
-    </svg>
+    <!-- the title page buttons, stacked from the bottom right corner, narrowest on top, hidden ones take no space -->
+    <div id="splash-buttons">
+        <svg class="SVG-button SVG-button-splash" id="start-button" width="82" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="simulation.startGame()">
+            <text x="10" y="32">start</text>
+        </svg>
+        <svg class="SVG-button SVG-button-splash" id="level-editor-splash-button" width="96" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="levelEditor.open()">
+            <title>level editor</title>
+            <text x="10" y="32">editor</text>
+        </svg>
+        <svg class="SVG-button SVG-button-splash" id="tutorial-button" width="112" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="level.startTutorial()">
+            <text x="10" y="32">tutorial</text>
+        </svg>
+        <svg class="SVG-button SVG-button-splash" id="continue-button" width="135" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="saveGame.continueRun()">
+            <title>continue</title>
+            <text x="10" y="32">continue</text>
+        </svg>
+        <svg class="SVG-button SVG-button-splash" id="community-button" width="166" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="level.chooseCommunityTraining()">
+            <text x="10" y="32">community</text>
+        </svg>
+        <svg class="SVG-button SVG-button-splash" id="experiment-button" width="170" height="45">
+            <text stroke='none' fill='#333' stroke-width="2" font-size="30px" font-family="Arial, sans-serif" x="10" y="32">experiment</text>
+        </svg>
+    </div>
 
 
     <div id='info'>
@@ -104,9 +110,10 @@
                     <br>
                     <br>
                     <button type="button" class="sort-button" style="font-size:1em;" aria-controls="level-pool" onclick="levelPoolMenu.showProgression()" title="choose which levels can show up in a run">level pool</button>
+                    <button type="button" class="sort-button" style="font-size:1em;" aria-controls="seed-inspector" onclick="seedRng.openInspector()" title="preview levels, mobs, bosses, constraints, and starting gun, field, and tech choices">inspect seed</button>
                     <br>
                     <label for="seed" title="the seed determines level order, tech choices, and mob types">randomization seed:</label>
-                    <input type="text" id="seed" name="seed" autocomplete="off" spellcheck="false" minlength="1" style="width: 120px;">
+                    <input type="text" id="seed" name="seed" autocomplete="off" spellcheck="false" minlength="1" style="width: 110px;">
                     <br><span id="previous-seed" style="color:#bbb"></span>
                     <!-- gamepad support, disabled for now, might add it back later
                     <br>
@@ -409,8 +416,10 @@
     </svg>
     <div id="hover-help" popover="hint" role="tooltip"></div>
     <div id="level-pool" popover="manual"></div>
+    <div id="seed-inspector" popover="manual"></div>
     <script src='lib/matter.min.js'></script>
     <script src="js/query-ray-any.js"></script>
+    <script src="js/seed.js"></script>
     <script src="js/simulation.js"></script>
     <script src="js/console-mirror.js"></script>
     <script src="js/player.js"></script>

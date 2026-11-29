@@ -14,7 +14,7 @@ const saveGame = {
     //these depend on the run's seed, so they're saved even when they match a fresh run
     alwaysSaved: {
         level: ["levels", "onLevel", "levelsCleared", "constraintIndex"],
-        spawn: ["mobTypeSpawnOrder", "mobTierSpawnOrder", "pickList", "tier", "bossTier"],
+        spawn: ["mobTypeSpawnOrder", "mobTierSpawnOrder", "pickList", "tier", "bossTier", "bossTierIndex", "fullPickList", "fullPickIndex", "randomBossList", "randomBossIndex"],
     },
     renamedTech: { "quantum non-demolition": "localization", "tunable laser": "acousto-optic modulator", "kinetic bombardment": "observer effect" }, //old name: new name, so older saves keep tech that were renamed
     renameTech(save) {
@@ -219,16 +219,16 @@ const saveGame = {
     },
     state() { //every saveable value, grouped by game object
         return {
-            tech: saveGame.props(tech, ["tech"]),
-            techEntries: saveGame.byName(tech.tech, ["name", "link", "requires", "keyListener"]),
+            tech: saveGame.props(tech, ["tech", "defaultOrder"]),
+            techEntries: saveGame.byName(tech.tech, ["name", "link", "requires", "keyListener", "_seedKey"]),
             m: saveGame.props(m, ["fieldUpgrades", "history", "fieldEvent"]), //history is reset at the start of each level, fieldEvent is the field's key listener
             fields: saveGame.byName(m.fieldUpgrades),
             guns: saveGame.byName(b.guns),
             b: saveGame.props(b, ["guns"]),
-            powerUps: saveGame.nestedProps(powerUps, ["orb", "difficulty"]), //difficulty values are recalculated from the options
+            powerUps: saveGame.nestedProps(powerUps, ["orb", "difficulty", "decks", "deckCursors"]), //difficulty values are recalculated from the options; decks/cursors live in save.rng
             mobs: saveGame.props(mobs),
-            level: saveGame.props(level),
-            spawn: saveGame.props(spawn),
+            level: saveGame.props(level, ["defaultConstraints", "isUsingLocalSeed", "isBuildingLevel"]),
+            spawn: saveGame.props(spawn, ["defaultLists"]),
             lore: saveGame.props(lore),
             runtime: saveGame.runtimeState(),
         }
@@ -273,6 +273,7 @@ const saveGame = {
             time: Date.now(),
             seed: Math.initialSeed,
             mathSeed: Math.seed,
+            rng: typeof seedRng !== "undefined" ? seedRng.state() : null,
             field: m.fieldUpgrades[m.fieldMode]?.name,
             guns: b.inventory.map(index => b.guns[index].name),
             techCounts,
@@ -429,6 +430,7 @@ const saveGame = {
             level.constraint.sort((a, c) => order.indexOf(a.name ?? a.description) - order.indexOf(c.name ?? c.description))
         }
         Math.initialSeed = save.seed
+        if (typeof seedRng !== "undefined") seedRng.restore(save.rng)
         Math.seed = save.mathSeed
         document.getElementById("seed").value = Math.initialSeed
 
@@ -576,7 +578,6 @@ const saveGame = {
     updateContinueButton() { //title page continue button, shown when there is an autosave
         const save = saveGame.storedSave()
         const hasSave = saveGame.isValid(save)
-        document.body.classList.toggle("has-autosave", hasSave)
         const button = document.getElementById("continue-button")
         if (!button) return
         button.style.display = hasSave && simulation.onTitlePage !== false ? "inline" : "none"

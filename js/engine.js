@@ -215,11 +215,16 @@ function collisionChecks(event) {
         ) {
             let dmg = Math.min(Math.max(0.025 * Math.sqrt(who.mass), 0.05), 0.3) * who.damageScale();
             who.foundPlayer();
-            if (m.canRewindDamage(dmg)) { //CPT reversal runs in m.takeDamage, but it stops the rest of the collision code here too
-                m.takeDamage(dmg);
-                return
+            m.damageSource = who //for the death summary
+            try {
+                if (m.canRewindDamage(dmg)) { //CPT reversal runs in m.takeDamage, but it stops the rest of the collision code here too
+                    m.takeDamage(dmg);
+                    return
+                }
+                m.takeDamage(dmg); //normal damage
+            } finally {
+                m.damageSource = null
             }
-            m.takeDamage(dmg); //normal damage
 
             if (tech.isCollisionRealitySwitch && m.alive) {
                 m.switchWorlds("Hilbert space")

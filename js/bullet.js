@@ -304,12 +304,22 @@ const b = {
     outlierEphemera() {
         const cooldown = 300
         const bigScale = Math.sqrt(3) //3x mass
+        const latestId = () => {
+            let maxId = bullet.length ? bullet[bullet.length - 1].id : 0
+            for (let i = body.length - 1; i >= 0; i--) {
+                if (b.isMineBlock(body[i])) {
+                    if (body[i].id > maxId) maxId = body[i].id
+                    break
+                }
+            }
+            return maxId
+        }
         return {
             name: "outlier",
             readyCycle: 0, //m.cycle when the next shot makes nearby bullets big
             fireCDcycle: m.fireCDcycle,
             gunCycle: -Infinity, //m.cycle when a gun last moved m.fireCDcycle, guns move it when they fire or charge, bots don't
-            lastId: bullet.length ? bullet[bullet.length - 1].id : 0, //new bullets go on the end of bullet[] and have bigger ids
+            lastId: latestId(), //new bullets and mines go on the end of bullet[] / body[] and have bigger ids
             do() {
                 if (m.fireCDcycle !== this.fireCDcycle) {
                     this.fireCDcycle = m.fireCDcycle
@@ -328,6 +338,14 @@ const b = {
                             break
                         }
                     }
+                    if (!isShot) {
+                        for (let i = body.length - 1; i >= 0 && body[i].id > this.lastId; i--) {
+                            if (b.isMineBlock(body[i]) && isNear(body[i])) {
+                                isShot = true
+                                break
+                            }
+                        }
+                    }
                     if (!isShot) isShot = b.bubbles().some(who => who.count < 3 && !who.target && isNear(who)) //a bubble's count is its age for its first 20 cycles
                     if (isShot) {
                         this.readyCycle = m.cycle + cooldown
@@ -336,12 +354,18 @@ const b = {
                                 b.enlarge(who, bigScale)
                             }
                         }
+                        for (const who of body) {
+                            if (b.isMineBlock(who) && isNear(who)) {
+                                b.enlarge(who, bigScale)
+                            }
+                        }
                         for (const who of b.bubbles()) {
                             if (!who.target && isNear(who)) who.radius *= bigScale //bigger and longer lasting, like b.enlarge() does to foam
                         }
                     }
                 }
-                if (bullet.length) this.lastId = bullet[bullet.length - 1].id
+                const maxId = latestId()
+                if (maxId > this.lastId) this.lastId = maxId
 
                 //brackets around the crosshair close in until the next big shot is ready
                 const wait = Math.min(1, Math.max(0, this.readyCycle - m.cycle) / cooldown) //1 right after a shot, 0 when ready
@@ -412,7 +436,7 @@ const b = {
     //         if (b.guns[i].name === name) return b.guns[i].ammo
     //     }
     // },
-    giveGuns(gun = "random", ammoPacks = 22) {
+    giveGuns(gun = "random", ammoPacks = 22, random = null) {
         let options
         if (tech.ammoCap) ammoPacks = tech.ammoCap
         if (tech.isOneGun) b.resetAllGuns();
@@ -424,7 +448,8 @@ const b = {
             }
             if (options.length === 0) return
             //randomly pick from list of possible guns
-            gun = options[Math.floor(Math.random() * options.length)]
+            const rand = random || ((typeof level !== "undefined" && (level.isBuildingLevel || level.isUsingLocalSeed)) ? Math.random : (typeof seedRng !== "undefined" ? seedRng.stream("bonusTech") : Math.random))
+            gun = options[Math.floor(rand() * options.length)]
         }
         if (gun === "all") {
             for (let i = 0; i < b.guns.length; i++) {
@@ -533,15 +558,21 @@ const b = {
         b.inventoryGun = 0;
         simulation.drawCursor = simulation.drawCursorBasic //set cross hairs
     },
+    isMineBlock(who) {
+        return who.bulletType === "mine" || who.bulletType === "laser mine"
+    },
     clearProjectiles({ refund = false } = {}) { //discard live shots without their onEnd attacks; non-physics shots opt in with isProjectile: true and an optional onClear hook
         refund = refund && m.alive
+        if (m.holdingTarget && b.isMineBlock(m.holdingTarget)) m.drop()
         if (refund) {
             if (b.guns[10].have) {
-                let count = 0
-                for (const who of bullet) {
+                let count = b.guns[10].charge > 0 ? 1 : 0
+                const countMine = who => {
                     if ((who.bulletType === "mine" && (!tech.isMineSentry || who.shots === undefined)) ||
                         (who.bulletType === "laser mine" && !who.isDetonated)) count++
                 }
+                for (const who of bullet) countMine(who)
+                for (const who of body) countMine(who)
                 if (tech.crouchAmmoCount) count = Math.ceil(count / 2)
                 b.guns[10].ammo += count
                 if (tech.ammoCap) b.guns[10].ammo = Math.min(tech.ammoCap, b.guns[10].ammo)
@@ -551,11 +582,19 @@ const b = {
                 b.refundMutualism(who)
             }
         }
+        b.guns[10].charge = 0
         for (const who of bullet) {
             who.onClear?.({ refund })
             Matter.Composite.remove(engine.world, who)
         }
         bullet = []
+        for (let i = body.length - 1; i >= 0; i--) {
+            if (b.isMineBlock(body[i])) {
+                body[i].onClear?.({ refund })
+                Matter.Composite.remove(engine.world, body[i])
+                body.splice(i, 1)
+            }
+        }
         const effects = simulation.ephemera.filter(who => who.isProjectile)
         simulation.ephemera = simulation.ephemera.filter(who => !who.isProjectile)
         for (const who of effects) who.onClear?.({ refund })
@@ -572,8 +611,10 @@ const b = {
         who.isMutualismActive = false
         const amount = who.isSpore ? 0.01 : 0.02
         if (tech.isEnergyHealth) {
-            m.energy += amount //repay a loan even when immunity or stopped time prevents regeneration
-            simulation.energyGenGraphic()
+            if (!tech.isNoEnergyRegen) {
+                m.energy += amount //repay a loan even when immunity or stopped time prevents regeneration
+                simulation.energyGenGraphic()
+            }
         } else {
             m.health = Math.min(m.maxHealth, m.health + amount)
             m.displayHealth()
@@ -593,6 +634,16 @@ const b = {
                 }
             }
         }
+        let j = body.length;
+        while (j--) {
+            const who = body[j];
+            if (who.endCycle < simulation.cycle) {
+                if (who === m.holdingTarget) m.drop();
+                Matter.Composite.remove(engine.world, who);
+                body.splice(j, 1);
+                who.onEnd?.(j);
+            }
+        }
     },
     bulletDraw() {
         ctx.beginPath();
@@ -607,10 +658,27 @@ const b = {
         }
         ctx.fillStyle = color.bullet;
         ctx.fill();
+        for (let i = 0, len = body.length; i < len; i++) {
+            const who = body[i];
+            if (b.isMineBlock(who)) {
+                const isAutofiring = who.shots !== undefined || who.isDetonated;
+                const isScanning = who.isArmed || (who.bulletType === "laser mine" && !who.isDetonated);
+                const isFlashing = isScanning && who.lookFrequency > 0 && (simulation.cycle % who.lookFrequency) < 8;
+                if (isAutofiring || isFlashing) {
+                    ctx.beginPath();
+                    ctx.arc(who.position.x, who.position.y, 3, 0, 2 * Math.PI);
+                    ctx.fillStyle = "#e22";
+                    ctx.fill();
+                }
+            }
+        }
     },
     bulletDo() {
         for (let i = 0, len = bullet.length; i < len; i++) {
             bullet[i].do();
+        }
+        for (let i = 0; i < body.length; i++) {
+            if (body[i] && body[i].bulletType && body[i].do) body[i].do();
         }
     },
     fireProps(cd, speed, dir, me) {
@@ -633,6 +701,7 @@ const b = {
         if (tech.isGrabFireRate && m.ledgeCoyote !== 0) b.fireCDscale *= 0.25
         if (tech.isFireRateForGuns) b.fireCDscale *= 1 / (1 + 0.3 * Math.max(0, b.inventory.length)) //CDscale = 1 / (1 + (0.3 * count)); // Math.pow(0.76923, Math.max(0, b.inventory.length - 1))
         if (tech.isFireMoveLock) b.fireCDscale *= 0.33
+        if (tech.isFluorescence && tech.fluorescenceFireEnd > m.cycle) b.fireCDscale *= 0.25
     },
     fireAttributes(dir, rotate = true) {
         if (rotate) {
@@ -706,11 +775,11 @@ const b = {
         // Reuse explosion visuals and forces without damage or damaging tech effects.
         b.explosion(where, radius, color, reducedKnock, true);
     },
-    explosion(where, radius, color = "rgba(255,25,0,0.6)", reducedKnock = 1, isKnockbackOnly = false) { // typically explode is used for some bullets with .onEnd
+    explosion(where, radius, color = "rgba(255,25,0,0.6)", reducedKnock = 1, isKnockbackOnly = false, dmgScale = 1) { // typically explode is used for some bullets with .onEnd
         radius *= tech.explosiveRadius
 
         let knock;
-        let dmg = radius * 0.019
+        let dmg = radius * 0.019 * dmgScale
         if (tech.isExplosionHarm) radius *= 1.7 //    1/sqrt(2) radius -> area
         if (tech.isSmallExplosion) {
             // color = "rgba(255,0,30,0.7)"
@@ -801,14 +870,14 @@ const b = {
 
             //body knock backs
             for (let i = body.length - 1; i > -1; i--) {
-                if (!body[i].isNotHoldable) {
+                if (!body[i].isNotHoldable && !body[i].isStatic) {
                     sub = Vector.sub(where, body[i].position);
                     dist = Vector.magnitude(sub);
                     if (dist < radius) {
                         knock = Vector.mult(Vector.normalise(sub), -Math.sqrt(dmg) * body[i].mass * 0.022);
                         body[i].force.x += knock.x;
                         body[i].force.y += knock.y;
-                        if (!isKnockbackOnly && tech.isBlockExplode && !body[i].isInvulnerable && !body[i].isImmutable) {
+                        if (!isKnockbackOnly && tech.isBlockExplode && !body[i].isInvulnerable && !body[i].isImmutable && !b.isMineBlock(body[i])) {
                             if (body[i] === m.holdingTarget) m.drop()
                             const size = 20 + 300 * Math.pow(body[i].mass, 0.25)
                             const x = body[i].position.x
@@ -3172,7 +3241,7 @@ const b = {
                     b.explosionKnockback(this.position, this.explodeRad * size);
                     return;
                 }
-                b.explosion(this.position, this.explodeRad * size); //makes bullet do explosive damage at end
+                b.explosion(this.position, this.explodeRad * size, undefined, undefined, undefined, 1.2); //makes bullet do explosive damage at end
                 if (tech.fragments) b.targetedNail(this.position, tech.fragments * Math.floor(2 + 1.5 * Math.random()))
                 if (tech.isMissileFast) {
                     simulation.ephemera.push({
@@ -3185,7 +3254,7 @@ const b = {
                                 if (this.count < 3) {
                                     simulation.removeEphemera(this)
                                 } else if (this.count === 15) {
-                                    b.explosion(this.where, this.size * (tech.isMissile2ndExplode ? 1.7 : 0.8));
+                                    b.explosion(this.where, this.size * (tech.isMissile2ndExplode ? 1.7 : 0.8), undefined, undefined, undefined, 1.2);
                                 } else if (this.count < 17) {
                                     //draw outline
                                     ctx.beginPath();
@@ -3220,7 +3289,7 @@ const b = {
                 //explode when bullet is close enough to target
                 if (this.lockedOn && Vector.magnitude(Vector.sub(this.position, this.lockedOn.position)) < this.explodeRad) {
                     this.endCycle = 0; //bullet ends cycle after doing damage  //also triggers explosion
-                    this.lockedOn.damage(4 * size); //does extra damage to target
+                    this.lockedOn.damage(4.8 * size); //does extra damage to target
                 }
             },
             do() {
@@ -3938,8 +4007,10 @@ const b = {
                     this.charges.splice(k, 1)
                 } else if (packet.at >= wire[wire.length - 1].born) { //reached the nose
                     this.charges.splice(k, 1)
-                    m.energy += 1 //100 energy
-                    simulation.energyGenGraphic()
+                    if (!tech.isNoEnergyRegen) {
+                        m.energy += 1 //100 energy
+                        simulation.energyGenGraphic()
+                    }
                 }
             }
         },
@@ -4294,6 +4365,7 @@ const b = {
         y: where.y + 3000 * Math.sin(m.angle)
     }, damage = tech.laserDamage, reflections = tech.laserReflections, isThickBeam = false, push = 1, laserColor = tech.laserColor, isPlayer = true) {
         const reflectivity = 1 - 1 / (reflections * 3)
+        const reflectionDamageScale = tech.isLaserReflectDamage ? 1.5 : reflectivity
         const reflectionMinHitDistance2 = 0.0001
         let best = { x: 1, y: 1, dist2: Infinity, who: null, v1: 1, v2: 1 };
         const path = [{ x: where.x, y: where.y }, { x: whereEnd.x, y: whereEnd.y }];
@@ -4378,7 +4450,7 @@ const b = {
                 checkForCollisions(reflectionMinHitDistance2);
                 if (best.dist2 !== Infinity) { //if hitting something
                     path[path.length - 1] = { x: best.x, y: best.y };
-                    damage *= reflectivity
+                    damage *= reflectionDamageScale
                     laserHitMob();
                     grabPowerUp()
                 } else {
@@ -4401,7 +4473,11 @@ const b = {
                 ctx.moveTo(path[i - 1].x, path[i - 1].y);
                 ctx.lineTo(path[i].x, path[i].y);
                 ctx.stroke();
-                ctx.globalAlpha *= reflectivity; //reflections are less intense
+                if (tech.isLaserReflectDamage) {
+                    ctx.lineWidth = Math.min(16, ctx.lineWidth * 1.4); //reflections get stronger
+                } else {
+                    ctx.globalAlpha *= reflectivity; //reflections are less intense
+                }
             }
             ctx.setLineDash([]);
             // ctx.globalAlpha = 1;
@@ -4426,7 +4502,11 @@ const b = {
                 ctx.moveTo(path[i - 1].x, path[i - 1].y);
                 ctx.lineTo(path[i].x, path[i].y);
                 ctx.stroke();
-                ctx.globalAlpha *= reflectivity; //reflections are less intense
+                if (tech.isLaserReflectDamage) {
+                    ctx.lineWidth = Math.min(16, ctx.lineWidth * 1.4); //reflections get stronger
+                } else {
+                    ctx.globalAlpha *= reflectivity; //reflections are less intense
+                }
             }
             ctx.setLineDash([]);
             ctx.globalAlpha = 1;
@@ -4450,36 +4530,35 @@ const b = {
         x: 0,
         y: -8
     }) {
-        const me = bullet.length;
-        bullet[me] = Bodies.polygon(position.x, position.y, 3, 25, {
+        const me = body.length;
+        body[me] = Bodies.polygon(position.x, position.y, 3, 25, {
             bulletType: "laser mine",
             angle: m.angle,
             friction: 0,
             frictionAir: 0.025,
             restitution: 0.5,
-            dmg: 0, // 0.14   //damage done in addition to the damage from momentum
-            minDmgSpeed: 2,
             lookFrequency: 67 + Math.floor(7 * Math.random()),
             drain: 0.7 * tech.laserDrain,
             isDetonated: false,
             torqueMagnitude: 0.000003 * (Math.round(Math.random()) ? 1 : -1),
             range: 1500,
             endCycle: Infinity,
-            classType: "bullet",
+            classType: "body",
             collisionFilter: {
                 category: cat.bullet,
                 mask: cat.map | cat.body | cat.mob | cat.mobBullet | cat.mobShield
             },
-            beforeDmg() { },
             onEnd() { },
             do() {
+                if (m.holdingTarget !== this && !this.isStatic) this.force.y -= this.mass * simulation.g; //float like a zero-g laser mine
                 if (!(simulation.cycle % this.lookFrequency) && m.energy > this.drain) { //find mob targets
+                    const blocks = body.filter(who => who !== this)
                     for (let i = 0, len = mob.length; i < len; ++i) {
                         if (
                             Vector.magnitude(Vector.sub(this.position, mob[i].position)) < 1300 &&
                             !mob[i].isBadTarget &&
                             !Matter.Query.rayAny(map, this.position, mob[i].position) &&
-                            !Matter.Query.rayAny(body, this.position, mob[i].position)
+                            !Matter.Query.rayAny(blocks, this.position, mob[i].position)
                         ) {
                             if (tech.isStun) b.AoEStunEffect(this.position, 1300); //AoEStunEffect(where, range, cycles = 90 + 60 * Math.random()) {
                             this.do = this.laserSpin
@@ -4494,6 +4573,7 @@ const b = {
             },
             reflections: Math.max(0, tech.laserReflections - 2),
             laserSpin() {
+                if (m.holdingTarget !== this && !this.isStatic) this.force.y -= this.mass * simulation.g;
                 //drain energy
                 if (m.energy > this.drain) {
                     m.energy -= this.drain
@@ -4505,58 +4585,82 @@ const b = {
                     // ctx.globalAlpha = 1;
                     ctx.beginPath();
                     for (let i = 0; i < 3; i++) {
-                        const where = this.vertices[i]
-                        const endPoint = Vector.add(where, Vector.mult(Vector.normalise(Vector.sub(where, this.position)), 2500))
+                        const dir = Vector.normalise(Vector.sub(this.vertices[i], this.position))
+                        const where = Vector.add(this.vertices[i], dir) //start 1px outside the corner so the beam doesn't hit this block
+                        const endPoint = Vector.add(where, Vector.mult(dir, 2500))
                         b.laser(where, endPoint, tech.laserDamage * 13, this.reflections, true, 1, tech.laserColor, false)
                     }
                     ctx.stroke();
                     // ctx.globalAlpha = 1;
                 }
                 if (this.endCycle - 60 < simulation.cycle) {
-                    this.do = () => { } //no nothing, no laser, no spin
+                    this.do = function () {
+                        if (m.holdingTarget !== this && !this.isStatic) this.force.y -= this.mass * simulation.g;
+                    } //no laser, no spin
                 }
             },
         })
-        Matter.Body.setVelocity(bullet[me], velocity);
-        Composite.add(engine.world, bullet[me]); //add bullet to world
+        Matter.Body.setVelocity(body[me], velocity);
+        Composite.add(engine.world, body[me]); //add mine block to world
+        if (m.solidifyThrownBlock) m.solidifyThrownBlock(body[me]);
     },
     mine(where, velocity, angle = 0) {
-        const bIndex = bullet.length;
-        bullet[bIndex] = Bodies.rectangle(where.x, where.y, 45, 16, {
+        const bIndex = body.length;
+        const mine = body[bIndex] = Bodies.rectangle(where.x, where.y, 45, 16, {
             angle: angle,
+            density: 0.003, //3x default density (mass 2.16) so tap vs hold charge is controllable
             friction: 1,
             frictionStatic: 1,
             frictionAir: 0,
             restitution: 0,
-            dmg: 0, //damage done in addition to the damage from momentum
-            classType: "bullet",
+            classType: "body",
             bulletType: "mine",
             collisionFilter: {
                 category: cat.bullet,
-                mask: cat.map | cat.body | cat.mob | cat.mobBullet | cat.mobShield //  | cat.bullet   //doesn't collide with other bullets until it lands  (was crashing into bots)
+                mask: cat.map | cat.body | cat.mob | cat.mobBullet | cat.mobShield //doesn't collide with player or other bullets until solidified/armed
             },
-            minDmgSpeed: 5,
             stillCount: 0,
+            canStick: true,
+            isArming: false,
             isArmed: false,
             endCycle: Infinity,
             lookFrequency: 0,
             range: 700 - 300 * tech.isFoamMine,
             childScale: 1,
             onEnlarge(scale) {
-                this.childScale = scale
+                this.childScale *= scale
             },
             fireChildren(fire) { //only shots emitted by this mine inherit its size, including delayed foam
-                if (this.childScale === 1) return fire()
                 const start = bullet.length
                 const bubbleStart = b.bubbles().length
                 const result = fire()
-                for (let i = start; i < bullet.length; i++) b.enlarge(bullet[i], this.childScale)
-                const bubbles = b.bubbles()
-                for (let i = bubbleStart; i < bubbles.length; i++) bubbles[i].radius *= this.childScale
+                for (let i = start; i < bullet.length; i++) {
+                    bullet[i].collisionFilter.group = this.collisionFilter.group
+                    if (this.childScale !== 1) b.enlarge(bullet[i], this.childScale)
+                }
+                if (this.childScale !== 1) {
+                    const bubbles = b.bubbles()
+                    for (let i = bubbleStart; i < bubbles.length; i++) bubbles[i].radius *= this.childScale
+                }
                 return result
             },
-
-            beforeDmg() { },
+            onPickUp() {
+                if (this.isStatic) {
+                    Matter.Body.setStatic(this, false)
+                    this.force.x = 0
+                    this.force.y = 0
+                    this.torque = 0
+                    Matter.Body.setVelocity(this, { x: 0, y: 0 })
+                    Matter.Body.setAngularVelocity(this, 0)
+                }
+                this.attachedMap = null
+                this.canStick = false
+                this.stillCount = 0
+            },
+            onThrow() {
+                if (!tech.isBlockRestitution) this.canStick = true
+                this.stillCount = 0
+            },
             onEnd() {
                 if (this.isArmed && !tech.isMineSentry) {
                     if (tech.isFoamMine) {
@@ -4583,14 +4687,14 @@ const b = {
                             }
                         })
                     } else if (tech.isSuperMine) {
-                        this.fireChildren(() => b.targetedBall(this.position, 22 + 2 * tech.extraSuperBalls))
+                        this.fireChildren(() => b.targetedBall(this.position, 22 + 2 * tech.extraSuperBalls, undefined, undefined, undefined, this))
                     } else {
-                        this.fireChildren(() => b.targetedNail(this.position, 22, 40 + 10 * Math.random(), 1200, 2.2))
+                        this.fireChildren(() => b.targetedNail(this.position, 22, 40 + 10 * Math.random(), 1200, 2.2, this))
                     }
                 }
             },
-            do() {
-                this.force.y += this.mass * 0.002; //extra gravity
+            tryStick() {
+                if (!this.canStick || this.isStatic || m.holdingTarget === this) return false
                 const collide = Matter.Query.collides(this, map)
                 if (collide.length > 0) {
                     const surfaceOf = hit => hit.parentA === this ? hit.parentB : hit.parentA
@@ -4613,64 +4717,79 @@ const b = {
                                         Matter.Body.setVelocity(this, { x: 0, y: 0 });
                                         Matter.Body.setAngularVelocity(this, 0)
                                     }
-                                    this.arm();
+                                    this.canStick = false
+                                    if (!this.isArmed && !this.isArming) this.arm();
                                     //sometimes the mine can't attach to map and it just needs to be reset
-                                    const mine = this
-                                    let wait = 6 //game cycles
-                                    simulation.ephemera.push({
-                                        do() {
-                                            if (!bullet.includes(mine)) { //mine is gone, like on a new level
-                                                simulation.removeEphemera(this)
-                                            } else if (--wait < 0) {
-                                                simulation.removeEphemera(this)
-                                                if (Matter.Query.collides(mine, map).length === 0 || Matter.Query.point(map, mine.position).length > 0) {
-                                                    mine.endCycle = 0 // if not touching map explode
-                                                    mine.isArmed = false
-                                                    b.mine(mine.position, mine.velocity, mine.angle)
+                                    if (this.isStatic) {
+                                        const mine = this
+                                        let wait = 6 //game cycles
+                                        simulation.ephemera.push({
+                                            do() {
+                                                if (!body.includes(mine) || mine === m.holdingTarget || !mine.isStatic) { //mine is gone or picked up
+                                                    simulation.removeEphemera(this)
+                                                } else if (--wait < 0) {
+                                                    simulation.removeEphemera(this)
+                                                    if (Matter.Query.collides(mine, map).length === 0 || Matter.Query.point(map, mine.position).length > 0) {
+                                                        mine.endCycle = 0 // if not touching map reset
+                                                        mine.isArmed = false
+                                                        b.mine(mine.position, mine.velocity, mine.angle)
+                                                    }
                                                 }
                                             }
-                                        }
-                                    })
-                                    break
+                                        })
+                                    }
+                                    return true
                                 }
                                 Matter.Body.setPosition(this, Vector.add(this.position, Vector.mult(normal, 2))) //move until you are touching the wall
                             }
                             break
                         }
                     }
-                } else {
-                    if (this.speed < 1 && this.angularSpeed < 0.01) this.stillCount++
                 }
-                if (this.stillCount > 25) this.arm();
+                return false
+            },
+            do() {
+                if (m.holdingTarget === this) return
+                if (!this.tryStick()) {
+                    if (this.speed < 1 && this.angularSpeed < 0.01) this.stillCount++
+                    if (this.stillCount > 25) {
+                        this.canStick = false
+                        this.arm();
+                    }
+                }
             },
             arm() {
-                this.collisionFilter.mask = cat.map | cat.body | cat.mob | cat.mobBullet | cat.mobShield | cat.bullet //can now collide with other bullets
+                this.isArming = true
+                if (!this.isStatic && this.collisionFilter.category !== 0) {
+                    this.collisionFilter.mask |= cat.bullet //can now collide with other bullets
+                }
                 this.lookFrequency = simulation.cycle + 60
-                this.do = function () { //overwrite the do method for this bullet
-                    this.force.y += this.mass * 0.002; //extra gravity
+                this.do = function () { //overwrite the do method for this mine
+                    if (this.canStick) this.tryStick()
                     if (simulation.cycle > this.lookFrequency) {
                         this.isArmed = true
                         this.lookFrequency = 55 + Math.floor(22 * Math.random())
                         simulation.drawList.push({ x: this.position.x, y: this.position.y, radius: 10, color: "#f00", time: 4 });
-                        this.do = function () { //overwrite the do method for this bullet
-                            this.force.y += this.mass * 0.002; //extra gravity
+                        this.do = function () { //overwrite the do method for this mine
+                            if (this.canStick) this.tryStick()
                             if (!(simulation.cycle % this.lookFrequency)) { //find mob targets
                                 const random = 300 * Math.random()
+                                const blocks = body.filter(who => who !== this)
                                 for (let i = 0, len = mob.length; i < len; ++i) {
                                     if (
                                         !mob[i].isBadTarget &&
                                         !mob[i].isInvulnerable &&
                                         Vector.magnitude(Vector.sub(this.position, mob[i].position)) < this.range + mob[i].radius + random &&
                                         !Matter.Query.rayAny(map, this.position, mob[i].position) &&
-                                        !Matter.Query.rayAny(body, this.position, mob[i].position)
+                                        !Matter.Query.rayAny(blocks, this.position, mob[i].position)
                                     ) {
                                         if (tech.isStun) b.AoEStunEffect(this.position, this.range + mob[i].radius + random); //AoEStunEffect(where, range, cycles = 90 + 60 * Math.random()) {
                                         if (tech.isMineSentry) {
                                             this.lookFrequency = Math.floor(5 + 7 * b.fireCDscale + 10 * (tech.isOneSuperBall && tech.isSuperMine) + Math.floor(2 * Math.random()))
                                             // this.endCycle = Infinity
                                             this.shots = tech.sentryAmmo
-                                            this.do = function () { //overwrite the do method for this bullet
-                                                this.force.y += this.mass * 0.002; //extra gravity
+                                            this.do = function () { //overwrite the do method for this mine
+                                                if (this.canStick) this.tryStick()
                                                 if (!(simulation.cycle % this.lookFrequency)) { //find mob targets
                                                     if (tech.isFoamMine) {
                                                         if (b.shotCount() < 400) { //wait for foam to pop instead of firing nails
@@ -4679,12 +4798,12 @@ const b = {
                                                         }
                                                     } else if (tech.isSuperMine) {
                                                         const cost = tech.isOneSuperBall ? 2 : 0.7
-                                                        this.shots -= cost * this.fireChildren(() => b.targetedBall(this.position, 1, 42 + 12 * Math.random(), 1200, false))
+                                                        this.shots -= cost * this.fireChildren(() => b.targetedBall(this.position, 1, 42 + 12 * Math.random(), 1200, false, this))
                                                         for (let i = 0, len = tech.extraSuperBalls / 4; i < len; i++) {
-                                                            if (Math.random() < 0.33) this.fireChildren(() => b.targetedBall(this.position, 1, 42 + 12 * Math.random(), 1200, false))
+                                                            if (Math.random() < 0.33) this.fireChildren(() => b.targetedBall(this.position, 1, 42 + 12 * Math.random(), 1200, false, this))
                                                         }
                                                     } else {
-                                                        this.shots -= this.fireChildren(() => b.targetedNail(this.position, 1, 45 + 5 * Math.random(), 1100, 2.3))
+                                                        this.shots -= this.fireChildren(() => b.targetedNail(this.position, 1, 45 + 5 * Math.random(), 1100, 2.3, this))
                                                     }
                                                     if (this.shots < 0) this.endCycle = 0
                                                     if (!(simulation.cycle % (this.lookFrequency * 6))) {
@@ -4705,9 +4824,12 @@ const b = {
                 }
             },
         });
-        bullet[bIndex].torque += bullet[bIndex].inertia * 0.0002 * (0.5 - Math.random())
-        Matter.Body.setVelocity(bullet[bIndex], velocity);
-        Composite.add(engine.world, bullet[bIndex]); //add bullet to world
+        mine.collisionFilter.group = -mine.id; //child shots from this mine won't collide with it
+        mine.torque += mine.inertia * 0.0002 * (0.5 - Math.random())
+        Matter.Body.setVelocity(mine, velocity);
+        Composite.add(engine.world, mine); //add mine block to world
+        if (m.solidifyThrownBlock) m.solidifyThrownBlock(mine);
+        return mine;
     },
     worm(where, isFreeze = tech.isSporeFreeze) { //used with the tech upgrade in mob.death()
         const bIndex = bullet.length;
@@ -4998,6 +5120,7 @@ const b = {
                     for (let j = 0, len = Math.min(10, hits.length); j < len; j++) {
                         slow = tech.isPhaseVelocity ? 1.3 : 0.7
                         const who = hits[j].body
+                        if (who.isStatic) continue
                         //make them shake around
                         who.force.x += 0.005 * (Math.random() - 0.5) * who.mass
                         who.force.y += (0.005 * (Math.random() - 0.5) - simulation.g * 0.13) * who.mass //remove force of gravity
@@ -5159,7 +5282,7 @@ const b = {
                         }
                     }
                     for (let j = 0, len = body.length; j < len; j++) {
-                        if (!body[j].isInvulnerable && !body[j].isNotHoldable) {
+                        if (!body[j].isInvulnerable && !body[j].isNotHoldable && !body[j].isStatic) {
                             const dist = Vector.magnitude(Vector.sub(this.position, body[j].position))
                             const r = 20
                             if (dist + r > this.radius && dist - r < this.radius) {
@@ -5488,7 +5611,7 @@ const b = {
     },
     droneReprint(drone, energyCost, heat, dronesPerMass) { //von Neumann probe: an expired drone uses energy and a nearby block to print new drones
         const canSee = body.filter(a => {
-            if (a.isNotHoldable || a.isImmutable || a.isInvulnerable) return false
+            if (a.isNotHoldable || a.isImmutable || a.isInvulnerable || a.isStatic) return false
             const dx = drone.position.x - a.position.x
             const dy = drone.position.y - a.position.y
             const range = 70 + 30 * a.mass
@@ -5500,6 +5623,7 @@ const b = {
         m.energy -= energyCost
         m.fieldUpgrades[4].endoThermic(heat)
         //remove the block and print new drones
+        if (found === m.holdingTarget) m.drop()
         Composite.remove(engine.world, found)
         body.splice(body.indexOf(found), 1)
         b.delayDrones(found.position, dronesPerMass * Math.sqrt(found.mass))
@@ -5881,7 +6005,7 @@ const b = {
                     const who = (hits[i].bodyA === this ? hits[i].bodyB : hits[i].bodyA).parent
                     const index = body.indexOf(who)
                     if (
-                        (who.collisionFilter.mask & this.collisionFilter.category) && index !== -1 && !(who.cleaveCycle > simulation.cycle) &&
+                        Matter.Detector.canCollide(who.collisionFilter, this.collisionFilter) && index !== -1 && !(who.cleaveCycle > simulation.cycle) &&
                         !who.isNotHoldable && !who.isInvulnerable && !who.isImmutable && !who.isStatic //level parts like spinners can't split or shatter, so they don't make balls
                     ) {
                         const balls = (where, mass) => { //1 ball for a 30x30 block, 3 for 100x100, up to 5 for 150x150 and bigger
@@ -6041,16 +6165,17 @@ const b = {
         }
         return true
     },
-    targetedBall(position, num = 1, speed = 42 + 12 * Math.random(), range = 1200, isRandomAim = true) {
+    targetedBall(position, num = 1, speed = 42 + 12 * Math.random(), range = 1200, isRandomAim = true, ignoreBody = null) {
         let shotsFired = 0
         const targets = [] //target nearby mobs
+        const blocks = ignoreBody ? body.filter(who => who !== ignoreBody) : body
         for (let i = 0, len = mob.length; i < len; i++) {
             const dist = Vector.magnitude(Vector.sub(position, mob[i].position));
             if (
                 dist < range + mob[i].radius &&
                 !mob[i].isBadTarget &&
                 !Matter.Query.rayAny(map, position, mob[i].position) &&
-                !Matter.Query.rayAny(body, position, mob[i].position) &&
+                !Matter.Query.rayAny(blocks, position, mob[i].position) &&
                 !mob[i].isInvulnerable
             ) {
                 targets.push(Vector.add(mob[i].position, Vector.mult(mob[i].velocity, dist / 60))) //predict where the mob will be in a few cycles
@@ -6153,8 +6278,40 @@ const b = {
             closest.force.y -= direction.y * force;
         }
     },
+    foamSlowCycle: 0, //cycle counter for aerosol foam slowing the player
+    foamSlowCount: 0, //bubbles that have slowed the player this cycle
+    foamSlowPlayer(who, radius) {
+        if (!m.alive) return
+        const dx = player.position.x - who.position.x
+        const dy = player.position.y - who.position.y
+        const r = radius + 25 * player.scale
+        if (dx * dx + dy * dy < r * r) {
+            if (!who.target) {
+                const vx = who.velocity.x + 0.025 * player.velocity.x
+                const vy = who.velocity.y + 0.025 * player.velocity.y
+                if (who.classType === "bullet") {
+                    Matter.Body.setVelocity(who, { x: vx, y: vy })
+                } else {
+                    who.velocity.x = vx
+                    who.velocity.y = vy
+                }
+            }
+            if (b.foamSlowCycle !== simulation.cycle) {
+                b.foamSlowCycle = simulation.cycle
+                b.foamSlowCount = 0
+            }
+            if (b.foamSlowCount < 4) {
+                b.foamSlowCount++
+                Matter.Body.setVelocity(player, { x: player.velocity.x * 0.95, y: player.velocity.y * 0.95 })
+            }
+        }
+    },
     foam(position, velocity, radius) { //returns the bullet, or the bubble with surface tension
         if (tech.isFoamBubble) return b.bubble(position, velocity, radius)
+        if (tech.isFoamAerosol) {
+            radius *= 1.5
+            velocity = Vector.mult(velocity, 1.4)
+        }
         if (tech.isFoamCavitation && Math.random() < 0.25) {
             velocity = Vector.mult(velocity, 1.35)
             radius = 1.2 * radius + 13
@@ -6165,10 +6322,10 @@ const b = {
         bullet[me] = Bodies.polygon(position.x, position.y, 20, radius, {
             density: 0.000001, //  0.001 is normal density
             inertia: Infinity,
-            frictionAir: 0.003,
+            frictionAir: tech.isFoamAerosol ? 0.085 : 0.003,
             dmg: 0, //damage on impact
             damage: tech.foamDamage * (tech.isFastFoam ? 2.8 : 1) * (tech.isBulletTeleport ? 1.53 : 1), //damage done over time
-            scale: 1 - 0.006 / tech.bulletsLastLonger * (tech.isFastFoam ? 1.65 : 1) / (tech.nanoparticles === 6 ? 1.6 : 1),
+            scale: 1 - 0.006 / tech.bulletsLastLonger * (tech.isFastFoam ? 1.65 : 1) / (tech.nanoparticles === 6 ? 1.6 : 1) / (tech.isFoamAerosol ? 3.25 : 1),
             classType: "bullet",
             collisionFilter: {
                 category: cat.bullet,
@@ -6263,7 +6420,11 @@ const b = {
                     const SCALE = tech.isFoamAdhesive ? Math.sqrt(this.scale) : this.scale;
                     Matter.Body.scale(this, SCALE, SCALE);
                     this.radius *= SCALE;
-                    if (this.radius < 8) this.endCycle = 0;
+                    if (this.radius < 8) {
+                        this.endCycle = 0;
+                    } else if (tech.isFoamAerosol) {
+                        b.foamSlowPlayer(this, this.radius)
+                    }
                 }
                 if (this.target && this.target.alive) { //if stuck to a target
                     if (tech.isFoamAdhesive) b.foamAdhesion(this.target);
@@ -6283,7 +6444,7 @@ const b = {
                     // Matter.Body.setAngularVelocity(this.target, this.target.angularVelocity * 0.9)
                     if (this.target.isShielded) {
                         this.target.damage(this.damage, true, this.position); //shield damage bypass
-                        const SCALE = Math.pow(1 - 0.004 / tech.bulletsLastLonger, tech.isFoamAdhesive ? 0.5 : 1) //shrink if mob is shielded
+                        const SCALE = Math.pow(1 - 0.004 / tech.bulletsLastLonger / (tech.isFoamAerosol ? 3.25 : 1), tech.isFoamAdhesive ? 0.5 : 1) //shrink if mob is shielded
                         Matter.Body.scale(this, SCALE, SCALE);
                         this.radius *= SCALE;
                     } else {
@@ -6326,7 +6487,7 @@ const b = {
                     Matter.Body.scale(this, SCALE, SCALE);
                     this.radius *= SCALE;
                 } else {
-                    this.force.y += this.mass * (this.isLaminar ? b.laminarGravity : tech.foamGravity); //gravity
+                    if (!tech.isFoamAerosol || tech.isFastFoam) this.force.y += this.mass * (this.isLaminar ? b.laminarGravity : tech.foamGravity); //gravity
                     if (tech.isFoamAttract) {
                         for (let i = 0, len = mob.length; i < len; i++) {
                             const range = Vector.magnitude(Vector.sub(mob[i].position, this.position))
@@ -6337,7 +6498,7 @@ const b = {
                                 range < 500 &&
                                 !Matter.Query.rayAny(map, this.position, mob[i].position)
                             ) {
-                                const mag = 0.001 * Math.min(1, 200 / range)
+                                const mag = 0.001 * Math.min(1, 200 / range) * (tech.isFoamAerosol ? 0.5 : 1)
                                 this.force = Vector.mult(Vector.normalise(Vector.sub(mob[i].position, this.position)), this.mass * mag)
                                 const slow = 0.98
                                 Matter.Body.setVelocity(this, { x: this.velocity.x * slow, y: this.velocity.y * slow });
@@ -6388,8 +6549,10 @@ const b = {
     bubbles() { //every bubble, emptied with other live shots by b.clearProjectiles()
         return simulation.ephemera.find(who => who.name === "bubbles")?.list ?? []
     },
-    shotCount() { //bullets and bubbles, for limits that keep the game from slowing down
-        return bullet.length + b.bubbles().length
+    shotCount() { //bullets, bubbles, and mines, for limits that keep the game from slowing down
+        let mines = 0
+        for (let i = 0; i < body.length; i++) if (b.isMineBlock(body[i])) mines++
+        return bullet.length + b.bubbles().length + mines
     },
     bubbleEphemera() { //all bubbles share this ephemera, so they move and draw in one batch, see b.bubble()
         return {
@@ -6466,6 +6629,10 @@ const b = {
     bubble(position, velocity, radius) { //foam without a physics body, drawn as an outline, it's what foam becomes with surface tension
         //a mob only ever has one bubble, the first one to hit it sits at its center and later ones merge into it
         //when the mob dies its bubble floats away, with the damage and time it had left, see docs/bubbles.md
+        if (tech.isFoamAerosol) {
+            radius *= 1.5
+            velocity = Vector.mult(velocity, 1.4)
+        }
         if (tech.isFoamCavitation && Math.random() < 0.25) {
             velocity = Vector.mult(velocity, 1.35)
             radius = 1.2 * radius + 13
@@ -6484,10 +6651,10 @@ const b = {
             velocity: { x: velocity.x, y: velocity.y },
             force: { x: 0, y: 0 }, //force / mass is the acceleration like a body, so code that pushes bullets pushes bubbles the same way
             mass: 1,
-            frictionAir: 0.003,
+            frictionAir: tech.isFoamAerosol ? 0.085 : 0.003,
             damage: 1.4 * tech.foamDamage * (tech.isFastFoam ? 2.8 : 1) * (tech.isBulletTeleport ? 1.53 : 1), //damage done each cycle while on a mob, 1.4x foam's, merged bubbles catching more shots brings it to about 1.7x on a mob that lives long, aerogel changes both the same way
             weight: 1, //how many bubbles merged into this one
-            scale: 1 - 0.006 / tech.bulletsLastLonger * (tech.isFastFoam ? 1.65 : 1) / (tech.nanoparticles === 6 ? 1.6 : 1), //shrinks like foam, so a bubble lasts as long as foam
+            scale: 1 - 0.006 / tech.bulletsLastLonger * (tech.isFastFoam ? 1.65 : 1) / (tech.nanoparticles === 6 ? 1.6 : 1) / (tech.isFoamAerosol ? 3.25 : 1), //shrinks like foam, so a bubble lasts as long as foam
             collisionFilter: { group: 0, category: cat.bullet, mask: cat.mob | cat.mobBullet }, //the mobs it can stick to, checked with Matter.Detector.canCollide
             endCycle: Infinity,
             count: 0, //cycles it has grown, which is its age for its first cycles
@@ -6674,7 +6841,11 @@ const b = {
                     this.radius *= growRate;
                 } else {
                     this.radius *= this.shrink();
-                    if (this.radius < popRadius) this.endCycle = 0;
+                    if (this.radius < popRadius) {
+                        this.endCycle = 0;
+                    } else if (tech.isFoamAerosol) {
+                        b.foamSlowPlayer(this, this.size())
+                    }
                 }
                 if (this.target && this.target.alive) { //if stuck to a target
                     const host = bubbles.stuck.get(this.target)
@@ -6693,7 +6864,7 @@ const b = {
                     Matter.Body.setAngularVelocity(this.target, this.target.angularVelocity * Math.pow(0.9, this.weight));
                     if (this.target.isShielded) {
                         this.target.damage(this.damage, true, this.position); //shield damage bypass
-                        this.radius *= Math.pow(1 - 0.004 / tech.bulletsLastLonger, tech.isFoamAdhesive ? 0.5 : 1) //shrink if mob is shielded
+                        this.radius *= Math.pow(1 - 0.004 / tech.bulletsLastLonger / (tech.isFoamAerosol ? 3.25 : 1), tech.isFoamAdhesive ? 0.5 : 1) //shrink if mob is shielded
                     } else {
                         this.target.damage(this.damage);
                     }
@@ -6708,8 +6879,10 @@ const b = {
                 } else {
                     //gravity like foam, aerogel makes it float, bigger bubbles float or sink faster
                     //small bubbles (size 30 or less) get 0.7x as much, big ones (60 or more) the full amount
-                    const size = this.size()
-                    this.force.y += this.mass * tech.foamGravity * Math.sqrt(size / 20) * Math.min(1, Math.max(0.7, 0.4 + size / 100));
+                    if (!tech.isFoamAerosol || tech.isFastFoam) {
+                        const size = this.size()
+                        this.force.y += this.mass * tech.foamGravity * Math.sqrt(size / 20) * Math.min(1, Math.max(0.7, 0.4 + size / 100));
+                    }
                     if (tech.isFoamAttract) {
                         for (let i = 0, len = mob.length; i < len; i++) {
                             const range = Vector.magnitude(Vector.sub(mob[i].position, this.position))
@@ -6720,7 +6893,7 @@ const b = {
                                 range < 500 &&
                                 !Matter.Query.rayAny(map, this.position, mob[i].position)
                             ) {
-                                const mag = 0.001 * Math.min(1, 200 / range)
+                                const mag = 0.001 * Math.min(1, 200 / range) * (tech.isFoamAerosol ? 0.5 : 1)
                                 this.force = Vector.mult(Vector.normalise(Vector.sub(mob[i].position, this.position)), this.mass * mag)
                                 this.velocity = Vector.mult(this.velocity, 0.98)
                                 break
@@ -6761,16 +6934,17 @@ const b = {
             Matter.Body.setVelocity(who, velocity);
         }
     },
-    targetedNail(position, num = 1, speed = 40 + 10 * Math.random(), range = 1200, damage = 1.4) {
+    targetedNail(position, num = 1, speed = 40 + 10 * Math.random(), range = 1200, damage = 1.4, ignoreBody = null) {
         let shotsFired = 0
         const targets = [] //target nearby mobs
+        const blocks = ignoreBody ? body.filter(who => who !== ignoreBody) : body
         for (let i = 0, len = mob.length; i < len; i++) {
             const dist = Vector.magnitude(Vector.sub(position, mob[i].position));
             if (
                 dist < range + mob[i].radius &&
                 !mob[i].isBadTarget && //|| mob[i].isMobBullet
                 !Matter.Query.rayAny(map, position, mob[i].position) &&
-                !Matter.Query.rayAny(body, position, mob[i].position) &&
+                !Matter.Query.rayAny(blocks, position, mob[i].position) &&
                 !mob[i].isInvulnerable
             ) {
                 targets.push(Vector.add(mob[i].position, Vector.mult(mob[i].velocity, dist / 60))) //predict where the mob will be in a few cycles
@@ -6858,6 +7032,46 @@ const b = {
             beforeDmg.call(this, who)
         }
     },
+    attractToMob(who, range = 600, turnRadius = 850, alignAngle = true) {
+        const vx = who.velocity.x
+        const vy = who.velocity.y
+        const speed = Math.hypot(vx, vy)
+        if (speed < 10) return
+        const range2 = range * range
+        const cosCone = 0.42 // ~65 degrees forward cone
+        let bestScore = Infinity
+        let bestAngle = 0
+        for (let i = 0, len = mob.length; i < len; i++) {
+            const target = mob[i]
+            if (!target.alive || target.isBadTarget || target.isInvulnerable || target.isMobBullet || target.shield) continue
+            if (who.immuneList && who.immuneList.includes(target.id)) continue
+            const dx = target.position.x - who.position.x
+            const dy = target.position.y - who.position.y
+            const d2 = dx * dx + dy * dy
+            if (d2 > range2 || d2 < 1) continue
+            const d = Math.sqrt(d2)
+            const dot = (vx * dx + vy * dy) / (speed * d)
+            if (dot < cosCone) continue
+            const score = d * (2 - dot) //prefer closer mobs that are more directly ahead
+            if (score < bestScore) {
+                bestScore = score
+                const cross = (vx * dy - vy * dx) / (speed * d)
+                bestAngle = Math.atan2(cross, dot)
+            }
+        }
+        if (bestScore === Infinity) return
+        const maxTurn = Math.min(0.11, speed / turnRadius)
+        const turn = Math.max(-maxTurn, Math.min(maxTurn, bestAngle))
+        const cos = Math.cos(turn)
+        const sin = Math.sin(turn)
+        const nvx = vx * cos - vy * sin
+        const nvy = vx * sin + vy * cos
+        Matter.Body.setVelocity(who, { x: nvx, y: nvy })
+        if (alignAngle) {
+            Matter.Body.setAngle(who, Math.atan2(nvy, nvx))
+            Matter.Body.setAngularVelocity(who, 0)
+        }
+    },
     incendiaryNail(nail, radius, cycles) { //nails explode after hitting mobs, map, or at the end of a shorter range
         nail.endCycle = simulation.cycle + cycles * (0.7 + 0.6 * Math.random()) * tech.bulletsLastLonger
         nail.onEnd = function () {
@@ -6869,6 +7083,7 @@ const b = {
             this.endCycle = 0 //bullet ends cycle after hitting a mob and triggers explosion
         }
         nail.do = function () {
+            if (tech.isNailAttract) b.attractToMob(this)
             if (Matter.Query.collides(this, map).length) this.endCycle = 0 //bullet ends cycle after hitting the map and triggers explosion
         }
     },
@@ -6914,7 +7129,13 @@ const b = {
                 this.dmg += 2
             }
         }
-        bullet[me].do = function () { };
+        if (tech.isNailAttract) {
+            bullet[me].do = function () {
+                b.attractToMob(this)
+            };
+        } else {
+            bullet[me].do = function () { };
+        }
     },
     followingNeedleSlot() { //first free hover slot, and how many needles are hovering
         const occupied = new Set();
@@ -7018,13 +7239,68 @@ const b = {
         };
         return shot;
     },
-    needle(angle = m.angle) {
-        let who
+    needle(angle = m.angle, where = null, speed = 90) {
         const me = bullet.length;
-        bullet[me] = Bodies.rectangle(m.pos.x + 40 * Math.cos(m.angle), m.pos.y + 40 * Math.sin(m.angle), 75 * tech.bulletSize, 0.75 * tech.bulletSize, b.fireAttributes(angle));
+        const x = where ? where.x : m.pos.x + 40 * Math.cos(m.angle)
+        const y = where ? where.y : m.pos.y + 40 * Math.sin(m.angle)
+        bullet[me] = Bodies.rectangle(x, y, 75 * tech.bulletSize, 0.75 * tech.bulletSize, b.fireAttributes(angle));
         Matter.Body.setDensity(bullet[me], 0.00001); //0.001 is normal
         bullet[me].immuneList = []
         bullet[me].dmg = 6
+        const hitMobs = (needle, whom) => {
+            for (let i = 0, len = whom.length; i < len; i++) {
+                const who = whom[i].bodyA === needle ? whom[i].bodyB : whom[i].bodyA
+                if (who && who.mob) {
+                    let immune = false
+                    for (let j = 0; j < needle.immuneList.length; j++) { //check if this needle has hit this mob already
+                        if (needle.immuneList[j] === who.id) {
+                            immune = true
+                            break
+                        }
+                    }
+                    if (!immune) {
+                        if (tech.isNailCrit) {
+                            if (!who.shield && Vector.dot(Vector.normalise(Vector.sub(who.position, needle.position)), Vector.normalise(needle.velocity)) > 0.97 - 1 / who.radius) {
+                                b.explosion(needle.position, 220 + 50 * Math.random()); //makes bullet do explosive damage at end
+                            }
+                        } else if (tech.isCritKill) b.crit(who, needle)
+
+                        needle.immuneList.push(who.id) //remember that this needle has hit this mob once already
+                        let dmg = needle.dmg * tech.bulletSize
+                        if (tech.isIrradiated) {
+                            mobs.statusDoT(who, 2 * tech.bulletSize, tech.isLongRadiation ? 715392000 : 180, tech.isShieldPierce) // one tick every 30 cycles
+                            dmg *= 0.25
+                        }
+                        if (tech.isCrit && who.isStunned) dmg *= 4
+                        who.damage(dmg, tech.isShieldPierce, needle.position);
+                        if (needle.isIceNeedle) mobs.statusSlow(who, b.guns[0].iceFreezeTime())
+                        if (who.alive) who.foundPlayer();
+                        if (who.damageReduction) {
+                            simulation.drawList.push({ //add dmg to draw queue
+                                x: needle.position.x,
+                                y: needle.position.y,
+                                radius: Math.log(dmg + 1.1) * 40 * who.damageReduction + 3,
+                                color: simulation.playerDmgColor,
+                                time: simulation.drawTime
+                            });
+                        }
+                        if (tech.isNeedleSplit && !needle.isDelaminated && !who.shield && !who.isMobBullet && b.shotCount() < 300) {
+                            needle.isDelaminated = true
+                            const dir = Math.atan2(needle.velocity.y, needle.velocity.x)
+                            const currentSpeed = Math.hypot(needle.velocity.x, needle.velocity.y)
+                            const spread = Math.PI / 18 // 10 degrees
+                            for (const offset of [-2 * spread, -spread, spread, 2 * spread]) {
+                                const child = b.needle(dir + offset, needle.position, currentSpeed)
+                                child.dmg = needle.dmg
+                                child.isDelaminated = true
+                                child.immuneList = [...needle.immuneList]
+                                if (needle.isIceNeedle) child.isIceNeedle = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (tech.isNeedleTunnel) {
             bullet[me].dmg *= 1.2
             bullet[me].endCycle = simulation.cycle + 300;
@@ -7034,45 +7310,7 @@ const b = {
             bullet[me].do = function () {
                 const whom = Matter.Query.collides(this, mob)
                 if (whom.length && this.speed > 20) { //if touching a mob
-                    for (let i = 0, len = whom.length; i < len; i++) {
-                        who = whom[i].bodyA
-                        if (who && who.mob) {
-                            let immune = false
-                            for (let i = 0; i < this.immuneList.length; i++) { //check if this needle has hit this mob already
-                                if (this.immuneList[i] === who.id) {
-                                    immune = true
-                                    break
-                                }
-                            }
-                            if (!immune) {
-                                if (tech.isNailCrit) {
-                                    if (!who.shield && Vector.dot(Vector.normalise(Vector.sub(who.position, this.position)), Vector.normalise(this.velocity)) > 0.97 - 1 / who.radius) {
-                                        b.explosion(this.position, 220 + 50 * Math.random()); //makes bullet do explosive damage at end
-                                    }
-                                } else if (tech.isCritKill) b.crit(who, this)
-
-                                this.immuneList.push(who.id) //remember that this needle has hit this mob once already
-                                let dmg = this.dmg * tech.bulletSize
-                                if (tech.isIrradiated) {
-                                    mobs.statusDoT(who, 2 * tech.bulletSize, tech.isLongRadiation ? 715392000 : 180, tech.isShieldPierce) // one tick every 30 cycles
-                                    dmg *= 0.25
-                                }
-                                if (tech.isCrit && who.isStunned) dmg *= 4
-                                who.damage(dmg, tech.isShieldPierce, this.position);
-                                if (this.isIceNeedle) mobs.statusSlow(who, b.guns[0].iceFreezeTime())
-                                if (who.alive) who.foundPlayer();
-                                if (who.damageReduction) {
-                                    simulation.drawList.push({ //add dmg to draw queue
-                                        x: this.position.x,
-                                        y: this.position.y,
-                                        radius: Math.log(dmg + 1.1) * 40 * who.damageReduction + 3,
-                                        color: simulation.playerDmgColor,
-                                        time: simulation.drawTime
-                                    });
-                                }
-                            }
-                        }
-                    }
+                    hitMobs(this, whom)
                 } else if (Matter.Query.collides(this, map).length) { //penetrate walls
                     if (!this.isInMap) { //turn after entering the map, but only turn once
                         this.isInMap = true
@@ -7086,6 +7324,7 @@ const b = {
                 } else if (this.speed < 30) {
                     this.force.y += this.mass * 0.001; //no gravity until it slows down to improve aiming
                 }
+                if (tech.isNailAttract) b.attractToMob(this)
             };
         } else {
             bullet[me].endCycle = simulation.cycle + 100;
@@ -7093,45 +7332,7 @@ const b = {
             bullet[me].do = function () {
                 const whom = Matter.Query.collides(this, mob)
                 if (whom.length && this.speed > 20) { //if touching a mob
-                    for (let i = 0, len = whom.length; i < len; i++) {
-                        who = whom[i].bodyA
-                        if (who && who.mob) {
-                            let immune = false
-                            for (let i = 0; i < this.immuneList.length; i++) { //check if this needle has hit this mob already
-                                if (this.immuneList[i] === who.id) {
-                                    immune = true
-                                    break
-                                }
-                            }
-                            if (!immune) {
-                                if (tech.isNailCrit) {
-                                    if (!who.shield && Vector.dot(Vector.normalise(Vector.sub(who.position, this.position)), Vector.normalise(this.velocity)) > 0.97 - 1 / who.radius) {
-                                        b.explosion(this.position, 220 + 50 * Math.random()); //makes bullet do explosive damage at end
-                                    }
-                                } else if (tech.isCritKill) b.crit(who, this)
-
-                                this.immuneList.push(who.id) //remember that this needle has hit this mob once already
-                                let dmg = this.dmg * tech.bulletSize
-                                if (tech.isIrradiated) {
-                                    mobs.statusDoT(who, 2 * tech.bulletSize, tech.isLongRadiation ? 715392000 : 180, tech.isShieldPierce) // one tick every 30 cycles
-                                    dmg *= 0.25
-                                }
-                                if (tech.isCrit && who.isStunned) dmg *= 4
-                                who.damage(dmg, tech.isShieldPierce, this.position);
-                                if (this.isIceNeedle) mobs.statusSlow(who, b.guns[0].iceFreezeTime())
-                                if (who.alive) who.foundPlayer();
-                                if (who.damageReduction) {
-                                    simulation.drawList.push({ //add dmg to draw queue
-                                        x: this.position.x,
-                                        y: this.position.y,
-                                        radius: Math.log(dmg + 1.1) * 40 * who.damageReduction + 3,
-                                        color: simulation.playerDmgColor,
-                                        time: simulation.drawTime
-                                    });
-                                }
-                            }
-                        }
-                    }
+                    hitMobs(this, whom)
                 } else if (Matter.Query.collides(this, map).length) { //stick in walls
                     this.collisionFilter.mask = 0;
                     Matter.Body.setAngularVelocity(this, 0)
@@ -7149,6 +7350,7 @@ const b = {
                 } else if (this.speed < 30) {
                     this.force.y += this.mass * 0.001; //no gravity until it slows down to improve aiming
                 }
+                if (tech.isNailAttract) b.attractToMob(this)
             };
         }
         if (tech.isIncendiary) { //needles explode after hitting mobs, map, or at the end of a shorter range
@@ -7166,10 +7368,9 @@ const b = {
                 if (this.immuneList.length > hits || (!tech.isNeedleTunnel && Matter.Query.collides(this, map).length)) this.endCycle = 0 //nanowires still tunnel through the map
             }
         }
-        const SPEED = 90
         Matter.Body.setVelocity(bullet[me], {
-            x: 0.5 * player.velocity.x + SPEED * Math.cos(angle),
-            y: 0.5 * player.velocity.y + SPEED * Math.sin(angle)
+            x: (where ? 0 : 0.5 * player.velocity.x) + speed * Math.cos(angle),
+            y: (where ? 0 : 0.5 * player.velocity.y) + speed * Math.sin(angle)
         });
         // Matter.Body.setDensity(bullet[me], 0.00001);
         Composite.add(engine.world, bullet[me]); //add bullet to world
@@ -7880,6 +8081,7 @@ const b = {
             laser() {
                 const push = 0.4
                 const reflectivity = 1 - 1 / (tech.laserReflections * 3)
+                const reflectionDamageScale = tech.isLaserReflectDamage ? 1.5 : reflectivity
                 const reflectionMinHitDistance2 = 0.0001
                 let damage = this.laserDamage * tech.laserDamage
                 //make the laser wiggle as it aims at the target
@@ -7947,7 +8149,7 @@ const b = {
                         checkForCollisions(reflectionMinHitDistance2);
                         if (best.dist2 !== Infinity) { //if hitting something
                             path[path.length - 1] = { x: best.x, y: best.y };
-                            damage *= reflectivity
+                            damage *= reflectionDamageScale
                             laserHitMob();
                         } else {
                             break
@@ -7963,7 +8165,11 @@ const b = {
                     ctx.moveTo(path[i - 1].x, path[i - 1].y);
                     ctx.lineTo(path[i].x, path[i].y);
                     ctx.stroke();
-                    ctx.globalAlpha *= reflectivity; //reflections are less intense
+                    if (tech.isLaserReflectDamage) {
+                        ctx.lineWidth = Math.min(16, ctx.lineWidth * 1.4); //reflections get stronger
+                    } else {
+                        ctx.globalAlpha *= reflectivity; //reflections are less intense
+                    }
                 }
                 ctx.setLineDash([]);
                 ctx.globalAlpha = 1;
@@ -8404,7 +8610,7 @@ const b = {
                 this.baseFire(m.angle + (Math.random() - 0.5) * (m.crouch ? 0.05 : 0.3) / CD)
             },
             fireNeedles() {
-                if (tech.isIceCrystals && !this.payIceEnergy(0.024 * (m.crouch ? 4 : 3))) return //about 0.004 energy per damage, like ice nails
+                if (tech.isIceCrystals && !this.payIceEnergy(0.0216 * (m.crouch ? 4 : 3))) return //about 0.0036 energy per damage, like ice nails
                 if (tech.isFlechettes && tech.isNeedles) b.followingNeedle(); //once per fire, not once per needle in the burst
                 m.fireCDcycle = m.cycle + (m.crouch ? 30 : 22) * b.fireCDscale
                 const needle = b.needle()
@@ -8412,7 +8618,7 @@ const b = {
                 simulation.queueAction({ type: "needles", count: -1, end: m.crouch ? 7 : 3 })
             },
             fireRivets() {
-                if (tech.isIceCrystals && !this.payIceEnergy(0.028)) return //about 0.004 energy per damage, like ice nails
+                if (tech.isIceCrystals && !this.payIceEnergy(0.0252)) return //about 0.0036 energy per damage, like ice nails
                 m.fireCDcycle = m.cycle + Math.floor((m.crouch ? 22 : 14) * b.fireCDscale); // cool down
                 const me = bullet.length;
                 const size = tech.bulletSize * 8
@@ -8464,6 +8670,7 @@ const b = {
                 if (tech.isIncendiary) {
                     bullet[me].do = function () {
                         this.force.y += this.mass * 0.0008
+                        if (tech.isNailAttract) b.attractToMob(this, 600, 850, false)
                         this.rotateToVelocity()
                         //collide with map
                         if (Matter.Query.collides(this, map).length) this.endCycle = 0; //bullet ends cycle after hitting the map and triggers explosion
@@ -8471,6 +8678,7 @@ const b = {
                 } else {
                     bullet[me].do = function () {
                         this.force.y += this.mass * 0.0008
+                        if (tech.isNailAttract) b.attractToMob(this, 600, 850, false)
                         this.rotateToVelocity()
                     };
                 }
@@ -8493,7 +8701,7 @@ const b = {
                 }
             },
             fireRecoilRivets() {
-                if (tech.isIceCrystals && !this.payIceEnergy(0.028)) return //about 0.004 energy per damage, like ice nails
+                if (tech.isIceCrystals && !this.payIceEnergy(0.0252)) return //about 0.0036 energy per damage, like ice nails
                 // m.fireCDcycle = m.cycle + Math.floor((m.crouch ? 25 : 17) * b.fireCDscale); // cool down
                 if (this.nextFireCycle + 1 < m.cycle) this.startingHoldCycle = m.cycle //reset if not constantly firing
                 const CD = Math.max(25 - 0.14 * (m.cycle - this.startingHoldCycle), 5) //CD scales with cycles fire is held down
@@ -8549,6 +8757,7 @@ const b = {
                 if (tech.isIncendiary) {
                     bullet[me].do = function () {
                         this.force.y += this.mass * 0.0008
+                        if (tech.isNailAttract) b.attractToMob(this, 600, 850, false)
                         this.rotateToVelocity()
                         //collide with map
                         if (Matter.Query.collides(this, map).length) this.endCycle = 0; //bullet ends cycle after hitting the map and triggers explosion
@@ -8556,6 +8765,7 @@ const b = {
                 } else {
                     bullet[me].do = function () {
                         this.force.y += this.mass * 0.0008
+                        if (tech.isNailAttract) b.attractToMob(this, 600, 850, false)
                         this.rotateToVelocity()
                     };
                 }
@@ -8592,7 +8802,7 @@ const b = {
                 this.baseFire(m.angle + (Math.random() - 0.5) * (Math.random() - 0.5) * (m.crouch ? 1.15 : 2) / 2)
             },
             baseFire(angle, speed = 30 + 6 * Math.random()) { //returns false if ice crystal nucleation doesn't have enough energy to fire
-                if (tech.isIceCrystals && !this.payIceEnergy(0.005)) return false
+                if (tech.isIceCrystals && !this.payIceEnergy(0.0045)) return false
                 b.nail({
                     x: m.pos.x + 30 * Math.cos(m.angle),
                     y: m.pos.y + 30 * Math.sin(m.angle)
@@ -8831,6 +9041,7 @@ const b = {
                         bullet[me].turnMag = 0.04 * tech.rifling * Math.pow(1.2 * tech.bulletSize, 3.75)
                         bullet[me].do = function () {
                             this.force.y += this.mass * 0.002
+                            if (tech.isNailAttract) b.attractToMob(this, 600, 850, false)
                             if (this.speed > 6) { //rotates bullet to face current velocity?
                                 const facing = {
                                     x: Math.cos(this.angle),
@@ -9933,6 +10144,7 @@ const b = {
                             }
                         }
                         for (let i = 0, len = body.length; i < len; ++i) { //push away blocks when firing
+                            if (body[i].isStatic) continue
                             const SUB = Vector.sub(body[i].position, m.pos)
                             const DISTANCE = Vector.magnitude(SUB)
                             if (DISTANCE < range) {
@@ -10151,7 +10363,7 @@ const b = {
             name: "mine", //10
             // description: `toss a <strong>proximity</strong> mine that <strong>sticks</strong> to walls<br>refund <strong>undetonated</strong> mines on <strong>exiting</strong> a level<br><strong>1-2</strong> mines per ${powerUps.orb.ammo()}`,
             descriptionFunction() {
-                return `toss a <strong>proximity</strong> mine that <strong>sticks</strong> to walls<br>refund <strong>undetonated</strong> mines on <strong>exiting</strong> level<br><strong>${Number((0.5 * this.ammoPack).toFixed(1))}</strong> mines per ${powerUps.orb.ammo()}`
+                return `toss a <strong>proximity</strong> <strong class='block' data-help='block'>mine</strong> that <strong>sticks</strong> to walls<br>refund <strong>undetonated</strong> <strong class='block' data-help='block'>mines</strong> on <strong>exiting</strong> level<br><strong>${Number((0.5 * this.ammoPack).toFixed(1))}</strong> mines per ${powerUps.orb.ammo()}`
             },
             ammo: 0,
             ammoPack: 0.77,
@@ -10166,53 +10378,120 @@ const b = {
                     return `<strong>nail${suffix}</strong>`
                 }
             },
-            do() {
-                if (!input.field && m.crouch && !tech.isLaserMine) {
-                    const cycles = 80 //30
-                    const speed = 36 //same as crouched fire()
-                    const v = {
-                        x: speed * Math.cos(m.angle),
-                        y: speed * Math.sin(m.angle)
-                    } //m.Vy / 2 + removed to make the path less jerky
-                    ctx.strokeStyle = "rgba(68, 68, 68, 0.2)" //color.map
-                    ctx.lineWidth = 2
-                    ctx.beginPath()
-                    for (let i = 1.5, len = 19; i < len + 1; i++) {
-                        const time = cycles * i / len
-                        ctx.lineTo(m.pos.x + time * v.x, m.pos.y + time * v.y + 0.34 * time * time)
-                    }
-                    ctx.stroke()
-                }
+            charge: 0,
+            chargeStartCycle: 0,
+            chargeAngle: 0,
+            mass: 2.16, //45 * 16 * 0.003, matching b.mine()
+            onAmmoReset() {
+                this.charge = 0
+                this.chargeAngle = 0
             },
-            fire() {
-                if (m.crouch) {
-                    if (tech.isLaserMine) {
-                        const speed = 30
-                        const velocity = {
-                            x: speed * Math.cos(m.angle),
-                            y: speed * Math.sin(m.angle)
-                        }
-                        b.laserMine(m.pos, velocity)
-                        m.fireCDcycle = m.cycle + Math.floor(65 * b.fireCDscale); // cool down
-                    } else {
-                        const pos = {
-                            x: m.pos.x + 30 * Math.cos(m.angle),
-                            y: m.pos.y + 30 * Math.sin(m.angle)
-                        }
-                        let speed = 36
-                        if (Matter.Query.point(map, pos).length > 0) speed = -2 //don't launch if mine will spawn inside map
-                        b.mine(pos, { x: speed * Math.cos(m.angle), y: speed * Math.sin(m.angle) }, 0)
-                        m.fireCDcycle = m.cycle + Math.floor(55 * b.fireCDscale); // cool down
-                    }
-                } else {
-                    const pos = {
+            launch(chargeRaw = this.charge) {
+                this.charge = 0
+                const r = 30 + 40 * player.scale //same hold distance as m.holding()
+                let pos = {
+                    x: m.pos.x + r * Math.cos(m.angle),
+                    y: m.pos.y + r * Math.sin(m.angle)
+                }
+                const charge = Math.min(chargeRaw / 5, 1)
+                const speed = m.throwSpeed(charge, this.mass)
+                let velocity
+                if (Matter.Query.point(map, pos).length > 0 || Matter.Query.rayAny(map, m.pos, pos)) {
+                    pos = {
                         x: m.pos.x + 30 * Math.cos(m.angle),
                         y: m.pos.y + 30 * Math.sin(m.angle)
                     }
-                    let speed = 23
-                    if (Matter.Query.point(map, pos).length > 0) speed = -2 //don't launch if mine will spawn inside map
-                    b.mine(pos, { x: speed * Math.cos(m.angle), y: speed * Math.sin(m.angle) }, 0)
-                    m.fireCDcycle = m.cycle + Math.floor(35 * b.fireCDscale); // cool down
+                    if (Matter.Query.point(map, pos).length > 0 || Matter.Query.rayAny(map, m.pos, pos)) {
+                        velocity = { x: -2 * Math.cos(m.angle), y: -2 * Math.sin(m.angle) } //don't launch if mine will spawn inside map
+                    } else {
+                        velocity = {
+                            x: player.velocity.x * 0.5 + speed * Math.cos(m.angle),
+                            y: player.velocity.y * 0.5 + speed * Math.sin(m.angle)
+                        }
+                    }
+                } else {
+                    velocity = {
+                        x: player.velocity.x * 0.5 + speed * Math.cos(m.angle),
+                        y: player.velocity.y * 0.5 + speed * Math.sin(m.angle)
+                    }
+                }
+                const mine = b.mine(pos, velocity, this.chargeAngle)
+                m.throwCycle = m.cycle + 180
+                if (tech.isBlockRestitution && !mine.isImmutable) {
+                    mine.restitution = 0.999 //extra bouncy
+                    mine.friction = mine.frictionStatic = mine.frictionAir = 0.001
+                    mine.canStick = false
+                }
+                if (tech.isStaticBlock && !mine.isImmutable) mine.isStatic = true
+                if (tech.isAddBlockMass && !mine.isInvulnerable && !mine.isImmutable && m.growThrownBlock) m.growThrownBlock(mine)
+                if (tech.isGroupThrow && m.groupThrowRelease) m.groupThrowRelease(mine, charge)
+                const elapsed = Math.max(0, m.cycle - this.chargeStartCycle)
+                const period = Math.floor(48 * b.fireCDscale) //0.75x of the original 36-cycle fire rate
+                m.fireCDcycle = m.cycle + Math.max(0, period - elapsed - 1)
+            },
+            do() {
+                if (this.charge > 0) {
+                    const isHolding = (input.fire && (!input.field || m.fieldFire)) || (tech.isAlwaysFire && player.speed < 0.5 && m.onGround && Math.abs(m.yOff - m.yOffGoal) < 1)
+                    if (isHolding) {
+                        if ((tech.isCapacitor || tech.isThrowBlocks) && this.charge < 4) this.charge = 4
+                        this.charge += 0.5 / this.mass / b.fireCDscale
+                        this.chargeAngle += 0.01 / this.mass //same gentle spin as m.holding()
+                        if (this.charge >= 5) {
+                            this.launch(5)
+                            return
+                        }
+                        m.fireCDcycle = Math.max(m.fireCDcycle, m.cycle + 2)
+                        if (tech.isGroupThrow && m.groupThrowGather) m.groupThrowGather()
+
+                        //draw the mine held and charged by the field at the same pose as m.holding()
+                        const r = 30 + 40 * player.scale
+                        const pos = {
+                            x: m.pos.x + r * Math.cos(m.angle),
+                            y: m.pos.y + r * Math.sin(m.angle)
+                        }
+                        const cos = Math.cos(this.chargeAngle)
+                        const sin = Math.sin(this.chargeAngle)
+                        const hw = 22.5, hh = 8
+                        const vertices = [
+                            { x: pos.x - hw * cos + hh * sin, y: pos.y - hw * sin - hh * cos },
+                            { x: pos.x + hw * cos + hh * sin, y: pos.y + hw * sin - hh * cos },
+                            { x: pos.x + hw * cos - hh * sin, y: pos.y + hw * sin + hh * cos },
+                            { x: pos.x - hw * cos - hh * sin, y: pos.y - hw * sin + hh * cos }
+                        ]
+                        ctx.beginPath()
+                        ctx.moveTo(vertices[0].x, vertices[0].y)
+                        ctx.lineTo(vertices[1].x, vertices[1].y)
+                        ctx.lineTo(vertices[2].x, vertices[2].y)
+                        ctx.lineTo(vertices[3].x, vertices[3].y)
+                        ctx.closePath()
+                        ctx.fillStyle = color.block
+                        ctx.fill()
+                        if (!localSettings.isHideHUD) {
+                            ctx.lineWidth = 2
+                            ctx.strokeStyle = color.blockS
+                            ctx.stroke()
+                        }
+                        m.drawHold({ vertices })
+                        m.drawThrowCharge(vertices, this.charge, this.mass)
+                    } else {
+                        this.launch()
+                    }
+                }
+            },
+            fire() {
+                if (m.crouch && tech.isLaserMine) {
+                    const speed = 30
+                    const velocity = {
+                        x: speed * Math.cos(m.angle),
+                        y: speed * Math.sin(m.angle)
+                    }
+                    b.laserMine(m.pos, velocity)
+                    m.fireCDcycle = m.cycle + Math.floor(65 * b.fireCDscale); // cool down
+                } else {
+                    this.charge = 0.0001
+                    this.chargeStartCycle = m.cycle
+                    this.chargeAngle = 0
+                    m.fireCDcycle = m.cycle + 10
                 }
             }
         },

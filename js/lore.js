@@ -102,6 +102,73 @@ const lore = {
         utterance.onend = () => next(Date.now() - startTime < 100 ? 2000 : 0) //ending in under 100ms means it was likely skipped or muted
         speechSynthesis.speak(utterance);
     },
+    trainingTimeout: null,
+    trainingFrozenTimeout: null,
+    trainingSpeechId: 0,
+    isTrainingSpeaking: false,
+    trainingUtterance: null,
+    stopTrainingSpeech() {
+        lore.trainingSpeechId++;
+        if (lore.trainingTimeout) {
+            clearTimeout(lore.trainingTimeout);
+            lore.trainingTimeout = null;
+        }
+        if (lore.trainingFrozenTimeout) {
+            clearTimeout(lore.trainingFrozenTimeout);
+            lore.trainingFrozenTimeout = null;
+        }
+        if (lore.isTrainingSpeaking && typeof window !== "undefined" && window.speechSynthesis) {
+            window.speechSynthesis.cancel();
+        }
+        lore.isTrainingSpeaking = false;
+        lore.trainingUtterance = null;
+    },
+    sayTraining(speaker, say, delay = 0, onEnd = null) {
+        lore.stopTrainingSpeech();
+        const speechId = lore.trainingSpeechId;
+        const onLevel = level.levels[level.onLevel];
+        const isStillActive = () => speechId === lore.trainingSpeechId && m.alive && !simulation.onTitlePage && level.levels[level.onLevel] === onLevel;
+        if (!say) return;
+        let isFinished = false;
+        const finish = () => {
+            if (isFinished) return;
+            isFinished = true;
+            if (lore.trainingFrozenTimeout) {
+                clearTimeout(lore.trainingFrozenTimeout);
+                lore.trainingFrozenTimeout = null;
+            }
+            if (speechId !== lore.trainingSpeechId) return;
+            lore.isTrainingSpeaking = false;
+            lore.trainingUtterance = null;
+            if (onEnd && isStillActive()) onEnd();
+        };
+        if (typeof window === "undefined" || !('speechSynthesis' in window)) {
+            if (onEnd) lore.trainingTimeout = setTimeout(() => { lore.trainingTimeout = null; finish(); }, delay);
+            return;
+        }
+        const speak = () => {
+            lore.trainingTimeout = null;
+            if (!isStillActive()) return;
+            if (simulation.paused && !simulation.isChoosing) {
+                lore.trainingTimeout = setTimeout(speak, 250);
+                return;
+            }
+            const utterance = new SpeechSynthesisUtterance(say);
+            utterance.volume = 0.8;
+            utterance.voice = speechHandler.pickVoice(speaker.accent);
+            utterance.onend = finish;
+            utterance.onerror = finish;
+            lore.isTrainingSpeaking = true;
+            lore.trainingUtterance = utterance;
+            lore.trainingFrozenTimeout = setTimeout(finish, 15000);
+            window.speechSynthesis.speak(utterance);
+        };
+        if (delay > 0) {
+            lore.trainingTimeout = setTimeout(speak, delay);
+        } else {
+            speak();
+        }
+    },
     repeatOnLoreLevel(cycles, action) { //run action every few cycles until the player leaves the lore level or dies
         simulation.ephemera.push({
             count: 0,

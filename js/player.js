@@ -389,6 +389,7 @@ const m = {
     },
     airControl() {
         m.moverX = 0 //a mover's speed from before the player left it, so it doesn't nudge them on landing
+        m.moverY = 0
         m.carriedBy = null
         if (m.crouch && m.cycle % 5 === 0 && m.checkHeadClear()) {
             m.undoCrouch();
@@ -537,25 +538,27 @@ const m = {
                         }
                     }
                 }
-                tech.resetAllTech()
+                tech.resetAllTech(false) //keep the run's mob/boss spawn order intact across alternate realities
                 // if (giveTech) tech.giveTech(giveTech) //give many worlds back
                 for (let i = 0; i < addBack.length; i++) tech.giveTech(addBack[i])
             }
-            const isQubitChanged = powerUps.qubit.switchWorlds(!!keep) //resetAllTech wiped the qubits' damage taken, unless localization skipped it
+            const world = typeof seedRng !== "undefined" ? seedRng.nextWorld() : { world: 0, branch: "", random: Math.random }
+            const rand = world.random
+            const isQubitChanged = powerUps.qubit.switchWorlds(!!keep, rand) //resetAllTech wiped the qubits' damage taken, unless localization skipped it
 
             b.clearProjectiles()
 
             //randomize
-            if (keep !== "tech") powerUps.research.count = Math.floor(powerUps.research.count * (0.5 + 1.5 * Math.random()))
-            if (keep !== "field") m.coupling = Math.floor(m.coupling * (0.5 + 1.5 * Math.random()))
+            if (keep !== "tech") powerUps.research.count = Math.floor(powerUps.research.count * (0.5 + 1.5 * rand()))
+            if (keep !== "field") m.coupling = Math.floor(m.coupling * (0.5 + 1.5 * rand()))
             //randomize health
-            m.health = m.health * (1 + 0.5 * (Math.random() - 0.5))
+            m.health = m.health * (1 + 0.5 * (rand() - 0.5))
             if (m.health > 1) m.health = 1;
             //randomize field
             if (keep !== "field") {
                 const fields = [] //not field emitter or fields only found in lore
                 for (let i = 1; i < m.fieldUpgrades.length; i++) if (!m.fieldUpgrades[i].isLoreField) fields.push(i)
-                m.setField(fields[Math.floor(Math.random() * fields.length)])
+                m.setField(fields[Math.floor(rand() * fields.length)])
             }
             if (keep !== "gun") {
                 //removes guns and ammo
@@ -571,13 +574,13 @@ const m = {
                 }
                 b.resetAmmoPacks()
                 //give random guns
-                // const totalGuns = 1 + Math.floor(b.inventory.length * (0.5 + 1.5 * Math.random()))
-                const totalGuns = 1 + Math.floor(Math.random() * Math.random() * 7)
-                for (let i = 0; i < totalGuns; i++) b.giveGuns()
+                // const totalGuns = 1 + Math.floor(b.inventory.length * (0.5 + 1.5 * rand()))
+                const totalGuns = 1 + Math.floor(rand() * rand() * 7)
+                for (let i = 0; i < totalGuns; i++) b.giveGuns("random", 22, rand)
 
                 //randomize ammo based on ammo/ammoPack count
                 for (let i = 0, len = b.inventory.length; i < len; i++) {
-                    if (b.guns[b.inventory[i]].ammo !== Infinity) b.guns[b.inventory[i]].ammo = Math.floor(b.guns[b.inventory[i]].ammo * (0.25 + Math.random() + Math.random() + Math.random()))
+                    if (b.guns[b.inventory[i]].ammo !== Infinity) b.guns[b.inventory[i]].ammo = Math.floor(b.guns[b.inventory[i]].ammo * (0.25 + rand() + rand() + rand()))
                 }
             }
 
@@ -602,8 +605,8 @@ const m = {
                         b.worm(where)
                     },
                     () => { //flea
-                        const speed = 10 + 5 * Math.random()
-                        const angle = 2 * Math.PI * Math.random()
+                        const speed = 10 + 5 * rand()
+                        const angle = 2 * Math.PI * rand()
                         b.flea(where, {
                             x: speed * Math.cos(angle),
                             y: speed * Math.sin(angle)
@@ -613,21 +616,21 @@ const m = {
                         b.drone(where)
                     },
                     () => { // ice IX
-                        b.iceIX(1, Math.random() * 2 * Math.PI, where)
+                        b.iceIX(1, rand() * 2 * Math.PI, where)
                     },
                     () => { //missile
-                        b.missile(where, -Math.PI / 2 + 0.5 * (Math.random() - 0.5), 0, 1)
+                        b.missile(where, -Math.PI / 2 + 0.5 * (rand() - 0.5), 0, 1)
                     },
                     () => { //super ball
                         const speed = 36
-                        const angle = 2 * Math.PI * Math.random()
+                        const angle = 2 * Math.PI * rand()
                         b.superBall(where, {
                             x: speed * Math.cos(angle),
                             y: speed * Math.sin(angle)
                         }, 11 * tech.bulletSize)
                     },
                 ]
-                for (let i = 0; i < 5; i++) things[Math.floor(Math.random() * things.length)]()
+                for (let i = 0; i < 5; i++) things[Math.floor(rand() * things.length)]()
 
             }
             b.respawnBots();
@@ -636,6 +639,7 @@ const m = {
             simulation.updateTechHUD();
             m.displayHealth();
             simulation.isTextLogOpen = true;
+            if (world.branch) simulation.inGameConsole(`<span class='color-var'>Math</span>.seed <span class='color-symbol'>=</span> ${seedRng.escape(world.branch)} <em>//parallel universe</em>`)
             if (isQubitChanged) simulation.inGameConsole(`${powerUps.orb.qubit(1)} <span class='color-var'>powerUps</span>.qubit.count <span class='color-symbol'>=</span> ${powerUps.qubit.count} <em>//alternate reality</em>`)
             m.drop();
             if (simulation.paused) build.pauseGrid() //update the build when paused
@@ -713,28 +717,47 @@ const m = {
                 simulation.inGameConsole("simulation.amplitude <span class='color-symbol'>=</span> null");
                 tech.isImmortal = false //disable future immortality
             }, 6 * swapPeriod);
-        } else if (m.alive) { //normal death code here            
-            if (!simulation.isCheating && localSettings.isAllowed) {
-                localSettings.levelsClearedLastGame = level.levelsCleared
-                localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+        } else if (m.alive) { //normal death code here
+            const killer = m.damageSource
+            if (!simulation.isTraining) { //dying in a training run keeps the saved run, the next run's bonus tech, and the entanglement from the last real run
+                if (!simulation.isCheating && localSettings.isAllowed) {
+                    localSettings.levelsClearedLastGame = level.levelsCleared
+                    localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+                }
+                m.storeTech()
+                saveGame.clearAutosave() //a run that ended can't be continued
             }
-            m.storeTech()
-            saveGame.clearAutosave() //a run that ended can't be continued
             level.pendingTransfers = null;
             m.alive = false;
+            if (typeof lore !== "undefined") lore.stopTrainingSpeech?.();
             simulation.paused = true;
             m.health = 0;
             simulation.ephemera = []
             document.getElementById("defense-bar").style.display = "none"; //hide defense
             m.displayHealth();
-            document.getElementById("text-log").style.display = "none"
+            m.deathSummary(killer)
             document.getElementById("fade-out").style.opacity = 0.9; //slowly fade to 90% white on top of canvas
             setTimeout(function () {
+                document.getElementById("text-log").style.display = "none"
+                document.getElementById("text-log").style.zIndex = ""
                 Composite.clear(engine.world);
                 Engine.clear(engine);
                 simulation.splashReturn();
             }, 5000);
         }
+    },
+    deathSummary(killer) { //the end of a run in the in-game console, above the fade out: levels cleared and what killed the player
+        const log = document.getElementById("text-log")
+        log.style.display = "none"
+        if (simulation.isTraining) return
+        simulation.isTextLogOpen = true //show the summary even if a cutscene or tech temporarily closed the console
+        simulation.lastLogTime = 0 //starts a new console instead of adding to the last messages
+        simulation.inGameConsole(`<span class='color-var'>level</span>.levelsCleared <span class='color-symbol'>=</span> ${level.levelsCleared}`, Infinity)
+        const name = killer?.mobName || killer?.spawnName
+        if (name) simulation.inGameConsole(`<span class='color-var'>m</span>.killedBy <span class='color-symbol'>=</span> "<span class='color-text'>${name}</span>"`, Infinity)
+        const seedLabel = seedRng.worldCount ? `${Math.initialSeed}#${seedRng.worldCount}` : Math.initialSeed
+        if (seedLabel) simulation.inGameConsole(`<span class='color-var'>Math</span>.seed <span class='color-symbol'>=</span> ${seedRng.escape(seedLabel)}`, Infinity)
+        log.style.zIndex = 3 //above #fade-out
     },
     storeTech() {
         let i, len //store a copy of your tech,  it will show up at your location next run in the entanglement power up
@@ -847,7 +870,7 @@ const m = {
         if (m.fieldMode === 0) dmg *= 0.992 ** m.coupling
         if (m.fieldMode === 3) dmg *= 0.977 ** m.coupling
         if (tech.isHarmReduceNoKill && m.lastKillCycle + 300 < m.cycle) dmg *= 0.3
-        if (tech.isAddBlockMass && m.isHolding) dmg *= 0.1
+        if (tech.isAddBlockMass && (m.isHolding || b.guns[10].charge > 0)) dmg *= 0.1
         if (tech.isSpeedHarm && (tech.speedAdded + player.speed) > 0.1) dmg *= 1 - Math.min((tech.speedAdded + player.speed) * 0.01583, 0.95) //capped at speed of 60
         if (tech.isHarmReduce && input.field) dmg *= 0.1
         if (tech.isNeutronium && input.field && m.fieldCDcycle < m.cycle) dmg *= 0.05
@@ -868,6 +891,8 @@ const m = {
             dmg *= tech.mineralDamageReduction
         }
         if (tech.isInPilot && m.fieldOn && Vector.magnitude(Vector.sub(m.fieldPosition, m.pos)) < m.fieldRadius + 100) dmg *= 0.25
+        if (tech.isHolonomy && m.fieldMode === 9) dmg *= m.fieldUpgrades[9].holonomyDefense()
+        if (tech.isPhosphorescence && tech.phosphorescenceDefenseEnd > m.cycle) dmg *= 0.1
         // return tech.isEnergyHealth ? Math.pow(dmg, 0.7) : dmg //defense has less effect
         // dmg *= m.fieldHarmReduction
         return dmg * m.fieldHarmReduction
@@ -1245,38 +1270,49 @@ const m = {
         m.legWalkLast = m.walk_cycle
         const step = walked * Math.min(0.12, Math.PI * Math.sqrt(1 + m.legSlope * m.legSlope) / (4.4 * m.stepSize * m.legStrideScale + 0.001)) //at full speed this is about the old 0.034
         m.legPhase += Math.max(-0.41, Math.min(0.41, step)) //no faster than the old steps at speed 12, so legs don't flail running up steep slopes
+        const stride = 7 * Math.sqrt(Math.min(9, Math.abs(m.Vx))) * m.onGround
+        m.stepSize = 0.64 * m.stepSize + 0.36 * stride //once per cycle, at the original two-legged skin's rate
         let lowest = -Infinity //the body's lowest corner, its bounds stretch in the direction it moves
         for (const vertex of playerBody.vertices) if (vertex.y > lowest) lowest = vertex.y
         if (m.onGround && m.standingOn?.vertices) {
             //the edge of the ground closest to the player's feet, measured from the ground itself, the player's own pointed bottom or flat side can touch a steep slope first
             const v = m.standingOn.vertices
             const p = jumpSensor.position
-            let best = Infinity, bestSlope = 0, bestX = 0, bestY = 0, bestI = 0, bestT = 0.5
+            const center = m.standingOn.position
+            const maxSlope = 2 //steeper than about 63° is a wall, not ground
+            let best = Infinity, bestSlope = 0, bestX = 0, bestY = 0, bestI = 0, bestIsFloor = false
             for (let i = 0, len = v.length; i < len; i++) {
                 const a = v[i], b = v[(i + 1) % len]
                 const dx = b.x - a.x, dy = b.y - a.y
-                if (dx === 0 || Math.abs(dy) > 2.75 * Math.abs(dx)) continue //steeper than about 70° is a wall, not ground
-                const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)))
-                const ex = a.x + t * dx - p.x, ey = a.y + t * dy - p.y
+                const lenSq = dx * dx + dy * dy
+                if (lenSq === 0) continue
+                const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
+                const cx = a.x + t * dx, cy = a.y + t * dy
+                const ex = cx - p.x, ey = cy - p.y
                 const dist = ex * ex + ey * ey
-                if (dist < best) {
+                //outward normal points up when the edge runs right on top of the body (clockwise winding in Matter, checked against its center)
+                const sign = !center || dx * (center.y - a.y) - dy * (center.x - a.x) >= 0 ? 1 : -1
+                const isFloor = sign * dx > 0 && Math.abs(dy) <= maxSlope * Math.abs(dx)
+                if (dist < best - 1e-6 || (Math.abs(dist - best) <= 1e-6 && isFloor && !bestIsFloor)) {
                     best = dist
-                    bestSlope = dy / dx
-                    bestX = a.x + t * dx
-                    bestY = a.y + t * dy
-                    bestI = i
-                    bestT = t
+                    bestIsFloor = isFloor
+                    if (isFloor) {
+                        bestSlope = dy / dx
+                        bestX = cx
+                        bestY = cy
+                        bestI = i
+                    }
                 }
             }
-            if (best < Infinity) { //all walls keeps the last slope
+            m.isLegEdgeLeft = m.isLegEdgeRight = false
+            if (bestIsFloor) {
                 //wedged in a notch between two slopes, ground just below the downhill corner of the body, the feet stand flat across it
                 const probe = Math.abs(bestSlope) > 0.5 && { x: player.position.x + Math.sign(bestSlope) * 22 * player.scale, y: lowest + 4 }
-                m.isLegEdgeLeft = m.isLegEdgeRight = false
                 if (probe && (Matter.Query.point(map, probe).length || Matter.Query.point(body, probe).length)) {
                     m.legSlopeGoal = 0
                     m.isLegLine = false
                 } else {
-                    m.legSlopeGoal = Math.max(-2, Math.min(2, bestSlope))
+                    m.legSlopeGoal = bestSlope
                     m.legLineX = bestX
                     m.legLineY = bestY
                     m.isLegLine = true
@@ -1289,7 +1325,7 @@ const m = {
                         const dir = Math.sign(corner.x - inner.x) //the side the ground ends on
                         const nx = beyond.x - corner.x, ny = beyond.y - corner.y
                         const fall = (corner.y - inner.y) / Math.abs(corner.x - inner.x) //how fast the ground goes down toward the corner
-                        if (dir * nx > 0 && Math.abs(ny) <= 2.75 * Math.abs(nx) && ny / Math.abs(nx) - fall < 0.5) continue //more ground past the corner, not dropping away much faster
+                        if (dir * nx > 0 && Math.abs(ny) <= maxSlope * Math.abs(nx) && ny / Math.abs(nx) - fall < 0.5) continue //more ground past the corner, not dropping away much faster
                         const past = { x: corner.x + dir * 8, y: corner.y + 8 } //other ground right past the corner is a seam between two pieces, not a ledge
                         const isOther = b => b !== m.standingOn && b !== m.standingOn.parent //only made near a corner, not every cycle
                         if (Matter.Query.point(map, past).some(isOther) || Matter.Query.point(body, past).some(isOther)) continue
@@ -1302,6 +1338,9 @@ const m = {
                         }
                     }
                 }
+            } else { //too steep or underside: stand flat
+                m.legSlopeGoal = 0
+                m.isLegLine = false
             }
         } else if (!m.onGround && (m.cycle - m.lastOnGroundCycle > 8 || player.velocity.y < 0 || m.isLegEdgeLeft || m.isLegEdgeRight)) { //short hops walking down a slope keep the slope, so the legs don't flatten between steps, jumps and stepping off a ledge don't
             m.legSlopeGoal = 0
@@ -1339,9 +1378,6 @@ const m = {
         m.updateLegGround()
         m.hip.x = 12 + offset;
         m.hip.y = 24 + offset;
-        //stepSize goes to zero if Vx is zero or not on ground (make m transition cleaner)
-        m.stepSize = 0.8 * m.stepSize + 0.2 * (7 * Math.sqrt(Math.min(9, Math.abs(m.Vx))) * m.onGround);
-        //changes to stepSize are smoothed by adding only a percent of the new value each cycle
         const stepAngle = m.legPhase + cycle_offset;
         //the ground is a line through the slope, legs are drawn mirrored when facing left
         const slope = m.legSlope * m.flipLegs
@@ -3589,6 +3625,7 @@ const m = {
     fieldDamage: 1,
     isSneakAttack: false,
     lastHit: 0, //stores value of last damage player took above a threshold, in m.damage
+    damageSource: null, //the mob hurting the player right now, set while mobs run their code and touch the player, see m.deathSummary()
     sneakAttackCycle: 0,
     enterCloakCycle: 0,
     duplicateChance: 0,
@@ -3614,7 +3651,7 @@ const m = {
             const removed = tech.removeTech("neutronium") //neutronum can get player stuck so it has to be removed if player has wrong field
             if (removed) powerUps.directSpawn(m.pos.x, m.pos.y, "tech");
         }
-        if (m.energy < m.maxEnergy) m.energy = m.maxEnergy;
+        if (m.energy < m.maxEnergy && !tech.isNoEnergyRegen) m.energy = m.maxEnergy;
         m.fieldMeterColor = "#0cf"
         m.fieldShieldingScale = 1;
         m.fieldBlockCD = 10;
@@ -3661,6 +3698,7 @@ const m = {
         m.maxEnergy = (tech.isMaxEnergyTech ? 0.5 : 1) + tech.bonusEnergy + tech.healMaxEnergyBonus + tech.harmonicEnergy + 3 * tech.isGroundState + 1.5 * (m.fieldMode === 1) + (m.fieldMode === 0) * 0.01 * m.coupling + (m.fieldMode === 1) * 0.05 * m.coupling + tech.isStandingWaveExpand
         m.maxEnergy *= m.fieldUpgrades[1].energyHealthRatio / tech.inverseFireRate
         if (level.isReducedEnergy) m.maxEnergy *= (simulation.difficultyOptions.isStrongerConstraints) ? 0.3 : 0.55
+        if (tech.isNoEnergyRegen && m.maxEnergy < 50) m.maxEnergy = 50
         if (isMessage) simulation.inGameConsole(`<span class='color-var'>m</span>.<span class='energy' data-help='energy'>maxEnergy</span> <span class='color-symbol'>=</span> ${(m.maxEnergy.toFixed(2))}`)
     },
     fieldMeterColor: "#0cf",
@@ -3771,7 +3809,7 @@ const m = {
         }
     },
     addEnergy(amount) {
-        if (m.immuneCycle < m.cycle && !m.isTimeDilated) m.energy += amount;
+        if (m.immuneCycle < m.cycle && !m.isTimeDilated && !tech.isNoEnergyRegen) m.energy += amount;
     },
     regenEnergy() { //used in drawRegenEnergy  // rewritten by some tech
         if (m.fieldCDcycle < m.cycle) m.addEnergy(m.fieldRegen * level.isReducedRegen);
@@ -3800,8 +3838,10 @@ const m = {
             m.definePlayerMass()
         }
         if (m.holdingTarget) {
-            m.holdingTarget.collisionFilter.category = cat.body;
-            m.holdingTarget.collisionFilter.mask = cat.player | cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet
+            if (!m.holdingTarget.isStatic) {
+                m.holdingTarget.collisionFilter.category = cat.body;
+                m.holdingTarget.collisionFilter.mask = cat.player | cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet
+            }
             m.holdingTarget = null;
         }
     },
@@ -3918,6 +3958,10 @@ const m = {
         let wait = 12 //game cycles before the first check
         simulation.ephemera.push({
             do() {
+                if (!body.includes(block) || block.isStatic) {
+                    simulation.removeEphemera(this)
+                    return
+                }
                 if (--wait > 0) return
                 const dx = block.position.x - player.position.x;
                 const dy = block.position.y - player.position.y;
@@ -3935,7 +3979,7 @@ const m = {
         const massLimit = Math.min(20, block.mass * 3)
         simulation.ephemera.push({
             do() {
-                if (block.isImmutable || block.mass >= massLimit) {
+                if (!body.includes(block) || block.isImmutable || block.isStatic || block.mass >= massLimit) {
                     simulation.removeEphemera(this)
                 } else {
                     Matter.Body.scale(block, 1.04, 1.04);
@@ -3946,6 +3990,7 @@ const m = {
     groupThrowGather() { //while charging a throw, pull nearby blocks in and hold them up
         const range = 810000
         for (let i = 0; i < body.length; i++) {
+            if (body[i].isStatic) continue
             const sub = Vector.sub(m.pos, body[i].position)
             const dist2 = Vector.magnitudeSquared(sub)
             if (dist2 < range) {
@@ -3962,6 +4007,59 @@ const m = {
         ctx.arc(m.pos.x, m.pos.y, Math.sqrt(range), 0, 2 * Math.PI);
         ctx.fillStyle = "rgba(245,245,255,0.15)";
         ctx.fill();
+    },
+    groupThrowRelease(exclude, charge) { //throw all nearby blocks along aim direction
+        const range = 810000
+        for (let i = 0; i < body.length; i++) {
+            if (body[i] !== exclude && !body[i].isStatic) {
+                const dist2 = Vector.magnitudeSquared(Vector.sub(m.pos, body[i].position))
+                if (dist2 < range) {
+                    const blockSpeed = 90 * charge * Math.min(0.85, 0.8 / Math.pow(body[i].mass, 0.25)) * Math.pow((range - dist2) / range, 0.2)
+                    Matter.Body.setVelocity(body[i], {
+                        x: body[i].velocity.x * 0.5 + Math.cos(m.angle) * blockSpeed,
+                        y: body[i].velocity.y * 0.5 + Math.sin(m.angle) * blockSpeed
+                    });
+                }
+            }
+        }
+    },
+    drawThrowCharge(vertices, throwCharge, mass) {
+        const eye = 15 * player.scale;
+        const x = m.pos.x + eye * Math.cos(m.angle);
+        const y = m.pos.y + eye * Math.sin(m.angle);
+        const len = vertices.length - 1;
+        // Reveal the throw-charge shape inside an expanding circle.
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, throwCharge * throwCharge * throwCharge, 0, 2 * Math.PI);
+        ctx.clip();
+        ctx.fillStyle = "rgba(255,50,150,0.3)";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(vertices[len].x, vertices[len].y);
+        ctx.lineTo(vertices[0].x, vertices[0].y);
+        ctx.fill();
+        for (let i = 0; i < len; i++) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(vertices[i].x, vertices[i].y);
+            ctx.lineTo(vertices[i + 1].x, vertices[i + 1].y);
+            ctx.fill();
+        }
+        ctx.restore();
+        //trajectory prediction
+        const cycles = 30
+        const charge = Math.min(throwCharge / 5, 1)
+        const speed = m.throwSpeed(charge, mass)
+        const v = { x: speed * Math.cos(m.angle), y: speed * Math.sin(m.angle) }
+        ctx.beginPath()
+        for (let i = 1, len = 10; i < len + 1; i++) {
+            const time = cycles * i / len
+            ctx.lineTo(m.pos.x + time * v.x, m.pos.y + time * v.y + 0.34 * time * time)
+        }
+        ctx.strokeStyle = "rgba(68, 68, 68, 0.15)" //color.map
+        ctx.lineWidth = 2
+        ctx.stroke()
     },
     throwBlockDefault() {
         if (m.holdingTarget) {
@@ -4021,43 +4119,8 @@ const m = {
                         if (tech.isGroupThrow) m.groupThrowGather()
                     } else {
                         if (tech.isGroupThrow) m.groupThrowGather()
-                        //draw charge
-                        const x = m.pos.x + eye * Math.cos(m.angle);
-                        const y = m.pos.y + eye * Math.sin(m.angle);
                         const vertices = m.holdingTarget.throwChargeVertices || m.holdingTarget.vertices;
-                        const len = vertices.length - 1;
-                        // Reveal the throw-charge shape inside an expanding circle.
-                        ctx.save();
-                        ctx.beginPath();
-                        ctx.arc(x, y, m.throwCharge * m.throwCharge * m.throwCharge, 0, 2 * Math.PI);
-                        ctx.clip();
-                        ctx.fillStyle = "rgba(255,50,150,0.3)";
-                        ctx.beginPath();
-                        ctx.moveTo(x, y);
-                        ctx.lineTo(vertices[len].x, vertices[len].y);
-                        ctx.lineTo(vertices[0].x, vertices[0].y);
-                        ctx.fill();
-                        for (let i = 0; i < len; i++) {
-                            ctx.beginPath();
-                            ctx.moveTo(x, y);
-                            ctx.lineTo(vertices[i].x, vertices[i].y);
-                            ctx.lineTo(vertices[i + 1].x, vertices[i + 1].y);
-                            ctx.fill();
-                        }
-                        ctx.restore();
-                        //trajectory prediction
-                        const cycles = 30
-                        const charge = Math.min(m.throwCharge / 5, 1)
-                        const speed = m.throwSpeed(charge, m.holdingTarget.mass)
-                        const v = { x: speed * Math.cos(m.angle), y: speed * Math.sin(m.angle) }
-                        ctx.beginPath()
-                        for (let i = 1, len = 10; i < len + 1; i++) {
-                            const time = cycles * i / len
-                            ctx.lineTo(m.pos.x + time * v.x, m.pos.y + time * v.y + 0.34 * time * time)
-                        }
-                        ctx.strokeStyle = "rgba(68, 68, 68, 0.15)" //color.map
-                        ctx.lineWidth = 2
-                        ctx.stroke()
+                        m.drawThrowCharge(vertices, m.throwCharge, m.holdingTarget.mass);
                     }
                 } else {
                     m.drop()
@@ -4209,7 +4272,7 @@ const m = {
                         for (let i = body.length - 1; i > 0; i--) {
                             if (body[i] && body[i] !== m.holdingTarget) {
                                 const dist2 = Vector.magnitudeSquared(Vector.sub(m.pos, body[i].position))
-                                if (dist2 < range && !body[i].isInvulnerable && !body[i].isNotHoldable && !body[i].isImmutable) {
+                                if (dist2 < range && !body[i].isInvulnerable && !body[i].isNotHoldable && !body[i].isImmutable && !body[i].isStatic) {
                                     const where = { x: body[i].position.x, y: body[i].position.y }
                                     const dmg = 60 * Math.pow(body[i].mass, 0.25)
                                     Matter.Composite.remove(engine.world, body[i]);
@@ -4251,21 +4314,8 @@ const m = {
 
                     if (tech.isStaticBlock && !m.holdingTarget.isImmutable) m.holdingTarget.isStatic = true
                     if (tech.isAddBlockMass && !m.holdingTarget.isInvulnerable && !m.holdingTarget.isImmutable) m.growThrownBlock(m.holdingTarget)
-                    if (tech.isGroupThrow) {
-                        const range = 810000
-                        for (let i = 0; i < body.length; i++) {
-                            if (body[i] !== m.holdingTarget) {
-                                const dist2 = Vector.magnitudeSquared(Vector.sub(m.pos, body[i].position))
-                                if (dist2 < range) {
-                                    const blockSpeed = 90 * charge * Math.min(0.85, 0.8 / Math.pow(body[i].mass, 0.25)) * Math.pow((range - dist2) / range, 0.2)
-                                    Matter.Body.setVelocity(body[i], {
-                                        x: body[i].velocity.x * 0.5 + Math.cos(m.angle) * blockSpeed,
-                                        y: body[i].velocity.y * 0.5 + Math.sin(m.angle) * blockSpeed
-                                    });
-                                }
-                            }
-                        }
-                    }
+                    m.holdingTarget.onThrow?.()
+                    if (tech.isGroupThrow) m.groupThrowRelease(m.holdingTarget, charge)
                 }
             }
         } else {
@@ -4354,6 +4404,7 @@ const m = {
                 m.definePlayerMass() //return to normal player mass
 
                 if (tech.isAddBlockMass && !m.holdingTarget.isInvulnerable && !m.holdingTarget.isImmutable) m.growThrownBlock(m.holdingTarget)
+                m.holdingTarget.onThrow?.()
 
             }
         } else {
@@ -4634,6 +4685,7 @@ const m = {
     pickUp() {
         let totalMomentum
         //triggers when a hold target exits and field button is released
+        m.holdingTarget.onPickUp?.()
         m.isHolding = true;
         if (!m.holdingTarget.isNotHoldable && !m.holdingTarget.isInvulnerable) lastTouchedBlock = m.holdingTarget
         //conserve momentum when player mass changes
@@ -5598,7 +5650,7 @@ const m = {
                                             for (let i = 0; i < 2; i++)simulation.energyGenGraphic()
                                         }
                                         break
-                                    } else if ((dist < target.dist && body[i].mass > 1)) {
+                                    } else if ((dist < target.dist && body[i].mass > 1 && !body[i].isStatic)) {
                                         target = {
                                             who: body[i],
                                             dist: dist
@@ -6765,8 +6817,10 @@ const m = {
                         electronvolt(who) { //electronvolt tech: a mob the ball, its arcs, or its explosion damages sends 100 energy back, at most every electronvoltDelay cycles for each mob, but not from shields, mob bullets, or mobs that can't be hurt, like the stream
                             if (!tech.isElectronvolt || who.isInvulnerable || who.isShielded || who.shield || who.isMobBullet || who.electronvoltCycle > simulation.cycle) return
                             who.electronvoltCycle = simulation.cycle + this.electronvoltDelay
-                            m.energy += 1 //not m.addEnergy(), so it isn't lost while you're immune after a hit
-                            simulation.energyGenGraphic()
+                            if (!tech.isNoEnergyRegen) {
+                                m.energy += 1 //not m.addEnergy(), so it isn't lost while you're immune after a hit
+                                simulation.energyGenGraphic()
+                            }
                         },
                         isInBlob(points, who) { //a mob's center is inside the shape, or its body reaches over the edge
                             const x = who.position.x
@@ -7451,7 +7505,7 @@ const m = {
                                 m.fieldUpgrades[8].fieldMass = 1
                                 const radius2 = m.fieldRadius * m.fieldRadius
                                 for (let i = 0, len = body.length; i < len; ++i) {
-                                    if (Vector.magnitudeSquared(Vector.sub(body[i].position, m.fieldPosition)) < radius2 && !body[i].isNotHoldable) {
+                                    if (Vector.magnitudeSquared(Vector.sub(body[i].position, m.fieldPosition)) < radius2 && !body[i].isNotHoldable && !body[i].isStatic) {
                                         const drainBlock = m.fieldUpgrades[8].drain * speedChange * body[i].mass * 0.000095
                                         if (m.energy > drainBlock) {
                                             m.energy -= drainBlock;
@@ -7529,6 +7583,14 @@ const m = {
                 let count = 0
                 for (let i = 0; i < tech.manifoldEnds.length; i++) if (tech.manifoldEnds[i] > simulation.cycle) count++
                 return count
+            },
+            holonomyDefense() { //holonomy, 0.975x damage taken per player width (60) from the closer wormhole end, down to 0.1x at about 91 widths
+                if (!m.hole?.isOn) return 1
+                const dist = Math.min(Vector.magnitude(Vector.sub(m.hole.pos1, m.pos)), Vector.magnitude(Vector.sub(m.hole.pos2, m.pos)))
+                return Math.max(0.1, 0.975 ** (dist / 60))
+            },
+            holonomyProgress() { //parallel transport, 0 at a wormhole end, 1 at holonomy's 0.1x limit
+                return (1 - this.holonomyDefense()) / 0.9
             },
             teleportUp(rayResults) { //↓↓↓↑↓ put the player on the highest open ledge the ray hit
                 rayResults.sort((a, b) => b.body.position.y - a.body.position.y)
@@ -7646,6 +7708,7 @@ const m = {
 
                 m.hold = function () {
                     if (m.hole.isOn) { //m.hole is reset in m.setHoldDefaults()
+                        if (tech.isParallelTransport && m.energy < m.maxEnergy) m.addEnergy(0.05 / 60 * m.maxEnergy * level.isReducedRegen * m.fieldUpgrades[9].holonomyProgress()) //up to 5% max energy per second
                         // draw holes
                         m.fieldRange = 0.97 * m.fieldRange + 0.03 * (50 + 10 * Math.sin(simulation.cycle * 0.025))
                         const semiMajorAxis = m.fieldRange + 30
@@ -7719,7 +7782,7 @@ const m = {
                         const shrinkScale = 0.97;
                         const slowScale = 0.9
                         for (let i = 0, len = body.length; i < len; i++) {
-                            if (!body[i].isNotHoldable && !body[i].isInvulnerable) {
+                            if (!body[i].isNotHoldable && !body[i].isInvulnerable && !body[i].isStatic && !b.isMineBlock(body[i])) {
                                 const dist1 = Vector.magnitude(Vector.sub(m.hole.pos1, body[i].position))
                                 const dist2 = Vector.magnitude(Vector.sub(m.hole.pos2, body[i].position))
                                 const hole = dist1 < dist2 ? m.hole.pos1 : m.hole.pos2 //closer hole
@@ -8110,7 +8173,7 @@ const m = {
             },
             playerExit() { //after the player comes out of a portal
                 if (tech.isSmallPortal && m.immuneCycle < m.cycle + 240) m.immuneCycle = m.cycle + 240 //quantum foam, 4 seconds of invulnerability
-                if (m.coupling > 0) { //coupling
+                if (m.coupling > 0 && !tech.isNoEnergyRegen) { //coupling
                     m.energy += 0.01 * m.coupling * level.isReducedRegen //not m.addEnergy(), going through a portal makes you briefly immune, which blocks it
                     for (let i = 0, len = Math.min(15, m.coupling / 5); i < len; i++) simulation.energyGenGraphic()
                 }

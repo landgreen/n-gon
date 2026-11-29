@@ -31627,17 +31627,27 @@ Object.assign(moreLevels, {
         document.body.style.backgroundColor = level.trainingBackgroundColor
 
         simulation.lastLogTime = 0; //clear previous messages
-        let instruction = 0
-        level.trainingText(`move <strong>↔</strong> with <strong class="key-input-train">${input.key.left.replace('Key', '').replace('Digit', '')}</strong> and <strong class="key-input-train">${input.key.right.replace('Key', '').replace('Digit', '')}</strong>`)
-        level.announceTextTraining(1050, 50, `move with ${input.key.left.replace('Key', '').replace('Digit', '')} and ${input.key.right.replace('Key', '').replace('Digit', '')}`)
+        let instruction = 1
+        let hasMoved = false
+        const leftKey = input.key.left.replace('Key', '').replace('Digit', '')
+        const rightKey = input.key.right.replace('Key', '').replace('Digit', '')
+        const moveText = `move with ${leftKey} and ${rightKey}`
+        level.trainingText(`move <strong>↔</strong> with <strong class="key-input-train">${leftKey}</strong> and <strong class="key-input-train">${rightKey}</strong>`)
+        level.announceTextTraining(1050, 50, moveText)
+        const showExitPrompt = () => {
+            instruction = 2
+            level.trainingText(`<s>move <strong>↔</strong> with <strong class="key-input-train">${leftKey}</strong> and <strong class="key-input-train">${rightKey}</strong></s>
+                <br>exit through the blue door`)
+            level.announceTextTraining(1050, 50, `exit through the blue door`)
+            lore.sayTraining(lore.miriam, `exit through the blue door`)
+        }
+        lore.sayTraining(lore.miriam, `welcome to your tutorial`, 500, () => {
+            if (!hasMoved && instruction === 1) lore.sayTraining(lore.miriam, moveText)
+        })
         // simulation.draw.font.drawString(`move with A and D`, 0, -300)
         level.custom = () => {
-            if (instruction === 0 && input.right) {
-                instruction++
-                level.trainingText(`<s>move <strong>↔</strong> with <strong class="key-input-train">${input.key.left.replace('Key', '').replace('Digit', '')}</strong> and <strong class="key-input-train">${input.key.right.replace('Key', '').replace('Digit', '')}</strong></s>
-                <br>exit through the blue door`)
-                level.announceTextTraining(1050, 50, `exit through the blue door`)
-            }
+            if (!hasMoved && (input.left || input.right)) hasMoved = true
+            if (instruction === 1 && hasMoved) showExitPrompt()
             //exit room
             ctx.fillStyle = "#f2f2f2"
             ctx.fillRect(1600, -400, 400, 400)
@@ -32399,6 +32409,135 @@ Object.assign(moreLevels, {
         // spawn.mapRect(1600, -1200, 500, 850); //exit roof
         // spawn.mapRect(1790, -600, 250, 225); //button left wall
         // spawn.mapRect(1625, -400, 400, 50);
+        spawn.mapRect(1600, -400, 50, 225); //exit room left upper wall
+        spawn.mapRect(1600, -600, 425, 250);
+    },
+    tech() { //learn to choose tech, read it in the pause menu, and research for new choices
+        level.setPosToSpawn(60, -50); //normal spawn
+        spawn.mapRect(10, -10, 100, 20); //small platform for player
+        level.exit.x = 1775;
+        level.exit.y = -20;
+        simulation.zoomScale = 1400 //1400 is normal
+        level.defaultZoom = 1400
+        simulation.zoomTransition(level.defaultZoom, 1)
+        document.body.style.backgroundColor = level.trainingBackgroundColor
+        b.resetAllGuns();
+        b.giveGuns("nail gun")
+        simulation.updateGunHUD();
+
+        const door = level.door(1612.5, -175, 25, 190, 185, 3)
+        const techCount = () => tech.tech.reduce((sum, t) => sum + t.count, 0) //stacks and instant tech count too
+        const isOrb = name => powerUp.some(who => who.name === name)
+        const dropTech = () => powerUps.directSpawn(1300, -900, "tech", false) //down the shaft in the roof
+        let techHad = techCount()
+        let isResearched = false
+        let isPaused = false
+        let instruction = 0
+        const pauseKey = input.key.pause.replace("Key", "").replace("Digit", "")
+        const steps = [ //each step's line, crossed out once it's done
+            `use your <strong class='energy' data-help='energy'>field</strong> to pick up the ${powerUps.orb.tech()} and choose a <strong class='color-m'>tech</strong>`,
+            `<strong class='color-m'>tech</strong> lasts until the end of the run<br>press <strong class="key-input-train">${pauseKey}</strong> to pause and read about your <strong class='color-m'>tech</strong>`,
+            `pick up the ${powerUps.orb.research()}<strong class='color-r' data-help='research'>research</strong>`,
+            `pick up the ${powerUps.orb.tech()} and click <strong class='color-r' data-help='research'>research</strong> to get new choices`,
+        ]
+        const announce = ["pick up the tech", `press ${pauseKey} to pause`, "pick up the research", "use research for new choices", ""]
+        const say = () => { //the last finished step crossed out above the current one, all of them would cover the floor text
+            const done = steps[instruction - 1] || ""
+            const now = steps[instruction] || ""
+            level.trainingText((done ? `<s>${done}</s>` : "") + (done && now ? "<br>" : "") + now)
+            level.announceTextTraining(750, 100, announce[instruction])
+        }
+        const next = () => {
+            instruction++
+            say()
+            if (instruction === 2) { //research falls from the roof
+                for (let i = 0; i < 3; i++) powerUps.directSpawn(1300 + i, -900 - 150 * i, "research", false);
+            } else if (instruction === 3) {
+                dropTech()
+            }
+        }
+        if (moreLevels.tech.onPauseKey) window.removeEventListener("keydown", moreLevels.tech.onPauseKey)
+        const onPauseKey = event => { //the pause menu stops level.custom, so the key is watched here
+            if (level.levels[level.onLevel] !== "tech" || !m.alive || simulation.onTitlePage) {
+                window.removeEventListener("keydown", onPauseKey) //left the level
+                if (moreLevels.tech.onPauseKey === onPauseKey) moreLevels.tech.onPauseKey = null
+                return
+            }
+            if (!simulation.isChoosing && event.code === input.key.pause && instruction === 1) {
+                isPaused = true
+                window.removeEventListener("keydown", onPauseKey)
+                if (moreLevels.tech.onPauseKey === onPauseKey) moreLevels.tech.onPauseKey = null
+            }
+        }
+        moreLevels.tech.onPauseKey = onPauseKey
+        window.addEventListener("keydown", onPauseKey)
+        say()
+        powerUps.directSpawn(450, -60, "tech", false);
+
+        level.custom = () => {
+            if (instruction === 3 && powerUps.research.currentRerollCount > 0) isResearched = true //research.use() counts up until the next power up is picked up, tech that spends research doesn't
+            const isChosen = techCount() > techHad
+            techHad = techCount()
+            if (instruction === 0) {
+                if (isChosen) {
+                    next()
+                } else if (!isOrb("tech") && !simulation.isChoosing) { //canceled the choice
+                    powerUps.directSpawn(450, -400, "tech", false);
+                }
+            } else if (instruction === 1 && isPaused) {
+                next()
+            } else if (instruction === 2 && !isOrb("research")) {
+                next()
+            } else if (instruction === 3) {
+                if (isChosen && (isResearched || powerUps.research.count === 0 || tech.isSuperDeterminism)) {
+                    next()
+                } else if (!isOrb("tech") && !simulation.isChoosing) { //chose or canceled without researching, try again
+                    dropTech()
+                }
+            }
+            //spawn ammo if you run out
+            if (!isOrb("ammo") && b.inventory.length && b.guns[b.activeGun].ammo === 0) {
+                for (let i = 0; i < 4; i++) powerUps.directSpawn(1300 + i, -2000 - 200 * i, "ammo", false);
+            }
+
+            //exit room
+            ctx.fillStyle = "#f2f2f2"
+            ctx.fillRect(1600, -400, 400, 400)
+
+            level.enter.draw();
+            level.exit.drawAndCheck();
+        };
+        level.customTopLayer = () => {
+            door.isClosing = instruction < 4 //opens after the research step
+            door.openClose();
+            door.draw();
+            //exit room glow
+            ctx.fillStyle = "rgba(0,255,255,0.05)"
+            ctx.fillRect(1600, -400, 400, 400)
+            //shaft shadow
+            ctx.fillStyle = "rgba(0,0,0,0.4)"
+            ctx.fillRect(1250, -2800, 100, 2200)
+        };
+
+        if (m.health < 1) {
+            powerUps.directSpawn(1298, -3500, "heal", false, 23);
+            powerUps.directSpawn(1305, -3000, "heal", false, 35);
+        }
+
+        spawn.mapRect(-2750, -2800, 2600, 4600); //left wall
+        spawn.mapRect(2000, -2800, 2600, 4600); //right wall
+        spawn.mapRect(-250, 50, 3500, 1750); //floor
+        spawn.mapRect(-200, 0, 950, 100);
+        spawn.mapRect(1575, 0, 500, 100);
+        spawn.mapRect(-150, -2800, 1400, 2200); //roof with a shaft for power ups and mobs
+        spawn.mapRect(1350, -2800, 675, 2200);
+
+        spawn.mapRect(725, 12, 50, 25);
+        spawn.mapRect(725, 25, 75, 25);
+        spawn.mapRect(750, 38, 75, 25);
+        spawn.mapRect(1525, 25, 75, 50);
+        spawn.mapRect(1500, 38, 50, 25);
+        spawn.mapRect(1550, 12, 50, 25);
         spawn.mapRect(1600, -400, 50, 225); //exit room left upper wall
         spawn.mapRect(1600, -600, 425, 250);
     },

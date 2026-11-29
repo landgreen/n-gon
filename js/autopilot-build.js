@@ -2,7 +2,7 @@
 // Weights for autopilot's choices. The game still decides which cards can appear.
 const autopilotBuild = {
     guns: {
-        "nail gun": { value: 14, upgrades: "needle gun|rivet gun|pneumatic actuator|ice crystal nucleation|rotary cannon|gauge|supercritical fission|irradiated|incendiary ammunition|ricochet" },
+        "nail gun": { value: 14, upgrades: "needle gun|rivet gun|pneumatic actuator|ice crystal nucleation|rotary cannon|gauge|supercritical fission|electromagnetic induction|irradiated|incendiary ammunition|ricochet" },
         shotgun: { value: 8, upgrades: "needle gun|rivet gun|flechettes|semi-automatic|spin-statistics|Noether violation|repeater|nail-shot|foam-shot|photonic crystal|ice-shot|K-selection|incendiary ammunition" },
         "super balls": { value: 14, upgrades: "gauge|incendiary ammunition|rebound|slime|borax|polyurethane foam|fatigue|autocannon|super duper|super ball|ricochet|uncertainty principle" },
         wave: { value: 23, upgrades: "phase velocity|amplitude|propagation|bound state|transverse|isotropic|mechanical resonance|sympathetic resonance|uncertainty principle|quasiparticles" },
@@ -13,7 +13,7 @@ const autopilotBuild = {
         foam: { value: 11, upgrades: "adhesive|electrostatic induction|necrophage|uncertainty principle|surface tension|aerogel|Marangoni effect|cavitation|foam fractionation|laminar flow|ideal gas law|pressure vessel|capacitor bank" },
         harpoon: { value: 12, upgrades: "ceramics|railgun|Bitter electromagnet|alternator|autonomous defense|rebar|maul|wear|spalling|Bessemer process|smelting|UHMWPE|induction furnace|brittle|quasiparticles|polyurethane foam|fragmentation" },
         mine: { value: 5, upgrades: "gauge|supercritical fission|irradiated|shock wave|booby trap|elephants toothpaste|blast ball|laser-mines|sentry|extended magazine" },
-        laser: { value: 15, upgrades: "quasiparticles|optical tweezers|optical amplifier|relativistic momentum|iridescence|lens|compound lens|specular reflection|diffraction grating|collimator|diffuse beam|output coupler|delayed-choice|acousto-optic modulator|infrared diode|dye laser|free-electron laser|pulse" },
+        laser: { value: 15, upgrades: "quasiparticles|optical tweezers|optical amplifier|relativistic momentum|iridescence|lens|compound lens|specular reflection|optical cavity|diffraction grating|collimator|diffuse beam|output coupler|delayed-choice|acousto-optic modulator|infrared diode|dye laser|free-electron laser|pulse" },
     },
     fields: {
         "field emitter": { value: 28, upgrades: "Grand Unified Theory" },
@@ -100,8 +100,8 @@ const autopilotBuild = {
         ["integrated armament", -20, "austerity|ersatz|amalgamation|sintering", "avoid giving away the only gun"],
         ["non-renewables|quasiparticles", -26, "ammo|logistics|cache|scarcity|ideal gas law|dividend|desublimated ammunition|catabolism", "ammo drops are blocked or replaced"],
         ["cache", -12, "ideal gas law|marginal utility", "ammo already gets reset to a fixed stock"],
-        ["needle gun|rivet gun", 14, "stress concentration|supercritical fission|gauge|ceramics|irradiated", "gains from needle or rivet hits"],
-        ["needle gun", 16, "needle ice|nanowires|flechettes", "adds a distinct needle effect"],
+        ["needle gun|rivet gun", 14, "stress concentration|supercritical fission|electromagnetic induction|gauge|ceramics|irradiated", "gains from needle or rivet hits"],
+        ["needle gun", 16, "needle ice|nanowires|flechettes|delamination", "adds a distinct needle effect"],
         ["irradiated", 15, "polonium-210|decay chain", "extend or compound radiation from hits"],
         ["irradiated|iridium-192|cherenkov radiation|cosmic string|irradiated drones|neutron bomb|Hawking radiation", 16, "nuclear transmutation|radioactive contamination|water shielding", "radiation scaling, spread, or protection"],
         ["needle ice|ice crystal nucleation|ice-shot|cryodesiccation|cold plasma|endothermic", 15, "freezer burn|flash freeze|crystallizer|thermoelectric effect|superfluidity|triple point", "extends or capitalizes on freezes"],
@@ -147,7 +147,7 @@ const autopilotBuild = {
     preferences: [
         [19, "nitinol|acoustic levitation|equivalence principle|ray|affine connection|holographic principle|delivery drone|ice crystal nucleation|quenching|energy conservation|a priori|emergence"],
         [12, "nail-bot|foam-bot|sound-bot|boom-bot|orbital-bot|dynamo-bot|Klemperer rosette|control theory|stability|non-Newtonian|torpor|remineralization|quantum immortality|CPT symmetry|mass production|crystallography|options exchange|reaction inhibitor|conchoidal|filament|standardization|infrared diode|UHMWPE|principle of locality|tessellation|no-cloning theorem|counterfactual|ad hoc|applied science|path integral|meta-analysis"],
-        [-13, "Brownian ratchet|alternator|railgun|brainstorming|dynamical systems|repeater|slime|cavitation|frame-dragging|paramagnetism|inertial confinement|working mass|pressure vessel|rocket-propelled grenade|bound state|free-electron laser|aerogel|dead reckoning|aerostat|decorrelation|anticorrelation|mutualism|Zenos paradox|zeitgeist|paradigm shift|quintessence"],
+        [-13, "Brownian ratchet|alternator|railgun|brainstorming|dynamical systems|repeater|slime|cavitation|frame-dragging|paramagnetism|inertial confinement|working mass|pressure vessel|rocket-propelled grenade|bound state|free-electron laser|aerogel|dead reckoning|aerostat|decorrelation|anticorrelation|mutualism|Zenos paradox|zeitgeist|paradigm shift|quintessence|aerosol"],
         [-24, "determinism|superdeterminism|metastability|parthenogenesis|stimulated emission|planned obsolescence|Born rule|Occams razor|fine-tuned universe|vacuum energy|Hilbert space|Ψ(t) collapse|invariant|catabolism|Pareto efficiency"],
         [-65, "WIMPs|quantum Zeno effect|tungsten carbide|inductive charging|neutron bomb|irradiated drones|Hawking radiation|acetone peroxide|antiscience|fine-structure constant|Newtons 3rd law|eddy current|inertial mass|plasma ball|boson composite|eigenstate|exchange operator|Majorana fermion"],
     ],
@@ -164,7 +164,7 @@ const autopilotBuild = {
         exciton: "band gap|polariton|crystal lattice",
         "Casimir effect": "van der Waals force|crystallography",
         "options exchange": "commodities exchange|futures exchange|residual dipolar coupling",
-        "needle gun": "needle ice|nanowires|ceramics",
+        "needle gun": "needle ice|nanowires|ceramics|delamination",
         "ice crystal nucleation": "freezer burn|flash freeze|thermoelectric effect",
         "liquid-propellant": "hypergolic propellant",
         "brushless motor": "axial flux motor",

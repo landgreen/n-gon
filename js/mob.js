@@ -44,17 +44,73 @@ const mobChatterQuotes = [
 const mobs = {
     maxMobBody: 40, //most blocks a level can have before dead mobs stop leaving one, reset in simulation.clearMap()
     mobDeaths: 0, //kills this run, bosses count as 100, reset in simulation
+    dangerMobs: new Set(["exploder", "sucker", "bigSucker", "laser", "quadLaser", "laserLayer"]),
+    scavengeTypes: new Set(["heal", "ammo", "coupling", "boost"]),
+    playfulChances: { spinner: 0.35, spinner5: 0.35, stabber: 0.3, springer: 0.25, hopper: 0.2, hopperBaby: 0.2, starter: 0.15 },
+    perchDirs: [ //8 directions for idlePerch(), slightly preferring ceiling and upper walls
+        { x: 0, y: -1, bias: 0.75 },
+        { x: -0.707, y: -0.707, bias: 0.85 },
+        { x: 0.707, y: -0.707, bias: 0.85 },
+        { x: -1, y: 0, bias: 0.95 },
+        { x: 1, y: 0, bias: 0.95 },
+        { x: -0.707, y: 0.707, bias: 1.1 },
+        { x: 0.707, y: 0.707, bias: 1.1 },
+        { x: 0, y: 1, bias: 1.15 },
+    ],
+    flipIdlePositions(axis, offset = 0) {
+        for (const who of mob) {
+            //Stash floors and perch surfaces can change when a level flips.
+            who.spawnPos[axis] = -who.spawnPos[axis] + offset;
+            who.stashPos = null;
+            who.idlePerchPos = null;
+            who.idlePerchNextScan = 0;
+            if (who.idleLookTarget) who.idleLookTarget[axis] = -who.idleLookTarget[axis] + offset;
+            if (who.alertPosition) who.alertPosition[axis] = -who.alertPosition[axis] + offset;
+        }
+        if (typeof powerUp !== "undefined") {
+            for (const p of powerUp) p.stashedBy = null;
+        }
+    },
+    canScavenge(p) {
+        return mobs.scavengeTypes.has(p.name) && !p.isCollected && !p.isGrabbed && p.collisionFilter.category !== 0 && p.collisionFilter.mask !== 0 && !p.carriedBy?.alive;
+    },
+    isDangerMob(who) {
+        return who.isBoss || mobs.dangerMobs.has(who.mobName);
+    },
+    isTethered(who) { //true for mobs constrained to another non-shield mob, like boss limbs and segments (spiderBoss, hydraBoss, tendrilBoss) or node groups
+        return typeof consBB !== "undefined" && consBB.some(c => (c.bodyA === who && !c.bodyB.shield) || (c.bodyB === who && !c.bodyA.shield));
+    },
+    canIdleRoam(who) { //cached on the first asleep cycle, after spawning code has added any tethers
+        return who.isIdleRoamer ??= !who.isBoss && !who.isMobBullet && !who.shield && who.isDropPowerUp && !mobs.isTethered(who);
+    },
+    rollIdleCap(flag, maxCount, chance) {
+        let count = 0;
+        for (let i = 0, len = mob.length; i < len; i++) {
+            if (mob[i].alive && mob[i][flag]) count++;
+        }
+        return count < maxCount && Math.random() < chance;
+    },
+    isPlayableBlock(blk) {
+        return blk && !blk.isStatic && !blk.isNotHoldable && !blk.isInvulnerable && !blk.isImmutable && !blk.isKey && !blk.bulletType && blk !== m.holdingTarget && blk.mass < 12;
+    },
     isPacifist() { //the pacifist run allows fewer than 3 kills per level
         return mobs.mobDeaths < 3 * level.levelsCleared
     },
     loop() {
         let i = mob.length;
-        while (i--) {
-            if (mob[i].alive) {
-                mob[i].do();
-            } else {
-                mob[i].replace(i); //removing mob and replace with body, this is done here to avoid an array index bug with drawing I think
+        try {
+            while (i--) {
+                if (mob[i].alive) {
+                    m.damageSource = mob[i] //damage to the player from its code is from it, for the death summary
+                    mob[i].do();
+                    if (mob[i].carriedPowerUps && mob[i].carriedPowerUps.length) mob[i].holdCarriedPowerUps();
+                    m.damageSource = null
+                } else {
+                    mob[i].replace(i); //removing mob and replace with body, this is done here to avoid an array index bug with drawing I think
+                }
             }
+        } finally {
+            m.damageSource = null
         }
     },
     draw() { },
@@ -208,14 +264,19 @@ const mobs = {
         if (!alerts) {
             alerts = {
                 name: "mob alerts",
+                onLevel: typeof level !== "undefined" ? level.onLevel : 0,
                 list: [],
                 do() {
+                    if (typeof level !== "undefined" && level.onLevel !== this.onLevel) {
+                        simulation.removeEphemera(this)
+                        return
+                    }
                     for (let i = this.list.length - 1; i >= 0; i--) {
                         const who = this.list[i]
                         if (simulation.cycle < who.alertCycle) continue
                         who.alertCycle = 0
-                        if (who.alive && !who.seePlayer.recall) {
-                            who.locatePlayer()
+                        if (who.alive && !who.isStunned && !who.seePlayer.recall) {
+                            who.seePlayer.recall = who.memory + Math.round(who.memory * Math.random())
                             who.seePlayer.position.x = who.alertPosition.x
                             who.seePlayer.position.y = who.alertPosition.y
                         }
@@ -390,6 +451,7 @@ const mobs = {
         mob[i] = Matter.Bodies.polygon(xPos, yPos, sides, radius, {
             //inertia: Infinity, //prevents rotation
             mob: true,
+            mobName: typeof spawnMaking === "undefined" ? undefined : spawnMaking[spawnMaking.length - 1], //the spawn function that made it, for the death summary, see spawnMaking in js/spawn.js, some unit tests load this file without it
             density: 0.001,
             //friction: 0,
             frictionAir: 0.005,
@@ -422,6 +484,7 @@ const mobs = {
                 x: xPos,
                 y: yPos
             },
+            carriedPowerUps: null, //allocated lazily when a mob grabs a power up
             healthBar1() {
                 const h = this.radius * 0.3;
                 const w = this.radius * 2;
@@ -538,8 +601,15 @@ const mobs = {
             },
             lostPlayer() {
                 this.seePlayer.yes = false;
-                this.seePlayer.recall -= this.seePlayerFreq;
-                if (this.seePlayer.recall < 0) this.seePlayer.recall = 0;
+                if (this.seePlayer.recall > 0) {
+                    this.seePlayer.recall -= this.seePlayerFreq;
+                    if (this.seePlayer.recall <= 0) {
+                        this.seePlayer.recall = 0;
+                        this.idleLookTarget = { x: this.seePlayer.position.x, y: this.seePlayer.position.y };
+                        this.idleLookFast = false;
+                        this.idleLookUntil = simulation.cycle + 360; //linger gaze on last known player spot when entering standby
+                    }
+                }
             },
             memory: 120, //default time to remember player's location
             locatePlayer() { // updates mob's memory of player location
@@ -548,16 +618,34 @@ const mobs = {
                 this.seePlayer.position.y = player.position.y;
             },
             alertCycle: 0, //cycle when a pending alert wakes this mob, 0 when none is pending, see alertNearByMobs()
-            alertNearByMobs() { //nearby sleeping mobs wake up 30 to 90 - 10 * tier cycles later, more alerts do nothing while one is pending
-                //this.alertRange2 is set at the very bottom of this mobs, after mob is made
-                let alerts = null
-                for (let i = 0; i < mob.length; i++) {
-                    const who = mob[i]
-                    if (!who.seePlayer.recall && !who.alertCycle && Vector.magnitudeSquared(Vector.sub(this.position, who.position)) < this.alertRange2) {
-                        who.alertCycle = simulation.cycle + 30 + Math.floor(Math.random() * Math.max(0, 60 - 10 * (who.tier || 0)))
-                        who.alertPosition = { x: player.position.x, y: player.position.y } //where the player was when the alert went out
-                        if (!alerts) alerts = mobs.alertEphemera()
-                        alerts.list.push(who)
+            alertNearByMobs(glanceOnly = false) { //inner ring: wake after 30..90-10*tier cycles while glancing over; outer ring (or glanceOnly): turn vision cone toward commotion without aggroing
+                //this.alertRange2 is set at the very bottom of mobs.spawn(), after the mob is made
+                const alertR2 = this.alertRange2;
+                const glanceR2 = alertR2 * 2.5;
+                const sx = this.position.x;
+                const sy = this.position.y;
+                let alerts = null;
+                for (let i = 0, len = mob.length; i < len; i++) {
+                    const who = mob[i];
+                    if (who === this || !who.alive || who.seePlayer.recall || who.isMobBullet || who.shield) continue;
+                    const dx = sx - who.position.x;
+                    const dy = sy - who.position.y;
+                    const dist2 = dx * dx + dy * dy;
+                    if (dist2 >= glanceR2) continue;
+                    if (!glanceOnly && dist2 < alertR2) {
+                        if (!who.alertCycle) {
+                            who.alertCycle = simulation.cycle + 30 + Math.floor(Math.random() * Math.max(0, 60 - 10 * (who.tier || 0)));
+                            who.alertPosition = { x: player.position.x, y: player.position.y }; //where the player was when the alert went out
+                            who.idleLookTarget = { x: sx, y: sy };
+                            who.idleLookFast = false;
+                            who.idleLookUntil = who.alertCycle;
+                            if (!alerts) alerts = mobs.alertEphemera();
+                            alerts.list.push(who);
+                        }
+                    } else if (!who.alertCycle && !Matter.Query.rayAny(map, this.position, who.position)) {
+                        who.idleLookTarget = { x: sx, y: sy };
+                        who.idleLookFast = false;
+                        who.idleLookUntil = simulation.cycle + 110;
                     }
                 }
             },
@@ -641,30 +729,480 @@ const mobs = {
             },
             lookRange: 0.2 + Math.random() * 0.2,
             lookTorque: 0.0000004 * (Math.random() > 0.5 ? -1 : 1),
+            idlePhase: Math.floor(Math.random() * 60), //offsets idle scans so mobs don't all scan on the same cycle
+            isIdleLooking() { //glancing at something while asleep, see idleInvestigate()
+                return !!this.idleLookTarget && this.idleLookUntil > simulation.cycle;
+            },
+            pushToward(sub, scale, antiGravity = 0) { //accelerate along sub at scale * accelMag, antiGravity cancels that fraction of the mob's own gravity
+                const mag = Math.hypot(sub.x, sub.y);
+                if (mag <= 1) return;
+                const f = scale * this.accelMag * this.mass / mag;
+                this.force.x += sub.x * f;
+                this.force.y += sub.y * f - (this.g ? antiGravity * this.mass * this.g : 0);
+            },
+            drawLookCone() {
+                const isInvestigating = this.idleInvestigate(true);
+                if (!isInvestigating) this.torque = this.lookTorque * this.inertia;
+                const range = Math.PI * this.lookRange;
+                ctx.beginPath();
+                ctx.arc(this.position.x, this.position.y, this.radius * 2.5, this.angle - range, this.angle + range);
+                ctx.arc(this.position.x, this.position.y, this.radius * 1.4, this.angle + range, this.angle - range, true);
+                ctx.fillStyle = isInvestigating ? "rgba(0,0,0,0.12)" : "rgba(0,0,0,0.07)";
+                ctx.fill();
+            },
+            coneVision(isBlockedByBody = false) { //asleep: look every seePlayerFreq cycles, or every 10 while glancing at something, awake: forget the player on seePlayerFreq cycles
+                const isFreqCycle = !(simulation.cycle % this.seePlayerFreq);
+                const isInvestigating = !this.seePlayer.recall && this.isIdleLooking();
+                if (!isFreqCycle && !(isInvestigating && !(simulation.cycle % 10))) return;
+                const target = isInvestigating || isBlockedByBody ? player.position : this.playerPosRandomY();
+                if (
+                    (this.seePlayer.recall || this.isLookingAtPlayer(Math.min(this.lookRange, Math.cos(Math.PI * this.lookRange)))) && //the whole drawn cone sees the player
+                    this.distanceToPlayer2() < this.seeAtDistance2 &&
+                    !m.isCloak &&
+                    !Matter.Query.rayAny(map, this.position, target) &&
+                    (!isBlockedByBody || !Matter.Query.rayAny(body, this.position, target))
+                ) {
+                    this.foundPlayer();
+                } else if (this.seePlayer.recall && isFreqCycle) {
+                    this.lostPlayer();
+                }
+            },
             seePlayerByLookingAt() {
-                if (!(simulation.cycle % this.seePlayerFreq) && (this.seePlayer.recall || this.isLookingAtPlayer(this.lookRange))) {
-                    if (
-                        this.distanceToPlayer2() < this.seeAtDistance2 &&
-                        !Matter.Query.rayAny(map, this.position, this.playerPosRandomY()) &&
-                        // Matter.Query.ray(body, this.position, this.playerPosRandomY()).length === 0 &&
-                        !m.isCloak
-                    ) {
-                        this.foundPlayer();
-                    } else if (this.seePlayer.recall) {
-                        this.lostPlayer();
+                this.coneVision();
+                if (!this.seePlayer.recall) this.drawLookCone(); //rotate and draw to show where it's looking
+            },
+            idleInvestigate(turn = false) { //while asleep, notice fast blocks or passing bullets and glance toward them
+                if (this.isMobBullet || this.shield || this.isStunned) return false;
+                if (!((simulation.cycle + this.idlePhase) % 15)) {
+                    let bestPos = null;
+                    let bestDist2 = 562500; //750px
+                    let isFastBlock = false;
+                    if (typeof body !== "undefined") {
+                        for (let i = 0, len = body.length; i < len; i++) {
+                            const blk = body[i];
+                            if (blk.isStatic) continue;
+                            const speed2 = blk.velocity.x * blk.velocity.x + blk.velocity.y * blk.velocity.y;
+                            if (speed2 <= 16) continue; //ignore resting/slow blocks
+                            const dx = blk.position.x - this.position.x;
+                            const dy = blk.position.y - this.position.y;
+                            const dist2 = dx * dx + dy * dy;
+                            if (dist2 < bestDist2 && !Matter.Query.rayAny(map, this.position, blk.position)) {
+                                bestDist2 = dist2;
+                                bestPos = blk.position;
+                                isFastBlock = speed2 > 49 && dist2 < 67600; //speed > 7 within 260px
+                            }
+                        }
+                    }
+                    if (typeof bullet !== "undefined") {
+                        bestDist2 = Math.min(bestDist2, 302500); //notice shots within 550px
+                        for (let i = 0, len = bullet.length; i < len; i++) {
+                            const blt = bullet[i];
+                            if (blt.speed <= 1 || blt.botType) continue; //bots follow the player around, so they aren't commotion
+                            const dx = blt.position.x - this.position.x;
+                            const dy = blt.position.y - this.position.y;
+                            const dist2 = dx * dx + dy * dy;
+                            if (dist2 < bestDist2 && !Matter.Query.rayAny(map, this.position, blt.position)) {
+                                bestDist2 = dist2;
+                                bestPos = blt.position;
+                                isFastBlock = false;
+                            }
+                        }
+                    }
+                    if (bestPos) {
+                        //don't interrupt a pending alert or lost-player linger unless a fast block is flying right at us
+                        const keepHigherPriorityGaze = !isFastBlock && (this.alertCycle > simulation.cycle || this.idleLookUntil > simulation.cycle + 90);
+                        if (!keepHigherPriorityGaze) {
+                            this.idleLookTarget = { x: bestPos.x, y: bestPos.y };
+                            this.idleLookUntil = simulation.cycle + 90;
+                            this.idleLookFast = isFastBlock;
+                        }
+                    } else {
+                        this.idleLookFast = false;
                     }
                 }
-                //if you don't recall player location rotate and draw to show where you are looking
-                if (!this.seePlayer.recall) {
-                    this.torque = this.lookTorque * this.inertia;
-                    //draw
-                    const range = Math.PI * this.lookRange;
-                    ctx.beginPath();
-                    ctx.arc(this.position.x, this.position.y, this.radius * 2.5, this.angle - range, this.angle + range);
-                    ctx.arc(this.position.x, this.position.y, this.radius * 1.4, this.angle + range, this.angle - range, true);
-                    ctx.fillStyle = "rgba(0,0,0,0.07)";
-                    ctx.fill();
+                if (!this.isIdleLooking()) return false;
+                if (turn) {
+                    const sub = Vector.sub(this.idleLookTarget, this.position);
+                    if (Vector.magnitudeSquared(sub) > 1) {
+                        const dir = Vector.normalise(sub);
+                        const perpAngle = this.angle + Math.PI / 2;
+                        const dot = Math.cos(perpAngle) * dir.x + Math.sin(perpAngle) * dir.y;
+                        const fwdDot = Math.cos(this.angle) * dir.x + Math.sin(this.angle) * dir.y;
+                        if (fwdDot < 0) {
+                            this.torque = (dot >= 0 ? 1 : -1) * 0.000004 * this.inertia;
+                        } else if (dot > 0.08) {
+                            this.torque = 0.000004 * this.inertia;
+                        } else if (dot < -0.08) {
+                            this.torque = -0.000004 * this.inertia;
+                        } else {
+                            Matter.Body.setAngularVelocity(this, this.angularVelocity * 0.85);
+                        }
+                    }
                 }
+                return true;
+            },
+            idleScavenge(applyForce = true) { //rarely, an idle mob seeks out expendable power ups and physically carries them on its vertices
+                if (this.seePlayer.recall || this.isStunned || simulation.isTraining || typeof powerUp === "undefined") return;
+                if (this.isScavenger == null) {
+                    if (!mobs.canIdleRoam(this) || this.isBadTarget || this.stroke === "transparent" || mobs.isDangerMob(this)) {
+                        this.isScavenger = false;
+                        return;
+                    }
+                    const chance = (this.mobName === "grower" || this.mobName === "springer" || this.mobName === "hopperBaby") ? 0.25 : 0.1;
+                    this.isScavenger = mobs.rollIdleCap("isScavenger", 2, chance);
+                }
+                if (!this.isScavenger) return;
+                const carried = this.carriedPowerUps ??= [];
+                if (carried.length >= 2 || this.idleScavengeCD > simulation.cycle) return;
+                if (!((simulation.cycle + this.idlePhase) % this.seePlayerFreq)) {
+                    let best = null;
+                    let bestDist2 = 1960000; //1400px
+                    for (const p of powerUp) {
+                        if (!mobs.canScavenge(p)) continue;
+                        const dist2 = Vector.magnitudeSquared(Vector.sub(p.position, this.position));
+                        if (dist2 < bestDist2 && !Matter.Query.rayAny(map, this.position, p.position)) {
+                            bestDist2 = dist2;
+                            best = p;
+                        }
+                    }
+                    this.idleScavengeTarget = best;
+                    this.idleScavengeUntil = best ? simulation.cycle + this.seePlayerFreq + 15 : 0;
+                }
+                const p = this.idleScavengeTarget;
+                if (!p || !(this.idleScavengeUntil > simulation.cycle)) return;
+                if (mobs.canScavenge(p)) {
+                    const sub = Vector.sub(p.position, this.position);
+                    if (applyForce && this.speed < 3.5) this.pushToward(sub, 0.45);
+                    const grabR = this.radius + p.size + 18;
+                    if (Vector.magnitudeSquared(sub) >= grabR * grabR) return;
+                    if (powerUp.includes(p) && !Matter.Query.rayAny(map, this.position, p.position)) {
+                        p.carriedBy = this;
+                        p.collisionFilter.mask = cat.map;
+                        carried.push(p);
+                    }
+                }
+                this.idleScavengeTarget = null;
+                this.idleScavengeUntil = 0;
+            },
+            releaseCarriedPowerUp(p) {
+                if (p.carriedBy !== this) return;
+                p.carriedBy = null;
+                if (!p.isGrabbed) {
+                    if (Matter.Query.point(map, p.position).length) {
+                        const safePos = !Matter.Query.point(map, this.position).length ? this.position : this.spawnPos;
+                        Matter.Body.setPosition(p, safePos);
+                    }
+                    p.collisionFilter.mask = cat.map | cat.powerUp;
+                }
+            },
+            dropCarriedPowerUps() { //let go of every carried power up, when this mob dies or is removed
+                if (!this.carriedPowerUps?.length) return;
+                for (const p of this.carriedPowerUps) this.releaseCarriedPowerUp(p);
+                this.carriedPowerUps.length = 0;
+            },
+            holdCarriedPowerUps() { //gently spring-carry real powerUp bodies on vertices; player's field pull can yank them free
+                const maxPull2 = (this.radius + 110) * (this.radius + 110);
+                const periodicCheck = !(simulation.cycle % 30);
+                for (let k = this.carriedPowerUps.length - 1; k >= 0; k--) {
+                    const p = this.carriedPowerUps[k];
+                    if (p.isCollected || p.isGrabbed || p.carriedBy !== this || (periodicCheck && !powerUp.includes(p))) {
+                        if (p.isGrabbed && p.carriedBy === this) {
+                            p.carriedBy = null;
+                            if (!this.seePlayer.recall && !m.isCloak && !Matter.Query.rayAny(map, this.position, player.position)) this.foundPlayer();
+                        }
+                        this.carriedPowerUps.splice(k, 1);
+                        continue;
+                    }
+                    const v = this.vertices[(k * 2) % this.vertices.length];
+                    const vx = v.x - this.position.x;
+                    const vy = v.y - this.position.y;
+                    const inv = 1 / (Math.hypot(vx, vy) || 1);
+                    const ax = v.x + vx * inv * (p.size * 0.65);
+                    const ay = v.y + vy * inv * (p.size * 0.65);
+                    const dx = ax - p.position.x;
+                    const dy = ay - p.position.y;
+                    const dist2 = dx * dx + dy * dy;
+                    if (dist2 > maxPull2) { //yanked loose by player's field or knocked away by a wall
+                        this.releaseCarriedPowerUp(p);
+                        this.carriedPowerUps.splice(k, 1);
+                        this.idleScavengeCD = simulation.cycle + 120;
+                        this.idleGatherCD = simulation.cycle + 120;
+                        if (!this.seePlayer.recall && !m.isCloak && this.distanceToPlayer2() < m.grabPowerUpRange2 * 1.5 && !Matter.Query.rayAny(map, this.position, player.position)) this.foundPlayer();
+                        continue;
+                    }
+                    //soft spring pull (capped below player's field pull of 0.04*mass so player always wins tug-of-war)
+                    const dist = Math.sqrt(dist2);
+                    const mag = Math.min(0.016, dist * 0.0004) * p.mass;
+                    if (dist > 0.5) {
+                        p.force.x += (dx / dist) * mag;
+                        p.force.y += (dy / dist) * mag - p.mass * simulation.g;
+                    } else {
+                        p.force.y -= p.mass * simulation.g;
+                    }
+                    Matter.Body.setVelocity(p, {
+                        x: p.velocity.x * 0.8 + this.velocity.x * 0.2,
+                        y: p.velocity.y * 0.8 + this.velocity.y * 0.2
+                    });
+                }
+            },
+            pokeBlock(blk, minSpeed = 5.5, maxSpeed = 7.2) { //playfully bat a loose block at a non-lethal speed (< 9) that still triggers idleInvestigate (> 4)
+                if (!mobs.isPlayableBlock(blk)) return;
+                const sub = Vector.sub(blk.position, this.position);
+                const dir = Vector.magnitudeSquared(sub) > 1 ? Vector.normalise(sub) : { x: Math.random() < 0.5 ? 1 : -1, y: -0.3 };
+                const speed = minSpeed + Math.random() * (maxSpeed - minSpeed);
+                const vx = dir.x * speed;
+                const vy = Math.max(-maxSpeed, Math.min(maxSpeed, dir.y * speed - 2.2));
+                const mag = Math.hypot(vx, vy);
+                const clamp = mag > 7.5 ? 7.5 / mag : 1; //strictly below engine.js > 9 block damage threshold
+                Matter.Body.setVelocity(blk, { x: vx * clamp, y: vy * clamp });
+                Matter.Body.setAngularVelocity(blk, (Math.random() - 0.5) * 0.25);
+                //gentle tactile recoil on the mob
+                Matter.Body.setVelocity(this, { x: this.velocity.x - dir.x * 0.8, y: this.velocity.y - dir.y * 0.5 });
+                //pause to watch the poked block roll
+                this.idleLookTarget = { x: blk.position.x, y: blk.position.y };
+                this.idleLookFast = false;
+                this.idleLookUntil = simulation.cycle + 75;
+                this.idlePlayUntil = 0;
+                this.idlePlayBlock = null;
+                this.idlePlayCD = simulation.cycle + 180 + Math.floor(Math.random() * 180);
+            },
+            spinAtBlock(torque, windup) {
+                const blk = this.idlePlay(true, false);
+                if (!blk || Vector.magnitudeSquared(Vector.sub(blk.position, this.position)) >= (this.radius + 95) ** 2) {
+                    this.idleSpinCount = 0;
+                    return;
+                }
+                this.torque += torque * this.inertia;
+                this.idleSpinCount = (this.idleSpinCount || 0) + 1;
+                if (this.idleSpinCount > windup) {
+                    this.pokeBlock(blk, 6.4, 7.5);
+                    this.idleSpinCount = 0;
+                }
+            },
+            idlePlay(applyForce = true, autoNudge = true) { //rarely, an asleep mob plays with nearby loose small blocks
+                if (this.seePlayer.recall || this.isStunned || simulation.isTraining || typeof body === "undefined") return null;
+                if (this.idleScavengeUntil > simulation.cycle) return null;
+                if (this.isPlayful == null) {
+                    const chance = mobs.playfulChances[this.mobName];
+                    if (!chance || !mobs.canIdleRoam(this) || this.isBadTarget) {
+                        this.isPlayful = false;
+                        return null;
+                    }
+                    this.isPlayful = mobs.rollIdleCap("isPlayful", 3, chance);
+                }
+                if (!this.isPlayful || this.idlePlayCD > simulation.cycle) return null;
+                if (!((simulation.cycle + this.idlePhase) % this.seePlayerFreq)) {
+                    let best = null;
+                    let bestDist2 = 490000; //700px
+                    for (let i = 0, len = body.length; i < len; i++) {
+                        const blk = body[i];
+                        if (!mobs.isPlayableBlock(blk)) continue;
+                        const hdx = blk.position.x - this.spawnPos.x;
+                        const hdy = blk.position.y - this.spawnPos.y;
+                        if (hdx * hdx + hdy * hdy > 810000) continue; //900px home leash
+                        const dx = blk.position.x - this.position.x;
+                        const dy = blk.position.y - this.position.y;
+                        const dist2 = dx * dx + dy * dy;
+                        if (dist2 < bestDist2) {
+                            bestDist2 = dist2;
+                            best = blk;
+                        }
+                    }
+                    if (best && !Matter.Query.rayAny(map, this.position, best.position)) {
+                        this.idlePlayBlock = best;
+                        this.idlePlayUntil = simulation.cycle + this.seePlayerFreq + 15;
+                    } else {
+                        this.idlePlayBlock = null;
+                    }
+                }
+                if (this.idlePlayBlock && this.idlePlayUntil > simulation.cycle) {
+                    if (!mobs.isPlayableBlock(this.idlePlayBlock) || (!(simulation.cycle % 30) && !body.includes(this.idlePlayBlock))) {
+                        this.idlePlayBlock = null;
+                        this.idlePlayUntil = 0;
+                        return null;
+                    }
+                    const blk = this.idlePlayBlock;
+                    const sub = Vector.sub(blk.position, this.position);
+                    const dist2 = Vector.magnitudeSquared(sub);
+                    const nudgeR = this.radius + 65;
+                    if (applyForce && this.speed < 2.8 && dist2 > (this.radius + 35) * (this.radius + 35)) this.pushToward(sub, 0.35);
+                    if (autoNudge && dist2 < nudgeR * nudgeR) {
+                        this.pokeBlock(blk, 5.2, 6.2);
+                        return null;
+                    }
+                    return blk;
+                }
+                return null;
+            },
+            idleAccretion(range) { //while asleep, black hole mobs gently swirl nearby loose small blocks and expendable power ups in an orbital ring
+                if (this.isStunned) return;
+                const range2 = range * range;
+                const orbitR = Math.max(this.radius + 75, range * 0.52);
+                const tangSpeed = (this.idlePhase & 1) ? 3.1 : -3.1;
+                if (typeof body !== "undefined") {
+                    for (let i = 0, len = body.length; i < len; i++) {
+                        if (mobs.isPlayableBlock(body[i])) this.swirlOrbit(body[i], range2, orbitR, tangSpeed);
+                    }
+                }
+                if (typeof powerUp !== "undefined" && !simulation.isTraining) {
+                    for (let i = 0, len = powerUp.length; i < len; i++) {
+                        if (mobs.canScavenge(powerUp[i])) this.swirlOrbit(powerUp[i], range2, orbitR, tangSpeed);
+                    }
+                }
+            },
+            swirlOrbit(obj, range2, orbitR, tangSpeed) { //steer obj toward circling this mob at orbitR, used by idleAccretion()
+                const dx = obj.position.x - this.position.x;
+                const dy = obj.position.y - this.position.y;
+                const dist2 = dx * dx + dy * dy;
+                if (dist2 >= range2 || dist2 < 25) return;
+                const dist = Math.sqrt(dist2);
+                const nx = dx / dist;
+                const ny = dy / dist;
+                if (obj.idleSwirlCycle !== simulation.cycle) { //don't stack anti-gravity when multiple suckers overlap
+                    obj.idleSwirlCycle = simulation.cycle;
+                    obj.force.y -= obj.mass * simulation.g;
+                }
+                const radSpeed = Math.max(-2.4, Math.min(2.4, (orbitR - dist) * 0.035));
+                const tvx = this.velocity.x + nx * radSpeed - ny * tangSpeed;
+                const tvy = this.velocity.y + ny * radSpeed + nx * tangSpeed;
+                Matter.Body.setVelocity(obj, {
+                    x: obj.velocity.x * 0.92 + tvx * 0.08,
+                    y: obj.velocity.y * 0.92 + tvy * 0.08
+                });
+            },
+            idlePerch(searchRange = 750) { //while asleep, ambush mobs like stabber drift to tuck quietly against the nearest wall or ceiling
+                if (this.seePlayer.recall || this.isStunned || !mobs.canIdleRoam(this) || this.idleScavengeUntil > simulation.cycle || this.idlePlayUntil > simulation.cycle) return;
+                const canScan = !(this.idlePerchNextScan > simulation.cycle);
+                const needScan = canScan && (!this.idlePerchPos || Vector.magnitudeSquared(Vector.sub(this.idlePerchPos, this.position)) > (this.radius + 160) * (this.radius + 160));
+                if (needScan) {
+                    this.idlePerchNextScan = simulation.cycle + 180;
+                    let bestScore = Infinity;
+                    let bestSpot = null;
+                    for (let i = 0; i < mobs.perchDirs.length; i++) {
+                        const d = mobs.perchDirs[i];
+                        const end = { x: this.position.x + d.x * searchRange, y: this.position.y + d.y * searchRange };
+                        const hit = vertexCollision(this.position, end, [map]);
+                        if (hit.dist2 !== Infinity) {
+                            const dist = Math.sqrt(hit.dist2);
+                            const score = dist * d.bias;
+                            if (score < bestScore) {
+                                bestScore = score;
+                                const tuck = Math.max(0, dist - (this.radius + 4));
+                                bestSpot = { x: this.position.x + d.x * tuck, y: this.position.y + d.y * tuck };
+                            }
+                        }
+                    }
+                    this.idlePerchPos = bestSpot;
+                }
+                if (this.idlePerchPos) {
+                    const sub = Vector.sub(this.idlePerchPos, this.position);
+                    if (Vector.magnitudeSquared(sub) > 64) { //> 8px: gently drift into perch
+                        if (this.speed < 2.5) this.pushToward(sub, 0.5);
+                    } else { //tucked in: stay calm and still
+                        Matter.Body.setVelocity(this, { x: this.velocity.x * 0.85, y: this.velocity.y * 0.85 });
+                    }
+                }
+            },
+            idleGather(phasesWalls = false) { //carry expendable power ups back to a stash near home
+                if (this.seePlayer.recall || this.isStunned || simulation.isTraining || typeof powerUp === "undefined") return false;
+                if (this.isGatherer == null) {
+                    if (!mobs.canIdleRoam(this)) {
+                        this.isGatherer = false;
+                        return false;
+                    }
+                    this.isGatherer = mobs.rollIdleCap("isGatherer", 1, phasesWalls ? 0.35 : 0.3);
+                    if (this.isGatherer) this.isScavenger = false; //don't compete with idleScavenge
+                }
+                if (!this.isGatherer) return false;
+                const carried = this.carriedPowerUps ??= [];
+                if (this.idleGatherCD > simulation.cycle) return false;
+                if (!this.stashPos) { //on the floor below home, a stash is never inside a wall, or it couldn't drop anything there
+                    const hit = vertexCollision(this.spawnPos, { x: this.spawnPos.x, y: this.spawnPos.y + 1200 }, [map]);
+                    let spot = hit.dist2 !== Infinity ? { x: hit.x, y: hit.y - 40 } : { x: this.spawnPos.x, y: this.spawnPos.y };
+                    if (Matter.Query.point(map, spot).length) {
+                        if (Matter.Query.point(map, this.position).length) return false; //try again once out of the wall
+                        spot = { x: this.position.x, y: this.position.y };
+                    }
+                    this.stashPos = spot;
+                }
+                const stash = this.stashPos;
+                const maxSpeed = phasesWalls ? 4.2 : 5.0;
+                //if carrying an orb, fly it back to the floor stash spot and drop it on the pile
+                if (carried.length > 0) {
+                    const sub = Vector.sub(stash, this.position);
+                    const atStash = Vector.magnitudeSquared(sub) < 6400;
+                    const timedOut = !(this.idleGatherTimeout > simulation.cycle);
+                    if ((atStash || timedOut) && !Matter.Query.point(map, this.position).length) {
+                        for (let k = 0; k < carried.length; k++) {
+                            const p = carried[k];
+                            if (p.carriedBy === this) {
+                                this.releaseCarriedPowerUp(p);
+                                if (atStash) p.stashedBy = this;
+                                else p.idleSkipUntil = simulation.cycle + 600;
+                                if (!p.isGrabbed) Matter.Body.setVelocity(p, { x: (Math.random() - 0.5) * 1.5, y: -0.5 });
+                            }
+                        }
+                        carried.length = 0;
+                        this.idleGatherCD = simulation.cycle + 45;
+                        return true;
+                    }
+                    if (this.speed < maxSpeed) this.pushToward(sub, 0.7, 0.85); //heading to the open stash also brings a phasing mob out of a wall
+                    return true;
+                }
+                //otherwise fetch the nearest un-stashed expendable power up
+                if (this.idleGatherTarget) {
+                    const p = this.idleGatherTarget;
+                    const sdx = p.position.x - stash.x;
+                    const sdy = p.position.y - stash.y;
+                    const expired = !(this.idleGatherTimeout > simulation.cycle);
+                    const invalid = !mobs.canScavenge(p) || p.stashedBy === this || sdx * sdx + sdy * sdy <= 19600 || (!(simulation.cycle % 30) && !powerUp.includes(p));
+                    if (expired || invalid) {
+                        if (expired && !phasesWalls) p.idleSkipUntil = simulation.cycle + 600;
+                        this.idleGatherTarget = null;
+                    }
+                }
+                if (!this.idleGatherTarget && !((simulation.cycle + this.idlePhase) % this.seePlayerFreq)) {
+                    let best = null;
+                    let bestDist2 = phasesWalls ? Infinity : 9000000; //3000px for flutter, whole map for ghoster
+                    for (let i = 0, len = powerUp.length; i < len; i++) {
+                        const p = powerUp[i];
+                        if (!mobs.canScavenge(p) || p.stashedBy === this) continue;
+                        if (p.idleSkipUntil > simulation.cycle) continue;
+                        //ignore orbs already sitting at this mob's stash
+                        const sdx = p.position.x - stash.x;
+                        const sdy = p.position.y - stash.y;
+                        if (sdx * sdx + sdy * sdy <= 19600) continue; //140px stash radius
+                        const dx = p.position.x - this.position.x;
+                        const dy = p.position.y - this.position.y;
+                        const dist2 = dx * dx + dy * dy;
+                        if (dist2 < bestDist2) {
+                            if (!phasesWalls && Matter.Query.rayAny(map, this.position, p.position)) continue;
+                            bestDist2 = dist2;
+                            best = p;
+                        }
+                    }
+                    if (best) {
+                        this.idleGatherTarget = best;
+                        this.idleGatherTimeout = simulation.cycle + (phasesWalls ? 1200 : 360);
+                    }
+                }
+                if (this.idleGatherTarget) {
+                    const p = this.idleGatherTarget;
+                    const sub = Vector.sub(p.position, this.position);
+                    const grabR = this.radius + p.size + 20;
+                    if (Vector.magnitudeSquared(sub) < grabR * grabR && powerUp.includes(p) && (phasesWalls || !Matter.Query.rayAny(map, this.position, p.position))) {
+                        const distanceHome = Vector.magnitude(Vector.sub(stash, this.position));
+                        this.idleGatherTimeout = simulation.cycle + 360 + Math.ceil(3 * distanceHome / maxSpeed);
+                        p.carriedBy = this;
+                        p.collisionFilter.mask = phasesWalls ? 0 : cat.map;
+                        carried.push(p);
+                        this.idleGatherTarget = null;
+                        return true;
+                    }
+                    if (this.speed < maxSpeed) this.pushToward(sub, 0.7, 0.85);
+                    return true;
+                }
+                return false;
             },
             seePlayerByLookingAtThenHistory(depth = 30) { //asleep: look around with a cone like seePlayerByLookingAt, awake: track the player like seePlayerByHistory
                 if (this.seePlayer.recall) {
@@ -730,7 +1268,7 @@ const mobs = {
                 ctx.fill();
 
                 //check for wing -> player damage
-                if (Matter.Query.rayAny([player], this.position, Vector.add(this.position, Vector.mult(perp, radius * 2.05)), minorRadius) && m.immuneCycle < m.cycle) {
+                if (dmg && Matter.Query.rayAny([player], this.position, Vector.add(this.position, Vector.mult(perp, radius * 2.05)), minorRadius) && m.immuneCycle < m.cycle) {
                     if (!(m.cycle % 10)) m.takeDamage(10 * dmg * this.damageScale());
                     // if (m.immuneCycle < m.cycle + immuneTime) m.immuneCycle = m.cycle + immuneTime; //player is immune to damage
 
@@ -759,72 +1297,111 @@ const mobs = {
                 ctx.fillStyle = "#222";
                 ctx.fill();
 
-                if (!(simulation.cycle % this.seePlayerFreq)) {
-                    if (
-                        (this.seePlayer.recall || this.isLookingAtPlayer(this.lookRange)) &&
-                        this.distanceToPlayer2() < this.seeAtDistance2 &&
-                        !Matter.Query.rayAny(map, this.position, player.position) &&
-                        !Matter.Query.rayAny(body, this.position, player.position) &&
-                        !m.isCloak
-                    ) {
-                        this.foundPlayer();
-                    } else if (this.seePlayer.recall) {
-                        this.lostPlayer();
-                    }
-                }
+                this.coneVision(true); //blocks hide the player too
             },
             springAttack() {
                 let best
                 // set new values of the ends of the spring constraints
                 const stepRange = 600
-                if (this.seePlayer.recall && !Matter.Query.rayAny(map, this.position, this.seePlayer.position)) {
-                    if (!(simulation.cycle % (this.seePlayerFreq * 2))) {
-                        const unit = Vector.normalise(Vector.sub(this.seePlayer.position, this.position))
-                        const goal = Vector.add(this.position, Vector.mult(unit, stepRange))
-                        this.springTarget.x = goal.x;
-                        this.springTarget.y = goal.y;
-                        // this.springTarget.x = this.seePlayer.position.x;
-                        // this.springTarget.y = this.seePlayer.position.y;
-                        this.cons.length = -200;
-                        this.cons2.length = 100 + 1.5 * this.radius;
-                    } else if (!(simulation.cycle % this.seePlayerFreq)) {
-                        const unit = Vector.normalise(Vector.sub(this.seePlayer.position, this.position))
-                        const goal = Vector.add(this.position, Vector.mult(unit, stepRange))
-                        this.springTarget2.x = goal.x;
-                        this.springTarget2.y = goal.y;
-                        // this.springTarget2.x = this.seePlayer.position.x;
-                        // this.springTarget2.y = this.seePlayer.position.y;
-                        this.cons.length = 100 + 1.5 * this.radius;
-                        this.cons2.length = -200;
+                if (this.seePlayer.recall) {
+                    this.idleTugBlock = null;
+                    if (!Matter.Query.rayAny(map, this.position, this.seePlayer.position)) {
+                        if (!(simulation.cycle % (this.seePlayerFreq * 2))) {
+                            const unit = Vector.normalise(Vector.sub(this.seePlayer.position, this.position))
+                            const goal = Vector.add(this.position, Vector.mult(unit, stepRange))
+                            this.springTarget.x = goal.x;
+                            this.springTarget.y = goal.y;
+                            this.cons.length = -200;
+                            this.cons2.length = 100 + 1.5 * this.radius;
+                        } else if (!(simulation.cycle % this.seePlayerFreq)) {
+                            const unit = Vector.normalise(Vector.sub(this.seePlayer.position, this.position))
+                            const goal = Vector.add(this.position, Vector.mult(unit, stepRange))
+                            this.springTarget2.x = goal.x;
+                            this.springTarget2.y = goal.y;
+                            this.cons.length = 100 + 1.5 * this.radius;
+                            this.cons2.length = -200;
+                        }
                     }
                 } else {
-                    this.torque = this.lookTorque * this.inertia;
-                    //draw looking around arcs
-                    const range = Math.PI * this.lookRange;
-                    ctx.beginPath();
-                    ctx.arc(this.position.x, this.position.y, this.radius * 2.5, this.angle - range, this.angle + range);
-                    ctx.arc(this.position.x, this.position.y, this.radius * 1.4, this.angle + range, this.angle - range, true);
-                    ctx.fillStyle = "rgba(0,0,0,0.07)";
-                    ctx.fill();
-                    //spring to random place on map
-                    if (!(simulation.cycle % (this.seePlayerFreq * 4))) {
-                        const seeRange = 3000;
-                        const look = {
-                            x: this.position.x + seeRange * Math.cos(this.angle),
-                            y: this.position.y + seeRange * Math.sin(this.angle)
-                        };
-                        best = vertexCollision(this.position, look, [map, body]);
-                        if (best.dist2 != Infinity) {
-                            if (Math.random() > 0.5) {
-                                this.springTarget.x = best.x;
-                                this.springTarget.y = best.y;
+                    this.drawLookCone();
+                    this.idleScavenge(false);
+                    //spring toward a scavenged power up, tinker with a loose block, or spring to a random place on map
+                    if (this.idleScavengeTarget && this.idleScavengeUntil > simulation.cycle) {
+                        this.idleTugBlock = null;
+                        if (!(simulation.cycle % (this.seePlayerFreq * 2))) {
+                            const sub = Vector.sub(this.idleScavengeTarget.position, this.position);
+                            const dist = Math.min(Vector.magnitude(sub), stepRange);
+                            if (dist > 1) {
+                                const goal = Vector.add(this.position, Vector.mult(Vector.normalise(sub), dist));
+                                if (!(simulation.cycle % (this.seePlayerFreq * 4))) {
+                                    this.springTarget.x = goal.x;
+                                    this.springTarget.y = goal.y;
+                                    this.cons.length = 20;
+                                    this.cons2.length = 100 + 1.5 * this.radius;
+                                } else {
+                                    this.springTarget2.x = goal.x;
+                                    this.springTarget2.y = goal.y;
+                                    this.cons.length = 100 + 1.5 * this.radius;
+                                    this.cons2.length = 20;
+                                }
+                            }
+                        }
+                    } else if (this.idleTugBlock && this.idleTugUntil > simulation.cycle) {
+                        const blk = this.idleTugBlock;
+                        const sub = Vector.sub(this.position, blk.position);
+                        const dist2 = Vector.magnitudeSquared(sub);
+                        if (!mobs.isPlayableBlock(blk) || dist2 > 176400 || (!(simulation.cycle % 30) && body.indexOf(blk) === -1)) {
+                            this.idleTugBlock = null;
+                            this.idlePlayCD = simulation.cycle + 210 + Math.floor(Math.random() * 150);
+                        } else {
+                            this.springTarget.x = blk.position.x;
+                            this.springTarget.y = blk.position.y;
+                            this.cons.length = 90 + this.radius;
+                            if (blk.speed < 5.5 && dist2 > 1600) {
+                                const dir = Vector.normalise(sub);
+                                blk.force.x += dir.x * 0.0022 * blk.mass;
+                                blk.force.y += (dir.y * 0.0022 - simulation.g * 0.85) * blk.mass;
+                            }
+                        }
+                    } else {
+                        if (this.idleTugBlock) {
+                            this.idleTugBlock = null;
+                            this.idlePlayCD = simulation.cycle + 210 + Math.floor(Math.random() * 150);
+                        }
+                        const playBlk = this.idlePlay(false, false);
+                        if (playBlk) {
+                            const sub = Vector.sub(playBlk.position, this.position);
+                            const dist2 = Vector.magnitudeSquared(sub);
+                            if (dist2 < 129600) { //360px: latch leg 1 onto the block to tug it playfully
+                                this.idleTugBlock = playBlk;
+                                this.idleTugUntil = simulation.cycle + 90;
+                            } else if (!(simulation.cycle % (this.seePlayerFreq * 3))) {
+                                const dist = Math.min(Math.sqrt(dist2), stepRange);
+                                const goal = Vector.add(this.position, Vector.mult(Vector.normalise(sub), dist));
+                                this.springTarget2.x = goal.x;
+                                this.springTarget2.y = goal.y;
                                 this.cons.length = 100 + 1.5 * this.radius;
-                                this.cons2.length = 100 + 1.5 * this.radius;
-                            } else {
-                                this.springTarget2.x = best.x;
-                                this.springTarget2.y = best.y;
-                                this.cons.length = 100 + 1.5 * this.radius;
-                                this.cons2.length = 100 + 1.5 * this.radius;
+                                this.cons2.length = 40;
+                            }
+                        } else if (!(simulation.cycle % (this.seePlayerFreq * 4))) {
+                            const seeRange = 3000;
+                            const look = {
+                                x: this.position.x + seeRange * Math.cos(this.angle),
+                                y: this.position.y + seeRange * Math.sin(this.angle)
+                            };
+                            best = vertexCollision(this.position, look, [map, body]);
+                            if (best.dist2 != Infinity) {
+                                if (Math.random() > 0.5) {
+                                    this.springTarget.x = best.x;
+                                    this.springTarget.y = best.y;
+                                    this.cons.length = 100 + 1.5 * this.radius;
+                                    this.cons2.length = 100 + 1.5 * this.radius;
+                                } else {
+                                    this.springTarget2.x = best.x;
+                                    this.springTarget2.y = best.y;
+                                    this.cons.length = 100 + 1.5 * this.radius;
+                                    this.cons2.length = 100 + 1.5 * this.radius;
+                                }
                             }
                         }
                     }
@@ -917,12 +1494,11 @@ const mobs = {
                 // ctx.stroke();
                 // }
             },
-            attraction() {
-                //accelerate towards the player
+            attraction() { //accelerate towards the player, or scavenge power ups while asleep
                 if (this.seePlayer.recall) {
-                    const force = Vector.mult(Vector.normalise(Vector.sub(this.seePlayer.position, this.position)), this.accelMag * this.mass)
-                    this.force.x += force.x;
-                    this.force.y += force.y;
+                    this.pushToward(Vector.sub(this.seePlayer.position, this.position), 1);
+                } else {
+                    this.idleScavenge();
                 }
             },
             repulsionRange: 500000, //squared
@@ -1054,21 +1630,73 @@ const mobs = {
                     ctx.stroke();
                 }
             },
-            bomb() {
-                //throw a mob/bullet at player
-                if (
-                    !(simulation.cycle % this.fireFreq) &&
-                    Math.abs(this.position.x - this.seePlayer.position.x) < 400 && //above player
-                    !Matter.Query.rayAny(map, this.position, this.playerPosRandomY()) && //see player
-                    !Matter.Query.rayAny(body, this.position, this.playerPosRandomY())
-                ) {
-                    spawn.bomb(this.position.x, this.position.y + this.radius * 0.7, 9 + Math.ceil(this.radius / 15), 5);
-                    //add spin and speed
+            cyclesUntilVolley(isReady, windup) { //cycles until the next volley, Infinity while cooling down or while isReady() is false
+                const cycle = simulation.cycle;
+                if (this.nextVolleyCycle - cycle > windup) return Infinity; //cooling down, readiness doesn't matter yet
+                if (!isReady()) { //a full warning always fits after waking up or getting a clear shot
+                    this.nextVolleyCycle = cycle + 1 + windup;
+                    return Infinity;
+                }
+                if (this.nextVolleyCycle === undefined) this.nextVolleyCycle = cycle + windup;
+                const remaining = Math.max(0, this.nextVolleyCycle - cycle);
+                if (!remaining) this.nextVolleyCycle = cycle + this.fireFreq;
+                return remaining;
+            },
+            volley(windup, fire, drawCharge, isReady = () => this.seePlayer.recall) { //fire() every fireFreq cycles, after drawCharge(charge) grows from 0 to 1 over the windup, used by launchers and bombers
+                const remaining = this.cyclesUntilVolley(isReady, windup);
+                if (!remaining) fire();
+                else if (remaining <= windup) drawCharge(1 - remaining / windup);
+            },
+            drawVolleyCharge(charge, maxRadius, vertices = this.vertices, baseAlpha = 0.35, addAlpha = 0.65, minRadius = 1) {
+                ctx.fillStyle = `rgba(255,0,255,${baseAlpha + addAlpha * charge})`;
+                const r = minRadius + (maxRadius - minRadius) * charge;
+                for (let i = 0, len = vertices.length; i < len; i++) {
+                    ctx.beginPath();
+                    ctx.arc(vertices[i].x, vertices[i].y, r, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            },
+            drawStrikeCharge(windup, strokeStyle = this.stroke, isRefill = false) { //true while a strike winds up, a strike that came due unwarned (after a stun, a cloak, or up close) restarts the windup
+                const cycle = simulation.cycle;
+                if (this.cd < cycle && this.strikeChargeCycle !== cycle - 1) this.cd = cycle + windup - 1;
+                const timeLeft = this.cd - cycle;
+                if (timeLeft >= 0 && timeLeft < windup) {
+                    this.strikeChargeCycle = cycle;
+                    const charge = 1 - timeLeft / windup;
+                    ctx.beginPath();
+                    const vertices = this.vertices;
+                    ctx.moveTo(vertices[0].x, vertices[0].y);
+                    for (let j = 1, len = vertices.length; j < len; ++j) ctx.lineTo(vertices[j].x, vertices[j].y);
+                    ctx.closePath();
+                    ctx.strokeStyle = typeof strokeStyle === "function" ? strokeStyle(charge) : strokeStyle;
+                    ctx.lineWidth = 2 + 12 * charge;
+                    ctx.stroke();
+                    if (isRefill) {
+                        ctx.fillStyle = this.fill;
+                        ctx.fill();
+                    }
+                    return true;
+                }
+                return false;
+            },
+            bomb() { //drop a bomb while above the player with a clear shot, a red dot grows where it will drop first
+                const size = 9 + Math.ceil(this.radius / 15);
+                const y = this.position.y + this.radius * 0.7;
+                this.volley(Math.min(25, Math.floor(this.fireFreq * 0.5)), () => {
+                    spawn.bomb(this.position.x, y, size, 5);
                     Matter.Body.setAngularVelocity(mob[mob.length - 1], (Math.random() - 0.5) * 0.5);
                     Matter.Body.setVelocity(mob[mob.length - 1], { x: this.velocity.x, y: this.velocity.y });
-                    //spin for mob as well
                     Matter.Body.setAngularVelocity(this, (Math.random() - 0.5) * 0.25);
-                }
+                }, charge => {
+                    ctx.beginPath();
+                    ctx.arc(this.position.x, y, size * charge, 0, 2 * Math.PI);
+                    ctx.fillStyle = `rgba(255,0,0,${0.3 + 0.7 * charge})`;
+                    ctx.fill();
+                }, () => {
+                    const target = this.playerTarget();
+                    return this.seePlayer.recall && Math.abs(this.position.x - this.seePlayer.position.x) < 400 &&
+                        !Matter.Query.rayAny(map, this.position, target) && !Matter.Query.rayAny(body, this.position, target);
+                });
             },
             aimNose(shoot, threshold = 0.1, arc = 0) { //turn the nose vertex toward the player while it grows, then shoot() when aimed, used by shooters and grenade throwers
                 const setNoseShape = () => {
@@ -1117,6 +1745,25 @@ const mobs = {
             isOnGround() {
                 return Matter.Query.collides(this, map).length || Matter.Query.collides(this, body).length
             },
+            checkHopTargets(reach) {
+                this.idleScavenge(false);
+                const playBlk = this.idlePlay(false, false);
+                this.idleInvestigate(false);
+                if (playBlk) {
+                    const dx = playBlk.position.x - this.position.x;
+                    const dy = playBlk.position.y - this.position.y;
+                    const nudgeR = this.radius + reach;
+                    if (dx * dx + dy * dy < nudgeR * nudgeR) this.pokeBlock(playBlk, 5.5, 6.8);
+                }
+            },
+            idleHopAngle() {
+                let target;
+                if (this.idleScavengeUntil > simulation.cycle) target = this.idleScavengeTarget?.position;
+                else if (this.idlePlayUntil > simulation.cycle) target = this.idlePlayBlock?.position;
+                if (target) return target.x > this.position.x ? -Math.PI * 0.28 : -Math.PI * 0.72;
+                if (this.isIdleLooking()) return this.idleLookTarget.x > this.position.x ? -Math.PI * 0.32 : -Math.PI * 0.68;
+                return -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
+            },
             hop(onHop, onRandomHop) { //hop at the player, or hop around randomly if the player hasn't been seen, used by hoppers
                 if (this.seePlayer.recall) {
                     if (this.cd < simulation.cycle && this.isOnGround()) {
@@ -1127,14 +1774,17 @@ const mobs = {
                         this.force.y += (forceMag * Math.sin(angle) - (Math.random() * 0.06 + 0.1) * this.mass) * Math.sqrt(spawn.fasterMobs(1.3)); //antigravity, 1.3x higher hops with faster mobs, 0.85x without
                         if (onHop) onHop()
                     }
-                } else if (this.randomHopCD < simulation.cycle && this.isOnGround()) {
-                    this.randomHopCD = simulation.cycle + this.randomHopFrequency;
-                    this.randomHopFrequency = Math.max(100, this.randomHopFrequency + (0.5 - Math.random()) * 200); //slowly change randomHopFrequency after each hop
-                    const forceMag = (this.accelMag + this.accelMag * Math.random()) * this.mass * (0.1 + Math.random() * 0.3);
-                    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
-                    this.force.x += forceMag * Math.cos(angle);
-                    this.force.y += forceMag * Math.sin(angle) - 0.07 * this.mass; //antigravity
-                    if (onRandomHop) onRandomHop()
+                } else {
+                    this.checkHopTargets(65);
+                    if (this.randomHopCD < simulation.cycle && this.isOnGround()) {
+                        this.randomHopCD = simulation.cycle + this.randomHopFrequency;
+                        this.randomHopFrequency = Math.max(100, this.randomHopFrequency + (0.5 - Math.random()) * 200); //slowly change randomHopFrequency after each hop
+                        const forceMag = (this.accelMag + this.accelMag * Math.random()) * this.mass * (0.1 + Math.random() * 0.3);
+                        const angle = this.idleHopAngle();
+                        this.force.x += forceMag * Math.cos(angle);
+                        this.force.y += forceMag * Math.sin(angle) - 0.07 * this.mass; //antigravity
+                        if (onRandomHop) onRandomHop()
+                    }
                 }
             },
             eventHorizonPull(eventHorizon, alphas) { //black hole mobs drain energy and pull the player in, alphas are the three darkness rings
@@ -1182,12 +1832,13 @@ const mobs = {
                     }
                 }
             },
-            dodgeAround(radius) { //teleport sideways around the player, try both directions, then half as far
+            dodgeAround(radius, target = this.playerTarget()) { //try both directions around the target, then half as far
+                const sub = Vector.sub(this.position, target)
+                const distance = Vector.magnitude(sub)
+                if (distance < 1) return
                 ctx.beginPath();
                 ctx.moveTo(this.position.x, this.position.y);
-                const target = this.playerTarget()
-                const sub = Vector.sub(this.position, target)
-                const first = 300 / Vector.magnitude(sub) * (Math.random() < 0.5 ? 1 : -1)
+                const first = 300 / distance * (Math.random() < 0.5 ? 1 : -1)
                 let rotate
                 for (const r of [first, -first, -0.5 * first, 0.5 * first]) {
                     rotate = r
@@ -1422,7 +2073,7 @@ const mobs = {
             pushAway(magX = 0.13, magY = 0.05, range = 2000) { //shove nearby blocks, bullets, power ups, and the player away sideways and up
                 const range2 = range * range
                 const push = (who) => {
-                    if (Vector.magnitudeSquared(Vector.sub(who.position, this.position)) < range2) {
+                    if (!who.isStatic && Vector.magnitudeSquared(Vector.sub(who.position, this.position)) < range2) {
                         who.force.x += magX * who.mass * (who.position.x > this.position.x ? 1 : -1)
                         who.force.y -= magY * who.mass
                     }
@@ -1634,9 +2285,17 @@ const mobs = {
             isDropPowerUp: true,
             death() {
                 if (tech.isCollidePowerUps && this.isDropPowerUp) powerUps.randomize(this.position) //needs to run before onDeath spawns power ups
-                this.onDeath(this); //custom death effects
+                const previousDamageSource = m.damageSource
+                m.damageSource = this
+                try {
+                    this.onDeath(this); //custom death effects
+                } finally {
+                    m.damageSource = previousDamageSource
+                }
                 this.removeConsBB();
                 this.alive = false; //triggers mob removal in mob[i].replace(i)
+                if (this.isDropPowerUp && !this.isMobBullet && !this.shield) this.alertNearByMobs(true);
+                this.dropCarriedPowerUps();
 
                 if (localSettings.showDmgNumbers && this.dmgLog) {
                     simulation.ephemera.push({

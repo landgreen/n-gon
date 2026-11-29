@@ -72,7 +72,7 @@ Object.assign(levelEditor, {
                 <li>Keep the whole export, including its final <code>//level editor:</code> line. That line lets <b>import</b> restore all the editable objects.</li>
                 <li><b>Import</b> saves a new local level, paste the text or use <b>open file</b>. Your current level is kept, and an imported name already in use gets a number added. <b>Fork</b> is also an easy way to experiment on a copy.</li>
                 <li><b>+ level pool</b> includes the level in your own runs. It doesn't publish it.</li>
-                <li>Before submitting, play from start to finish with mobs on and try <b>full test</b>. Resolve the <b>fix</b> items in the issues list and review any warnings.</li>
+                <li>Before submitting, play from start to finish with mobs on and try <b>test</b>. Resolve the <b>fix</b> items in the issues list and review any warnings.</li>
                 <li>To suggest your level for the game, open an issue on <a href="https://github.com/landgreen/n-gon/issues" target="_blank" rel="noopener">github.com/landgreen/n-gon</a> titled <i>New community map: your level's name</i> and paste the full export into it.</li>
                 <li>Submit once and allow time for a reply. It may take days or weeks.</li>
             </ul>`],

@@ -58,7 +58,13 @@ const titlePage = {
             lastTouchedBlock = null
             //set up the player the way simulation.startGame() does, so tech from the last run doesn't carry over
             m.spawn() //before the map, engine.js only finds the ground when the jump sensor is first in a collision pair
-            tech.resetAllTech() //also resets the skin
+            simulation.difficultyOptions = powerUps.difficulty.runOptions()
+            powerUps.difficulty.updateScale()
+            tech.resetAllTech(false) //also resets the skin without altering run mob/boss spawn order
+            b.resetAllGuns()
+            b.zeroBotCount()
+            powerUps.research.count = 0
+            m.health = simulation.startingHealth
             m.alive = false //winning the game leaves this on, and the pause key would start the game loop on the title page
             m.definePlayerMass()
             tech.healMaxEnergyBonus = 0
@@ -66,6 +72,7 @@ const titlePage = {
             m.fieldUpgrades[1].energyHealthRatio = 1
             m.setField(0)
             m.energy = m.maxEnergy
+            seedRng.captureStartingTechPool()
             m.immuneCycle = 0
             m.onGround = false
             m.crouch = false
@@ -260,7 +267,7 @@ const titlePage = {
             const center = Vertices.centre(hull)
             titlePage.addMap(Bodies.fromVertices(center.x, center.y, [hull]))
         }
-        for (const id of ["start-button", "community-button", "experiment-button", "continue-button", "level-editor-splash-button"]) {
+        for (const id of ["start-button", "community-button", "experiment-button", "continue-button", "level-editor-splash-button", "tutorial-button"]) {
             const rect = document.getElementById(id).getBoundingClientRect()
             if (rect.width) titlePage.addButton(rect) //hidden buttons have no size
         }

@@ -193,53 +193,26 @@ summary {
     background-color: #eee;
 }
 
-#start-button {
-    position: absolute;
-    bottom: 160px;
-    right: 4px;
-    z-index: 12;
-    /* top-left | top-right | bottom-right | bottom-left */
-    /* border-radius: 8px 8px 0 0; */
-}
-
-#community-button {
-    position: absolute;
-    bottom: 56px;
-    right: 4px;
-    z-index: 12;
-    /* border-radius: 8px 0px 0 0; */
-}
-
-#experiment-button {
+/* the title page buttons stack up from the bottom right corner in index.html's order, narrowest on top, a hidden button takes no space */
+#splash-buttons {
     position: absolute;
     bottom: 4px;
     right: 4px;
     z-index: 12;
-    /* border-radius: 8px 0 8px 8px; */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    pointer-events: none; /* clicks beside the narrower buttons reach the title art */
 }
 
-#continue-button {
-    display: none;
-    position: absolute;
-    bottom: 108px;
-    right: 4px;
-    z-index: 12;
+#splash-buttons .SVG-button-splash {
+    pointer-events: auto;
 }
 
-/* an autosave adds continue above community and moves editor and start up one slot */
-body.has-autosave #start-button {
-    bottom: 212px;
-}
-
-#level-editor-splash-button {
-    position: absolute;
-    bottom: 108px;
-    right: 4px;
-    z-index: 12;
-}
-
-body.has-autosave #level-editor-splash-button {
-    bottom: 160px;
+#continue-button,
+#tutorial-button {
+    display: none; /* saveGame.updateContinueButton() and level.updateTutorialButton() show them */
 }
 
 
@@ -891,6 +864,37 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 
 #settings-details>.details-div {
     max-width: 24rem;
+}
+
+#seed-inspector {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(640px, calc(100vw - 32px));
+    max-height: calc(100vh - 80px);
+    box-sizing: border-box;
+    padding: 6px;
+    border: 2px solid var(--le-ink);
+    border-radius: 8px;
+    box-shadow: 8px 8px 6px var(--le-shadow);
+    background-color: var(--card-color);
+    color: #000;
+    font-family: monospace;
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--le-on) transparent;
+    cursor: auto;
+    user-select: none;
+}
+
+#seed-inspector::backdrop {
+    background: rgba(0, 0, 0, 0.25);
+}
+
+#seed-inspector ::selection {
+    background-color: var(--le-text-select);
 }
 
 body:has(#level-pool:popover-open) #choose-grid:has(.training-picker) {
@@ -2755,6 +2759,7 @@ the panels show while body has .level-editor, the HUD it replaces is hidden */
     --le-warn: #c26a00;
     --le-note: #554f9e; /* --le-code-number */
     --le-ok: #2f8a55;
+    --le-status-height: calc(26px * 1.2); /* .le-status is 26px at zoom: 1.2, media rules below match its zoom */
 }
 .le-panel {
     display: none;
@@ -2815,6 +2820,9 @@ body.level-editor .le-status {
 }
 
 @media (max-width: 1049px) {
+    :root {
+        --le-status-height: 26px;
+    }
     .le-status {
         zoom: 1;
         gap: 20px; /* needs 877px */
@@ -2822,6 +2830,9 @@ body.level-editor .le-status {
 }
 
 @media (max-width: 889px) {
+    :root {
+        --le-status-height: calc(26px * 0.9);
+    }
     .le-status {
         zoom: 0.9;
         gap: 16px; /* needs 759px */
@@ -2830,6 +2841,9 @@ body.level-editor .le-status {
 }
 
 @media (max-width: 774px) {
+    :root {
+        --le-status-height: calc(26px * 0.8);
+    }
     .le-status {
         zoom: 0.8;
         gap: 12px; /* needs 660px */
@@ -2837,6 +2851,9 @@ body.level-editor .le-status {
 }
 
 @media (max-width: 674px) {
+    :root {
+        --le-status-height: calc(26px * 0.7);
+    }
     .le-status {
         zoom: 0.7;
         gap: 10px; /* needs 573px */
@@ -2998,57 +3015,15 @@ body.level-editor #text-log {
     margin: 0 auto;
 }
 
-/* the simulation menu's top row, lvl and seed on the left, test on the right,
-   test is flush with the menu's outline on the right and top and meets the buttons' line below */
+/* the simulation menu's top row: seed and test split the row, flush with the menu's outline and the grid below */
 .le-test-settings {
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 0; /* lvl, seed, and test's auto margins share the free space evenly */
-    margin-top: calc(-1 * var(--le-pad));
-    margin-left: calc(-1 * var(--le-pad));
-    margin-right: calc(-1 * var(--le-pad)); /* as wide as the grids under it, so test's width can match their columns */
     margin-bottom: 0;
-}
-
-.le-test-settings>.le-row {
-    flex-wrap: nowrap;
-}
-
-.le-test-settings>.le-row+.le-row {
-    margin-top: 0;
-}
-
-.le-test-settings .le-label {
-    min-width: 0;
+    border-bottom-width: 0;
 }
 
 .le-test-settings>.le-button.le-run { /* the extra class so it wins over .le-button.le-run further down */
-    flex: none;
-    order: 1; /* on the right, lvl and seed are on the left, nearer the level */
-    margin-left: auto;
-    width: calc((100% - 2px) / 3 + 1px); /* a third, like the 3 column grids under it after their 2 gaps, +1 for its line in the gap left of 1× */
     padding: 9px 2px; /* taller than the other buttons' 4px, easier to hit */
     white-space: nowrap;
-    border-width: 0 0 0 1px; /* the menu's outline is its right and top, the grid below is its bottom */
-    border-top-right-radius: var(--le-inner-radius);
-}
-
-.le-test-settings>.le-row {
-    align-self: center;
-    margin-left: auto; /* the same space before lvl, between lvl and seed, and between seed and test */
-}
-
-.le-test-settings [data-setting="testLevel"] {
-    width: 16px; /* two digits */
-}
-
-.le-test-settings [data-setting="testSeed"] {
-    width: 36px; /* fits random */
-    padding: 1px 3px;
-}
-
-.le-test-settings [data-setting="testSeed"]::placeholder {
-    font-size: 10px;
 }
 
 /* cut, copy, and paste's keys under the inspector's delete */
@@ -3367,7 +3342,7 @@ body.level-editor.le-invincible #defense-bar {
 
 body.level-editor.le-invincible #level-editor-left {
     top: 9px;
-    max-height: calc((100vh - 61px) / 1.1);
+    max-height: calc((100vh - var(--le-status-height)) / 1.1 - 18px); /* 9px top + 9px above the status bar, before the 1.1 zoom */
 }
 
 /* the left and right panels and the code panel cast the experiment menu's shadow (.experiment-start-box), lavender, the status bar doesn't */
@@ -3387,7 +3362,7 @@ body.level-editor.le-invincible #level-editor-left {
     top: 40px;
     left: 9px;
     width: 260px; /* 8px wider for the padding, so the menus inside keep their width */
-    max-height: calc((100vh - 92px) / 1.1); /* above the status bar */
+    max-height: calc((100vh - var(--le-status-height)) / 1.1 - 49px); /* 40px top + 9px above the status bar, before the 1.1 zoom */
     padding: 10px;
     background-color: var(--le-paper);
 }
@@ -4415,6 +4390,10 @@ body.level-editor #level-editor-code:not(.le-open) {
     font-family: monospace;
 }
 
+#level-editor-code.le-seed-panel {
+    width: min(640px, calc(100vw - 32px));
+}
+
 /* the code panel's box is see-through over a pre with its text in colors, like the info box's code box */
 .le-panel-box {
     position: relative;
@@ -4498,6 +4477,39 @@ body.level-editor #level-editor-code:not(.le-open) {
 
 .le-report-section {
     margin-top: 8px;
+    color: var(--le-faint);
+    font-style: italic;
+}
+
+.le-seed-bar {
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.le-name-note {
+    font-weight: normal;
+}
+
+.le-seed-label {
+    font-weight: bold;
+    color: var(--le-muted);
+}
+
+.le-seed-input {
+    width: 120px;
+}
+
+.le-seed-pre {
+    margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.45;
+    white-space: pre;
+    overflow-x: auto;
+    user-select: text;
+}
+
+.le-seed-pre.le-seed-random {
     color: var(--le-faint);
     font-style: italic;
 }

@@ -621,6 +621,20 @@ levelElements.define("exit", {
 //*********************************************************************
 // shapes, drawn with the editor's draw tool, a rect or a list of vertices around x, y
 //*********************************************************************
+levelElements.setSurface = (el, value) => { //surface preset updates Matter friction so blocks slide or stick on it too
+    el.surface = value
+    if (value === "slippery") {
+        el.friction = 0
+        if (el.type === "block") el.frictionStatic = 0
+    } else if (value === "sticky") {
+        el.friction = 1
+        if (el.type === "block") el.frictionStatic = 1
+    } else {
+        el.friction = el.type === "block" ? 0.05 : 0.1
+        if (el.type === "block") el.frictionStatic = 0.5
+    }
+}
+
 levelElements.define("map", {
     isSnappable: true, //smart snap lines it up with other snappable pieces, see docs/level-editor.md
     group: "shape",
@@ -628,10 +642,11 @@ levelElements.define("map", {
     isLinkable: true,
     handlesLink: true, //appears or disappears instead of only running while it's on
     writesLink: true, //its code() uses context.link, edited, its link can't change
-    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears" }),
+    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, surface: "normal", friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears" }),
     props: [
         ...levelElements.rect(),
-        levelElements.prop.number("friction", { step: 0.05, min: 0 }),
+        levelElements.prop.select("surface", ["normal", "slippery", "sticky"], { write: levelElements.setSurface }),
+        levelElements.prop.number("friction", { step: 0.05, min: 0, isShown: el => !el.surface || el.surface === "normal" }),
         levelElements.prop.number("restitution", { step: 0.1, min: 0 }),
         levelElements.prop.mask("collides"),
         levelElements.prop.ref("link", levelElements.linkSources),
@@ -645,12 +660,18 @@ levelElements.define("map", {
     build(el) {
         const who = map[map.length] = levelElements.matterBody(el, { friction: el.friction, restitution: el.restitution })
         if (!levelElements.collision.isDefault(el)) who.collisionMask = levelElements.collision.mask(el.collides) //level.addToWorld() uses it in place of the usual mask
-        if (!el.link && !el.orLink) return
+        const hasLink = !!(el.link || el.orLink)
+        const surface = el.surface && el.surface !== "normal" ? level.surface(who, el.surface) : null
+        if (!hasLink && !surface) return
         return {
             custom() {
-                const state = levelData.linkOn(el)
-                level.setMapPart(who, state === null || state === (el.on === "appears")) //without its button or toggle it stays
+                if (hasLink) {
+                    const state = levelData.linkOn(el)
+                    level.setMapPart(who, state === null || state === (el.on === "appears")) //without its button or toggle it stays
+                }
+                if (surface) surface.do()
             },
+            ...(surface ? { top() { surface.draw() } } : {}),
         }
     },
     code(el, name, context) { //spawn.mapRect or spawn.mapVertex, with properties only when they aren't the defaults
@@ -660,9 +681,17 @@ levelElements.define("map", {
         const setup = [`${shape}${properties});`]
         if (!levelElements.collision.isDefault(el)) setup.push(`map[map.length - 1].collisionMask = ${levelElements.collision.code(el.collides)}; //level.addToWorld() uses it in place of the usual mask`)
         const link = context && context.link(el)
-        if (!link) return { setup }
+        const hasSurface = el.surface && el.surface !== "normal"
+        if (!link && !hasSurface) return { setup }
         setup.push(`const ${name} = map[map.length - 1];`)
-        return { setup, custom: [`level.setMapPart(${name}, ${el.on === "appears" ? link.on : link.off}); //${el.on === "appears" ? "appears" : "disappears"} while it's on`] }
+        const custom = []
+        if (link) custom.push(`level.setMapPart(${name}, ${el.on === "appears" ? link.on : link.off}); //${el.on === "appears" ? "appears" : "disappears"} while it's on`)
+        if (hasSurface) {
+            setup.push(`const ${name}Surface = level.surface(${name}, ${levelElements.args(el.surface)});`)
+            custom.push(`${name}Surface.do();`)
+            return { setup, custom, top: [`${name}Surface.draw();`] }
+        }
+        return { setup, custom }
     },
 })
 
@@ -670,7 +699,7 @@ levelElements.define("block", {
     isSnappable: true,
     group: "shape",
     color: "rgba(140,140,140,0.85)",
-    defaults: () => ({ x: 0, y: 0, width: 50, height: 50, density: 0.001, friction: 0.05, frictionStatic: 0.5, frictionAir: 0.001, restitution: 0, velocityX: 0, velocityY: 0, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, holdable: true, noSpin: false, immutable: false, collides: levelElements.collision.defaults.block, chance: 1 }),
+    defaults: () => ({ x: 0, y: 0, width: 50, height: 50, density: 0.001, surface: "normal", friction: 0.05, frictionStatic: 0.5, frictionAir: 0.001, restitution: 0, velocityX: 0, velocityY: 0, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, holdable: true, noSpin: false, immutable: false, collides: levelElements.collision.defaults.block, chance: 1 }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("density", { step: 0.0005, min: 0.00001 }),
@@ -680,8 +709,9 @@ levelElements.define("block", {
             read: el => Math.round(el.density * levelElements.area(el) * 100) / 100,
             write(el, value) { el.density = value / levelElements.area(el) },
         }),
-        levelElements.prop.number("friction", { step: 0.05, min: 0 }),
-        levelElements.prop.number("frictionStatic", { step: 0.1, min: 0 }), //how hard it is to start sliding, Matter's default is 0.5
+        levelElements.prop.select("surface", ["normal", "slippery", "sticky"], { write: levelElements.setSurface }),
+        levelElements.prop.number("friction", { step: 0.05, min: 0, isShown: el => !el.surface || el.surface === "normal" }),
+        levelElements.prop.number("frictionStatic", { step: 0.1, min: 0, isShown: el => !el.surface || el.surface === "normal" }), //how hard it is to start sliding, Matter's default is 0.5
         levelElements.prop.number("frictionAir", { step: 0.001, min: 0 }),
         levelElements.prop.number("restitution", { step: 0.1, min: 0 }),
         levelElements.prop.number("velocityX", { step: 1 }), //how fast it's moving when the level starts
@@ -741,9 +771,16 @@ levelElements.define("block", {
         who.collisionFilter.mask = levelElements.collision.mask(el.collides)
         Composite.add(engine.world, who)
         who.classType = "body"
-        if (!el.hasForce) return
-        const push = level.pushBody(who, el.force, el.forceAngle * Math.PI / 180, el.forceMode === "wave" ? el.forcePeriod : 0)
-        return { custom() { push.do() } }
+        if (!el.hasForce && (!el.surface || el.surface === "normal")) return
+        const push = el.hasForce ? level.pushBody(who, el.force, el.forceAngle * Math.PI / 180, el.forceMode === "wave" ? el.forcePeriod : 0) : null
+        const surface = el.surface && el.surface !== "normal" ? level.surface(who, el.surface) : null
+        return {
+            custom() {
+                if (push) push.do()
+                if (surface) surface.do()
+            },
+            ...(surface ? { top() { surface.draw() } } : {}),
+        }
     },
     code(el, name, context) { //spawn.bodyRect's properties default to { friction: 0.05, frictionAir: 0.001 }, spawn.bodyVertex has no defaults
         const isHeld = !!(context && context.isReferenced(el.id)) //a constraint holds it, so it gets a name and always shows up
@@ -759,19 +796,26 @@ levelElements.define("block", {
         if (el.immutable) setup.push(`body[body.length - 1].isImmutable = true;`)
         if (!levelElements.collision.isDefault(el)) setup.push(`body[body.length - 1].collisionFilter.mask = ${levelElements.collision.code(el.collides)};`)
         const forceName = `${name}Force`
+        const surfaceName = `${name}Surface`
+        const hasSurface = !!(el.surface && el.surface !== "normal")
         const hasChance = el.chance < 1 && !isHeld
         if (el.hasForce) { //angle in radians, written as degrees like a laser's, the period only for a wave
             const period = el.forceMode === "wave" ? `, ${levelElements.args(el.forcePeriod)}` : ""
             setup.push(`${hasChance ? "" : "const "}${forceName} = level.pushBody(body[body.length - 1], ${levelElements.args(el.force)}, ${levelElements.args(el.forceAngle)} * Math.PI / 180${period});`)
         }
-        const force = el.hasForce ? { custom: [`${hasChance ? `if (${forceName}) ` : ""}${forceName}.do();`] } : {}
+        if (hasSurface) setup.push(`${hasChance ? "" : "const "}${surfaceName} = level.surface(body[body.length - 1], ${levelElements.args(el.surface)});`)
+        const custom = [
+            ...(el.hasForce ? [`${hasChance ? `if (${forceName}) ` : ""}${forceName}.do();`] : []),
+            ...(hasSurface ? [`${surfaceName}${hasChance ? "?." : "."}do();`] : []),
+        ]
+        const extra = { ...(custom.length ? { custom } : {}), ...(hasSurface ? { top: [`${surfaceName}${hasChance ? "?." : "."}draw();`] } : {}) }
         if (isHeld) setup.push(`const ${name} = body[body.length - 1];`)
-        if (el.chance >= 1 || isHeld) return { setup, ...force }
+        if (el.chance >= 1 || isHeld) return { setup, ...extra }
         if (setup.length === 1 && !el.vertices) { //spawn.bodyRect has a chance argument
             setup[0] = isDefault ? setup[0].replace(/\);$/, `, ${levelElements.args(el.chance)});`) : setup[0].replace(", 1, {", `, ${levelElements.args(el.chance)}, {`)
             return { setup }
         }
-        return { setup: [...(el.hasForce ? [`let ${forceName} = null;`] : []), `if (Math.random() < ${levelElements.args(el.chance)}) {`, ...setup.map(line => "    " + line), "}"], ...force }
+        return { setup: [...(el.hasForce ? [`let ${forceName} = null;`] : []), ...(hasSurface ? [`let ${surfaceName} = null;`] : []), `if (Math.random() < ${levelElements.args(el.chance)}) {`, ...setup.map(line => "    " + line), "}"], ...extra }
     },
 })
 
@@ -1168,24 +1212,46 @@ levelElements.chainEnd = (el, len) => { //x2, y2 for len links the way it points
     const round = n => Math.round(n * 1000) / 1000
     return { x2: round(el.x + gap * (len - 1) * Math.cos(angle)), y2: round(el.y + gap * (len - 1) * Math.sin(angle)) }
 }
+levelElements.chainDamping = len => Math.max(0.05, Math.min(0.5, Math.round(5 / Math.max(2, len) * 20) / 20)) //safe damping for len links: high damping on long chains makes Matter's sequential constraint solver explode
+levelElements.tuneChain = (el, prevLen) => { //keep damping in the stable range when a chain's link count changes, without clobbering custom low settings
+    const len = levelElements.chainOf(el).len
+    if (len === prevLen) return
+    const prev = levelElements.chainDamping(prevLen)
+    const next = levelElements.chainDamping(len)
+    if (Math.abs(el.damping - prev) < 1e-9 || el.damping > next) el.damping = next
+    if (el.stiffness > 1) el.stiffness = 1
+}
+levelElements.chainProp = (key, options) => levelElements.prop.number(key, {
+    ...options,
+    write(el, value) {
+        const prevLen = levelElements.chainOf(el).len
+        el[key] = value
+        levelElements.tuneChain(el, prevLen)
+    },
+})
 levelElements.define("chain", { //level.chain, round links held together, pinned at x, y and with attached at the other end too
     tip: "round links held together, pinned at the start, attached pins the other end too so it sags like a bridge, unattached it hangs like a rope, drag either end, the player and blocks hit it, the map doesn't",
     group: "element",
-    defaults: () => ({ x: 0, y: -300, x2: 520, y2: -300, radius: 20, attached: true, stiffness: 1, damping: 1 }),
+    defaults: () => ({ x: 0, y: -300, x2: 520, y2: -300, radius: 20, attached: true, stiffness: 1, damping: levelElements.chainDamping(14) }),
     props: [
-        ...levelElements.position(),
-        levelElements.prop.number("x2", { isGrid: true }),
-        levelElements.prop.number("y2", { isGrid: true }),
+        levelElements.chainProp("x", { isGrid: true }),
+        levelElements.chainProp("y", { isGrid: true }),
+        levelElements.chainProp("x2", { isGrid: true }),
+        levelElements.chainProp("y2", { isGrid: true }),
         levelElements.prop.number("links", { //worked out from the ends, typing one moves the other end
             step: 1,
             min: 2,
             read: el => levelElements.chainOf(el).len,
-            write(el, value) { Object.assign(el, levelElements.chainEnd(el, Math.max(2, Math.min(200, Math.round(value))))) },
+            write(el, value) {
+                const prevLen = levelElements.chainOf(el).len
+                Object.assign(el, levelElements.chainEnd(el, Math.max(2, Math.min(200, Math.round(value)))))
+                levelElements.tuneChain(el, prevLen)
+            },
         }),
-        levelElements.prop.number("radius", { step: 1, min: 5 }),
+        levelElements.chainProp("radius", { step: 1, min: 5 }),
         levelElements.prop.bool("attached"),
-        levelElements.prop.number("stiffness", { step: 0.05, min: 0 }),
-        levelElements.prop.number("damping", { step: 0.05, min: 0 }),
+        levelElements.prop.number("stiffness", { step: 0.05, min: 0, max: 1 }),
+        levelElements.prop.number("damping", { step: 0.05, min: 0, max: 1 }),
     ],
     ...levelElements.segment,
     bounds(el) {
@@ -1203,17 +1269,19 @@ levelElements.define("chain", { //level.chain, round links held together, pinned
     },
     handles: el => [{ id: "start", x: el.x, y: el.y }, { id: "end", ...levelElements.chainOf(el).end }],
     dragHandle(el, id, point) { //the end snaps to a whole number of links
+        const { end, len: prevLen } = levelElements.chainOf(el)
         if (id === "start") {
-            const { end } = levelElements.chainOf(el)
             el.x = point.x
             el.y = point.y
             el.x2 = end.x
             el.y2 = end.y
+            levelElements.tuneChain(el, prevLen)
             return
         }
         el.x2 = point.x
         el.y2 = point.y
         Object.assign(el, levelElements.chainEnd(el, levelElements.chainOf(el).len))
+        levelElements.tuneChain(el, prevLen)
     },
     summary: el => `chain(${levelElements.args(el.x, el.y)}, ${levelElements.chainOf(el).len} links)`,
     overlay(el) { //where the links start, dashed, and its pins
@@ -1378,18 +1446,26 @@ levelElements.sawRoute = (el, data) => { //{ points, isLoop, start, at }, the bu
     }
     return { points: outline.map(p => [p.x, p.y]), isLoop: !!path.closed, start: best.start, at: best.at }
 }
+levelElements.sawStart = el => { //starting position and follower for a buzzsaw based on its move mode
+    const dir = el.reverse ? -1 : 1
+    if (el.move === "map edge") return { follower: level.mapEdgeFollower(el.x, el.y, dir) }
+    if (el.move === "horizontal") return { follower: level.mapHorizontalFollower(el.x, el.y, dir) }
+    return { route: levelElements.sawRoute(el, levelData.data) }
+}
 levelElements.define("buzzsaw", { //level.buzzsaw
-    tip: "spinning blade that hurts the player, give it a path to travel: draw one with its path's draw button, or pick a draw path you've made, it goes back and forth along it, around and around on a closed path, without one it stays put, linked it only runs while on",
+    tip: "spinning blade that hurts the player, can follow a draw path, trace along the map edge, or walk horizontally between walls and edges, linked it only runs while on",
     group: "element",
     handlesLink: true, //off it stops where it is, it doesn't disappear
     writesLink: true, //its code() uses context.link
     rebuildWithRefs: true, //it follows the path as it was when it was built
     outlivesRefs: true, //deleting its path leaves it where it is, a constraint goes with its block
-    defaults: () => ({ x: 0, y: -200, radius: 40, path: null, speed: 4, damage: 0.1, spin: 0.25, look: "blade" }),
+    defaults: () => ({ x: 0, y: -200, radius: 40, move: "path", path: null, reverse: false, speed: 4, damage: 0.1, spin: 0.25, look: "blade" }),
     props: [
         ...levelElements.position(),
         levelElements.prop.number("radius", { isGrid: true, min: 5 }),
+        levelElements.prop.select("move", ["path", "map edge", "horizontal"]),
         levelElements.prop.ref("path", ["path"], {
+            isShown: el => el.move === "path",
             write(el, id) { //goes to the closest spot on the new path, so it's where it'll start
                 el.path = id
                 const { at } = levelElements.sawRoute(el, levelData.data)
@@ -1397,6 +1473,7 @@ levelElements.define("buzzsaw", { //level.buzzsaw
                 el.y = Math.round(at.y)
             },
         }),
+        levelElements.prop.bool("reverse", { isShown: el => el.move !== "path" }),
         levelElements.prop.number("speed", { step: 1, min: 0 }),
         levelElements.prop.number("damage", { step: 0.01, min: 0 }),
         levelElements.prop.number("spin", { step: 0.05 }),
@@ -1406,8 +1483,9 @@ levelElements.define("buzzsaw", { //level.buzzsaw
     contains: (el, p) => Math.hypot(p.x - el.x, p.y - el.y) <= el.radius,
     handles: el => [{ id: "radius", x: el.x + el.radius, y: el.y }],
     dragHandle(el, id, point) { el.radius = Math.max(5, Math.round(Math.hypot(point.x - el.x, point.y - el.y))) },
-    overlay(el) { //where it starts, it's moving along its path while editing, and a line to the path if it's been dragged off
-        const { at } = levelElements.sawRoute(el, levelData.data)
+    overlay(el) { //where it starts, it's moving along its route while editing, and a line to the path or map edge if it's been dragged off
+        const { follower, route } = levelElements.sawStart(el)
+        const at = follower ? follower.position : route.at
         ctx.beginPath()
         ctx.arc(at.x, at.y, el.radius, 0, 2 * Math.PI)
         if (Math.hypot(el.x - at.x, el.y - at.y) > 1) {
@@ -1419,8 +1497,10 @@ levelElements.define("buzzsaw", { //level.buzzsaw
         ctx.stroke()
     },
     build(el) {
-        const { points, isLoop, start } = levelElements.sawRoute(el, levelData.data)
-        const saw = level.buzzsaw(points, el.radius, el.speed, el.damage, el.spin, isLoop, start, el.look)
+        const { follower, route } = levelElements.sawStart(el)
+        const saw = follower
+            ? level.buzzsaw(follower, el.radius, el.speed, el.damage, el.spin, false, 0, el.look)
+            : level.buzzsaw(route.points, el.radius, el.speed, el.damage, el.spin, route.isLoop, route.start, el.look)
         return {
             containsPoint: point => Math.hypot(point.x - saw.position.x, point.y - saw.position.y) <= el.radius, //clicking the moving blade selects it
             custom() { saw.query(levelData.linkOn(el) !== false) },
@@ -1429,13 +1509,22 @@ levelElements.define("buzzsaw", { //level.buzzsaw
     },
     code(el, name, context) {
         const link = context && context.link(el)
-        const route = levelElements.sawRoute(el, context ? context.data : levelData.data)
         const round = n => Math.round(n * 10) / 10
-        const args = [el.radius, el.speed, el.damage, el.spin, route.isLoop, round(route.start), el.look || "blade"]
         const defaults = [40, 4, 0.1, 0.25, false, 0, "blade"]
+        let firstArg, args
+        if (el.move === "map edge" || el.move === "horizontal") {
+            const fn = el.move === "map edge" ? "level.mapEdgeFollower" : "level.mapHorizontalFollower"
+            const followerArgs = el.reverse ? [el.x, el.y, -1] : [el.x, el.y]
+            firstArg = `${fn}(${levelElements.args(...followerArgs)})`
+            args = [el.radius, el.speed, el.damage, el.spin, false, 0, el.look || "blade"]
+        } else {
+            const route = levelElements.sawRoute(el, context ? context.data : levelData.data)
+            firstArg = JSON.stringify(route.points.map(p => p.map(round)))
+            args = [el.radius, el.speed, el.damage, el.spin, route.isLoop, round(route.start), el.look || "blade"]
+        }
         while (args.length && args[args.length - 1] === defaults[args.length - 1]) args.pop() //leave out what's the default
         return {
-            setup: [`const ${name} = level.buzzsaw(${JSON.stringify(route.points.map(p => p.map(round)))}${args.length ? `, ${levelElements.args(...args)}` : ""});`],
+            setup: [`const ${name} = level.buzzsaw(${firstArg}${args.length ? `, ${levelElements.args(...args)}` : ""});`],
             custom: [`${name}.query(${link ? link.on : ""});`],
             top: [`${name}.draw();`],
         }
@@ -1510,20 +1599,32 @@ levelElements.define("train", { //level.train
 levelElements.define("fizzler", { //level.fizzler
     tip: "line that deletes blocks that cross it, not immutable or unholdable ones, drag either end",
     group: "element",
-    defaults: () => ({ x: 0, y: -300, x2: 0, y2: 0 }),
+    defaults: () => ({ x: 0, y: -300, x2: 0, y2: 0, rayWidth: 25 }),
     props: [
         ...levelElements.position(),
         levelElements.prop.number("x2", { isGrid: true }),
         levelElements.prop.number("y2", { isGrid: true }),
+        levelElements.prop.number("rayWidth", { step: 5, min: 1, label: "width" }), //not width, that would make the editor treat it like a rect
     ],
     ...levelElements.segment,
+    bounds(el) { //the line, and as wide as its ray
+        const b = levelElements.boundsOf([{ x: el.x, y: el.y }, { x: el.x2, y: el.y2 }])
+        const pad = Math.max(10, el.rayWidth / 2)
+        return { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad }
+    },
+    contains(el, p) { //close to the line, or inside its ray
+        const dx = el.x2 - el.x
+        const dy = el.y2 - el.y
+        const t = Math.max(0, Math.min(1, ((p.x - el.x) * dx + (p.y - el.y) * dy) / (dx * dx + dy * dy || 1)))
+        return Math.hypot(p.x - el.x - t * dx, p.y - el.y - t * dy) < Math.max(15, el.rayWidth / 2)
+    },
     summary: el => `fizzler(${[el.x, el.y, el.x2, el.y2].map(n => Number(n.toFixed(2))).join(", ")})`,
     build(el) {
-        const fizzler = level.fizzler({ x: el.x, y: el.y }, { x: el.x2, y: el.y2 })
+        const fizzler = level.fizzler({ x: el.x, y: el.y }, { x: el.x2, y: el.y2 }, el.rayWidth)
         return { custom() { fizzler.query() } }
     },
     code: (el, name) => ({
-        setup: [`const ${name} = level.fizzler({ x: ${levelElements.args(el.x)}, y: ${levelElements.args(el.y)} }, { x: ${levelElements.args(el.x2)}, y: ${levelElements.args(el.y2)} });`],
+        setup: [`const ${name} = level.fizzler({ x: ${levelElements.args(el.x)}, y: ${levelElements.args(el.y)} }, { x: ${levelElements.args(el.x2)}, y: ${levelElements.args(el.y2)} }${el.rayWidth === 25 ? "" : `, ${levelElements.args(el.rayWidth)}`});`],
         custom: [`${name}.query();`],
     }),
 })
@@ -1832,7 +1933,7 @@ levelElements.define("keyhole", { //level.keyButton, a link source the matching 
         levelElements.prop.select("color", levelElements.keyColors),
         levelElements.prop.select("on", ["key in", "stays on"]), //stays on once a key has been in, like the key level's doors
     ],
-    bounds: el => ({ x: el.x - 35, y: el.y - 105, width: 152, height: 120 }), //the cradle and the glow over it
+    bounds: el => ({ x: el.x - 35, y: el.y - 105, width: 152, height: 125 }), //the cradle and the glow over it, down to its flat bottom
     overlay: el => levelElements.drawLinks(el, { x: el.x + 42, y: el.y - 30 }),
     linkOn: (el, runtime) => runtime.keyhole ? (el.on === "stays on" ? !!runtime.keyhole.isUsed : !runtime.keyhole.isUp) : null,
     linkCode: (el, name) => el.on === "stays on" ? { on: `${name}.isUsed`, off: `!${name}.isUsed` } : { on: `!${name}.isUp`, off: `${name}.isUp` },
@@ -3409,6 +3510,7 @@ levelElements.tips = {
     width: "game units, the player is about 50 wide",
     height: "game units, a jump is about 390 high",
     bump: "a small step under the door, older levels have one",
+    surface: "how it feels to walk on, slippery is ice, sticky is mud, also sets friction for blocks",
     friction: "how much things slide on it while moving, 0 is ice, 1 is very grippy",
     frictionStatic: "how hard it is to start sliding, Matter's default is 0.5",
     frictionAir: "drag, slows it down every frame, 0.001 is normal, 0.05 is like moving through water",
@@ -3465,14 +3567,15 @@ levelElements.typeTips = {
     zone: { on: "on while something's inside, or for good once something has been", circle: "a circle around x, y instead of a box, something is inside once its center is", radius: "game units, from x, y" },
     boost: { launchHeight: "about how high it throws the player, game units" },
     transport: { distance: "how far it slides from its start, game units" },
-    buzzsaw: { radius: "how big it is, game units", path: "the path it travels along, draw makes a new one and links it, pick links a draw path you've made, it goes back and forth, or around and around if it's closed, it starts at the closest spot to x, y, null stays put", speed: "game units a cycle, 0 stays put", spin: "how fast it turns, radians a cycle, negative turns it the other way", look: "how it's drawn, it hurts the same in every look" },
+    buzzsaw: { radius: "how big it is, game units", move: "path follows a draw path, map edge traces the map's boundary, horizontal walks back and forth until it hits a vertical wall or edge", path: "the path it travels along, draw makes a new one and links it, pick links a draw path you've made, it goes back and forth, or around and around if it's closed, it starts at the closest spot to x, y, null stays put", reverse: "starts moving the other way", speed: "game units a cycle, 0 stays put", spin: "how fast it turns, radians a cycle, negative turns it the other way", look: "how it's drawn, it hurts the same in every look" },
     train: { width: "game units, its middle rides on the path", height: "game units", path: "the path it rides along, draw makes a new one and links it, pick links a draw path you've made, it goes back and forth, or around and around if it's closed, it starts at the closest spot to x, y, null stays put", speed: "game units a cycle, 0 stays put", smoothStop: "slows down to turn around at an upper end of its path, off it turns hard and jolts the player" },
     door: { distance: "how far up it slides to open, game units", speed: "how fast it opens and closes" },
+    fizzler: { rayWidth: "how wide the line that deletes blocks is, game units, 25 is the usual" },
     elevator: { travel: "how far up it goes, game units", force: "how hard it pushes up, more is faster", downSpeed: "about how fast it comes back down, game units each frame", smoothStop: "slows down to stop at the top, off it stops hard and flings the player up", onTouch: "only moves while the player stands on it" },
     vanish: { vertical: "shrinks sideways instead of down" },
     spinner: { spin: "how fast it's turning when the level starts, radians a frame", motor: "keeps it turning, negative turns the other way, its link turns the motor on and off", frictionAir: "slows its turning too, so a motor tops out sooner" },
     wind: { vx: "push to the right a frame, negative pushes left", vy: "push down a frame, negative pushes up", float: "cancels gravity inside it" },
-    chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", attached: "pins the far end too, unchecked it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles" },
+    chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", attached: "pins the far end too, unchecked it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles, lowers automatically for longer chains so they stay stable" },
     slime: { rise: "how fast it fills, game units a frame, 0 is always full, linked it drains while off" },
     heat: { damage: "how much it hurts while burning, refinery and furnace use 0.0006", burn: "frames it burns, 60 is a second, 0 burns for good once it starts", cool: "frames it's cool before it glows again, the warning is the end of it", warning: "frames it glows red before it burns", start: "frames until it first burns, stagger zones with it so they take turns", linked: "burns while on: its link lets it glow and burn, off it cools, cools while on: it's cool while its link is on and for cool frames after, like refinery's buttons" },
     toggle: { isOn: "how it starts", staysOn: "once it's on it can't be flipped back" },
@@ -3516,7 +3619,7 @@ levelElements.level = {
         levelElements.prop.text("name"),
         levelElements.prop.text("author"), //who made it, the level logs its name and author when it loads, see levelData.authorLog()
         levelElements.prop.text("log"), //a message in the in-game console when the level starts, after the author's
-        levelElements.prop.select("mobTier", ["1", "2", "3", "4", "5"], { label: "mob tier", tip: "the tier of a training level's random mobs and bosses, bosses are at most tier 4, until it's picked they're tier 1", isShown: data => data.isTraining }), //see level.applyMobTier(), not in defaults(), so default keeps it
+        levelElements.prop.select("mobTier", ["1", "2", "3", "4", "5"], { label: "mob tier", tip: "the tier of random mobs and bosses (bosses are at most tier 4), used in training runs and when testing in the editor; training levels default to tier 1 until picked" }), //see level.applyMobTier(), not in defaults(), so default keeps it
         levelElements.prop.number("zoom", { step: 100, min: 200 }), //level.defaultZoom when it's played
         levelElements.prop.color("background"),
         levelElements.prop.color("mapColor"),

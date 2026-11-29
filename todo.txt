@@ -1,66 +1,116 @@
-tech: molecular machine - molecular assembler prints random bullets for 0.5x energy cost
-  requires no gun tech, and its bullets don't unlock gun tech
-  cheaper bullets print more often, so each type gets about the same energy
+boss: penroseBoss (tiers 1, 2, 4) - a rotating Penrose tiling whose tiles regenerate
+  until every tile is destroyed
+mob: zoomer / zoomer3 - falls to the ground and races along map edges, reversing if lost
 
-player legs step along slopes, steep ones too, feet don't slide, and steps stay on ledges
+seeds
+  independent randomness for levels, mobs, bosses, and gun, field, and tech choices
+    each level builds from its own seed, and drafts stay similar even when builds diverge
+  one-click replay for the previous seed, seed inspector in settings, and copy seed in pause
+  alternate realities branch deterministically from the run's seed
 
-progression levels - repeatable, random, combat oriented, tech progression, easy traversal along multiple paths.
-  the level pool only lists progression maps, training maps are in the training menu
-    progression community maps: stronghold, ngon, vats, perplex, dripp, vents, ballast,
-      crossfire, coliseum, commandeer, downpour, LaunchSite, zenith, turbine
-    stronghold, perplex, and vents have a starting power up by the exit
-training levels - single play, scripted, puzzles, linear path. preset tech, guns, and field
-  the community button opens a menu of tutorial, community, and local training maps
-  random is next to community training, and import is next to local storage
+mines are blocks that charge up like thrown blocks when fired, and can be picked up
+tech: optical cavity - laser reflections increase damage by 1.5x after each reflection
+JUNK tech: primary cell - increase max energy and energy to 5000, no energy regen
+tech: electromagnetic induction - nails, needles, and rivets curve towards nearby mobs
+tech: delamination - after a needle hits a mob it splits into 5 needles at ±10°, ±20°
+tech: aerosol - foam hangs in the air with 1.5x size and 4x duration, but slows you
+tech: fluorescence - after picking up ammo 4x fire rate for 12s
+  after picking up research +10 choices for 12s
+tech: phosphorescence - after using heals 0.1x damage taken for 12s
+  after picking up tech, gun, or field +50% duplication for 12s
+tech: parallel transport - far from your wormhole, up to 2x damage and 5% max energy per second
+tech: holonomy - far from your wormhole, down to 0.1x damage taken
+
+training
+  a new player's tutorial ends before the nail gun, with a choice to play or keep training
+    after that, the initial level's training choice continues at the nail gun
+  tutorial button on the title page, until you finish the tutorial or win a run
+    also hidden once you unlock testing, rebind a key, or build a map in the level editor
+  new tutorial level after the nail gun: choose tech, read it in the pause menu, and research
+  miriam and anand voice the tutorial instructions
+death summary in the console: levels cleared and what killed you
 
 level editor
-  the editor button is always in the lower-right corner of the title screen
-  selecting several things shows a close up of them, click it to fit them in view
-  minimap draws the entrance and exit as little arches, and the player as its head
-  train smooth stop, on by default, eases into an upper end of its path
-    instead of looping past it, off turns hard and jolts the player
-  ghost mode's dashed circle follows the view, showing where G drops you
-  laser tracking turns it toward the player while it can see them,
-    with a speed, range, and how far each way it can turn
-  laser reflections bounce it off walls and blocks that many times
-  tripwire trigger: a beam that turns on its links when the player, a block,
-    or a mob breaks it, link a laser and mobs to it for an alarm
-  experiment's set button keeps your field, guns, and tech as the level's loadout,
-    opening the level and test start with it
-  test hides the panels, esc or stopping shows them, a hint says esc stops it
-  level info box: training | progression, training levels show in the training menu
-  heat zone: furnace and refinery's timed heat, set burn, cool, warning, and start times
-    link it to a button so it burns while on, or cools while on like refinery
-    it's a trigger too, on while burning, a linked door set to runs while off
-      closes while it burns, like refinery
-  chain: round links pinned at one end, or both so it sags like a bridge
-  issues for training levels ask for a loadout, not bosses, mobs, or starting power ups
-    click the loadout warning to open experiment, set makes it the level's loadout
-  training levels have a mob tier, 1 to 5, for their random mobs and bosses
-  hold shift on the rotate handle to snap to 0, 90, 180, or 270°, even a tilted laser
+  map and block pieces have slippery and sticky surface presets
+  buzzsaws can trace along the map edge or walk horizontally between walls and edges
+  fizzlers have a width setting for how wide a line deletes blocks
+  mob tier is in the level settings, and seed inspector is beside test in the simulation menu
+
+mobs
+  hopMother flashes a circle when it lays an egg
+  anticipation visuals before striker, launcher, and bomberBoss attacks
+  asleep mobs look at moving blocks/shots/commotions and rarely carry power ups or poke
+    loose blocks; suckers swirl debris, stabbers/slicers perch on walls, and
+    flutter/ghoster/dodger/striker rarely gather power ups into a stash
 
 bug fixes
-  switching to manual zoom during a camera transition keeps your zoom level
-  passing through the end of ray's line no longer nudges you sideways
-  mass-energy equivalence restores your original health even below 10 health
-  interest rounds correctly, and final boss phases share the reduced interest and dividend rate
-  decoherence remembers the instant tech you passed up from instanton
-  opening menu search with cmd/ctrl+f no longer also presses the fire key
-  level editor tests pick mobs from the selected test level
-  level editor minimap no longer stretches after the info box redraws
-  training level exit doors sit flush on the floor, no more ledge under them
-  level editor test lets you toggle testing mode with T again, it counts as an assist
-  level editor reach issues count trains, up wind, low gravity zones, and tilted boosts
-  mob clear ignores dark matter, WIMPs, hallucinations, and your zombies
-  outlier no longer makes hovering needles grow forever
-  dying while passing through ray's line no longer slows the next run's crouch checks
-  secret title page start no longer lets difficulty respawn the starting power ups
-  level editor rotate handle turning a shape back to square no longer leaves it slanted
+  NFT shows the current seed and collected seeds as plain text
+  same seed gives the same constraints, 10th level, mobs, bosses, and choices across runs
+  clearing the seed box after a run picks a new seed instead of reusing the same one
+  seeds with < or > in them show as plain text in the console
+  winning in training keeps your saved run and difficulty record
+  changing difficulty in training keeps your usual settings and next run's bonus tech
+  training maps leave your saved entanglement for a progression run
+  choosing another training map at the exit starts fresh, even after a mob's delayed attack
+  lasers and tripwires can hit the exact corner of a block or wall
+  level editor loadouts remember which bullets the molecular assembler prints
+  training loadouts with mass-energy equivalence keep the health bar hidden
+  skins with extra legs change stride at the same rate as the default skin
+  dying in training no longer deletes your saved run or resets next run's bonus tech
+  chains no longer crash the game when a heat zone turns on around them
+  keyholes have a flat bottom, no more gap under the cradle
+  entering training from the initial level's exit resets difficulty options and equipment
+  feet stay flat against very steep walls and blocks instead of angling into them
+  resizing a chain in the level editor lowers its damping so long chains don't explode
+  transports and movers respect their collision mask when pushing blocks, chains, and riders
+
+
+
+
+
+
 
 *********************************************************** TODO *****************************************************
 
+new map vault - 
+  color keys and keyButtons and doors
+  black out zones like HVAC
+  motion lasers
+  keep floor flat or mostly flat so keys can be pushed
 
 
+new level idea: large map sized blocks that can't be destroyed that the player walks on as a part of the level
+  eventually the blocks fall
+    after fall level progresses to a phase 2 to clean up the blocks or leave them
+    should bosses be killed by falling blocks??
+  how to avoid the large block vibrating/dancing on tiny block issue
+
+new map element - dynamically changing body
+    use a body similar to how you did the spinners and the elevators
+        using map is annoying because you have to update the draw
+    must keep the body convex
+        or just use multiple bodies
+    specifics
+        circle shaped vertices that pulse out when the player hits any part of them
+            like the things in a pinball machine that bounce the ball, but for the player only
+
+new level idea:  escort mission
+  player has to stay near something that moves slowly through the level
+    maybe only a zone around the escort is safe
+      safe from?
+        lasers
+        slime
+        radiation
+    use line of site vision?
+    is it going to feel too slow?
+    where to put in level order?
+      random option instead of reactor?
+      normal level?
+      4th hard level?
+        already too many hard options
+          you could put in 2 hard levels in the level list
+    make the style look like substructure, that level looks great
+      use the motion sense lasers
 
 consider using moving ellipsis as a mob effect
   in to show narrow suck like stentor
@@ -82,26 +132,6 @@ make some new mobs
 new version of history boss with legs and it looks in the same direction the player looked in but +180
   also has a laser sword?
   also shots bullets?
-
-new level element - color keys and keyButtons    
-!new map vault - 
-  color keys and keyButtons and doors
-  black out zones like HVAC
-  motion lasers
-  keep floor flat or mostly flat so keys can be pushed
-
-
-stats -
-  record
-    dmg done from each source
-    dmg taken from each source
-    healing from source
-    energy from source
-  show to player in pause menu
-    or in settings in between runs
-  will this effect performance?
-  have to rework to add source in function calls
-
 
 make one face of a mob take 4x damage
   color face red
@@ -139,18 +169,6 @@ mob non-combat behaviors, like Rain World
   fight other mobs
 
 consider button in pause menu to expand the tech list into a 2-D grid style array (like experiment mode)
-
-
-
-
-new map element - dynamically changing body
-    use a body similar to how you did the spinners and the elevators
-        using map is annoying because you have to update the draw
-    must keep the body convex
-        or just use multiple bodies
-    specifics
-        circle shaped vertices that pulse out when the player hits any part of them
-            like the things in a pinball machine that bounce the ball, but for the player only
 
 do something with lightning bullets
   improve motion
@@ -377,52 +395,13 @@ make guns do different things if  tap or hold fire
   like incendiary, but only active on tap and release
     bigger explosions to balance?
 
-
-
-
-
-//reviewed ideas above this point on oct 6
-
 tech - benefit if you haven't killed any mobs on this level
   have to clean up mobs that die on level spawn from falling blocks
 tech - benefit in the first 20 seconds of the level
 
-soft body boss?
-  search    softBody(x, y, angle = 0, isAttached = true, len = 15, radius = 20, stiffness = 1, damping = 1) {
-
-new level idea: large map sized blocks that can't be destroyed that the player walks on as a part of the level
-  eventually the blocks fall
-    after fall level progresses to a phase 2 to clean up the blocks or leave them
-    should bosses be killed by falling blocks??
-  how to avoid the large block vibrating/dancing on tiny block issue
-
-new level idea:  escort mission
-  player has to stay near something that moves slowly through the level
-    maybe only a zone around the escort is safe
-      safe from?
-        lasers
-        slime
-        radiation
-    use line of site vision?
-    is it going to feel too slow?
-    where to put in level order?
-      random option instead of reactor?
-      normal level?
-      4th hard level?
-        already too many hard options
-          you could put in 2 hard levels in the level list
-    make the style look like substructure, that level looks great
-      use the motion sense lasers
-
-
 tech: conformal - remove the research costs of all tech
   conformal - similar rules for small and big scales  linked to holographic principle
   there's about 15 tech with a research cost
-
-tech: holonomy - parallel transport of a vector leads to movement (applies to curved space)
-  when far away from your wormhole regenerate 1% of your max energy per second
-  when far away from your wormhole reduce damage taken
-  heal last hit damage after enter wormhole
 
 tech: quasar - plasma torch from both ends of wormhole
   only after wormhole eats a block fire?
@@ -457,7 +436,8 @@ new snakeBoss type that eats mobs
     nothing
   make snake new colors, width
 
-Boss mob - takes a snapshot of the positions of all mobs, player, blocks, power ups.  Then 3 seconds later it teleports everything back to those spots.
+Boss mob - takes a snapshot of the positions of all mobs, player, blocks, power ups.
+  Then 3 seconds later it teleports everything back to those spots.
   after snap shot is stored draw outline of body positions for a second to show the change
   immune after snapshot?   or  immune after teleport?
 Boss mob - records the position of mobs every few cycles
@@ -489,25 +469,12 @@ tech - after a power up is duplicated
     gain 1.01x damage permanently
   cool name:
 
-after picking up heals gain ____
-  0.1x damage taken for 12s
-after picking up ammo gain ____
-  4x fire rate for 12s
-after picking up research gain ____
-  +10 choices for 12s
-
-tech: Energy generation increases with you velocity
+tech: Energy generation increases with your velocity
   Newtons' 3rd law?
 
 explosions have a chance to spawn spores
   infinite feedback loop with spores that explode?
 
-animate egg laying mobs
-  just draw a circle when it happens?
-
-improve new player experience
-  training is too long to be a tutorial
-    before nail gun level offer player option to continue or switch to normal game
 
 +40% foam size
 +40% foam damage
@@ -551,49 +518,7 @@ write code the checks version and compares it to the version from patch notes
   and link to main page if they don't match
   (this is because there are several outdated versions hosted on sites with ads)
 
-foam tech: increase size of foam and increase duration, but drop speed down, so they come to a stop and just hang
-  allow them to harm player?
-    this is probably just too annoying
-Foam slow down mobs twice as much and slowly pulls them towards the ground
-  +30% foam damage
-  Half foam velocity
-  Foam is now effected by gravity
-  Requires a source of foam and not aerogel
-  https://en.m.wikipedia.org/wiki/Tungsten_hexafluoride
-
-if needles touch map and mob at the same time pin mob to map
-  this might be better as a railgun tech, or a railgun rework
-  name rebar
-
-tech prismatic laser - cycles between different laser colors every 1-2 seconds
-
-sword slash for plasma torch  (giving up on this for now,  had trouble making graphics look good)
-  activates when mouse is close to player
-    gradual activation
-    sharp cut off
-      use length of torch as cut off length
-  make it look like hollow knight slash
-  what about upgrades to extruder,plasma ball
-    give them their own version of a slash?
-    make a tech that buffs the slash, but it disables extruder,plasma ball
-
-defense power up - a short term defense boost, like the ones for damage.
-  Or maybe it would last until you take one hit.
-  Or last until you lost a total of 20 health.
-
 super-bot:  fires super balls
-
-tech: after a needle hits a mobs
-  the needle splits into 3 needles?
-  reset your fire CD?
-  fire again for zero ammo
-  2x damage for each consecutive mob hit?
-
-make a lemming that walks until it hits a wall and then turns around robotically
-  body or mob?
-  can't be killed?
-
-tech circular polarization - wave gun bullets move in a circle
 
 Tech: relativity
   Simulation speed scales with movement speed. When still, time moves at 0.4 speed, at full walking speed it’s 1. (So if you’re falling or something and you move faster the simulation will be faster than usual)
@@ -602,7 +527,6 @@ Tech: relativity
 wormhole tech - teleport away mobs with mass below 3 when they get too near the player
     short CD, small energy cost, only mobs below a mass
 
-tech: Bose Einstein condensate - freezes enemies in pilot wave, and drains some energy?
 
 mob status effect - vulnerability
   mobs take 4x damage for __ time
@@ -624,33 +548,8 @@ hookBoss fires a hook that pulls player towards it
   player targeted unless cloaking
   also add effect to finalBoss
 
-mob status effect - emit - mobs fire lasers for a few seconds
-  tech: phosphorescence - mobs emit after being hit with laser beams
-
-Tech: "Solid rocket motor": Missiles would start at 300% speed and 200% missile damage upon explosion, but the speed and damage would decrease to 40% speed and damage as time goes on
-tech: every time shotgun fires it's a different shotgun mode:  nails, ice, needles, worms, fleas, rivets, ...  but you get more ammo
-
-for tech power ups no tech options are displayed until you research once
-  or display only JUNK until you research once
-  increase the number of options after each research
-
-tech increase max energy and energy to 5000, but you can no longer regen energy through any process
-  JUNK?
-
-it would be nice if there was incentive to go slow when choosing tech so n-gon is more relaxing
-  add some css based visual effects for opening up a tech,gun,field
-  some reward animation for choosing your tech
-
-PWA?
-  https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps
-  https://codeburst.io/how-to-easily-turn-your-static-website-to-a-progressive-web-app-pwa-b0af08da9693
-  https://github.com/landgreen/n-gon/pull/32/files
-
-tech: laser reflections increase damage
 
 Boss that shoots out a ring of bullets, then after a few seconds it gravitates the bullets back
-
-tech give laser mines more lasers (3->4? 5?)
 
 rewindBoss:  after hitting 1/5 damage thresholds the boss rewinds back in time to where it was a few seconds ago
   track it's data like player history
@@ -667,34 +566,8 @@ path-finding
     drones?
     bots that can go far from player and return
 
-a mine tech that makes mines you can stand on
-  works similar to the field block throwing system
-    but you don't need to find a block to throw
-  blocks explode after mobs touch them
-    or 3 seconds after you touch them
-  benefits from all block tech
-
-mobs that are invulnerable from the front, or from a specific direction
-
-add anticipation to more mob attacks
-  stabber
-  striker
-
-figure out how to get friction effects on map/body to apply to player
-
 training
-  save training level progress as local variable
-    reset progress to zero if you clear all training levels
-    maybe only save progress if you made if past the trainingHeal level
-  make the training button more obvious if the account has only played 1-2 times
-    larger?
-    position?
-    animated text?
-  uses the lore voice/text code?
   replace all mob clear triggers with button triggers?
-  tutorial rooms:
-      look around with your mouse?
-      easier deflecting level, with 1-2 attacking mobs
   gun rooms: (different mobs type in each room)
     different mobs in each room
       how to introduce mob shields?
@@ -713,13 +586,6 @@ training
     cloaking - sneak past mobs to collect some heals
     pilot wave - toss blocks at mobs
     worm hole - teleport past lasers
-  puzzle/platforming rooms:
-    use the double constrained platforms
-    stealth room
-      probably should make 2+
-  combat rooms:
-    boss gauntlet, spawn with nothing but a few power ups and fight 10 bosses
-    use no gun, just bots to kil stuff
 
 electric motors: increases movement speed and jump height, but jumping and moving costs energy
   overwrite the key event listeners?
@@ -731,11 +597,6 @@ quasarBoss: inverted pulsar boss that hits everything except where its aiming
 Plasma Burner: upgrade for plasma torch, basically just a jet engine. does high damage, but short range, mostly for player movement.
   maybe reduce gravity to really low then apply a vector away from mouse direction
 
-auto-gon - auto battler with n-gon mob AI and tech
-  you build a group of mobs and bosses from n-gon
-    they fight other mobs and bosses
-  similar research and tech system to n-gon
-  some mobs can fire player weapons
 
 Pilot wave tech
   Energy use is increased, but you can now shape blocks using pressure
@@ -754,8 +615,6 @@ map: observatory
   button controls rotation of telescope
   laser beam shoots out of telescope
   button opens the dome
-
-buttons that turn off the jump boosts
 
 
 ******************************************************** MOBS ********************************************************

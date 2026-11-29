@@ -26,8 +26,6 @@ Object.assign(levelEditor, {
     drag: null, //{ kind: "move" | "handle" | "draw" | "box" | "pan", ... } while a mouse button is held
     hoverId: null,
     isTesting: false, //start test restarts the level like a run, stop test restarts it for editing
-    testSeed: "", //simulation menu, Math.seed for each level start, so tests spawn the same, empty keeps it random
-    spawnLists: null, //the mob and boss lists in their first order, a seeded test reshuffles them from it
     isCamera: false, //the simulation menu's camera button, the player hides and stops colliding, WASD or the arrows fly the view, see flyCamera(), not remembered
     cameraAnchor: null, //where the hidden player is held while the camera flies
     cameraVelocity: { x: 0, y: 0 }, //the flying camera eases in and out
@@ -42,7 +40,6 @@ Object.assign(levelEditor, {
     isKeepingTest: false, //an edit that doesn't stop full test, like setting the loadout, see commit()
     isLoadoutPending: false, //a level just opened, its first start gives the level's loadout, see startLevel()
     savedAutopilot: null, //the on and draft settings to restore after using the full test button
-    testLevel: 5, //level.levelsCleared while editing, for mob types, difficulty, and damage, at 0 random mobs don't spawn
     vertex: null, //{ id, active, error } while editing a map or block's vertices, active is the clicked vertex, error is why typed vertices didn't work
     pathDraw: null, //{ points, handles, forId, forKey } while drawing a path, see the drawPath command, forId is the element whose ref prop forKey gets the path when it's done (drawRef)
     hiddenTypes: new Set(), //the explorer's hide, hidden elements aren't built while editing, tests show them
@@ -112,8 +109,6 @@ Object.assign(levelEditor, {
         const recentAdds = levelEditor.recall("levelEditorRecentAdd", null)
         levelEditor.recentAdds = Array.isArray(recentAdds?.slots) ? recentAdds.slots : []
         levelEditor.recentAddNext = Number.isInteger(recentAdds?.next) ? recentAdds.next : 0
-        const testLevel = Number(levelEditor.recall("levelEditorTestLevel", 5))
-        if (Number.isFinite(testLevel) && testLevel >= 0) levelEditor.testLevel = Math.min(30, Math.round(testLevel))
         const layers = levelEditor.recall("levelEditorDebugDraw", [])
         levelEditor.debugDraw = new Set(Array.isArray(layers) ? layers.filter(name => levelEditor.debugLayers.some(([layer]) => layer === name)) : [])
         const grid = Number(levelEditor.recall("levelEditorGrid", 25))
@@ -163,9 +158,17 @@ Object.assign(levelEditor, {
     },
     startLevel() { //called by level.start() in place of level.load()
         const data = levelEditor.data
+        const mapSeed = String(data?.seed ?? "").trim()
+        const seedEditorRng = seedText => {
+            if (typeof seedRng === "undefined") return
+            const savedInitialSeed = Math.initialSeed
+            seedRng.init(seedText)
+            Math.initialSeed = savedInitialSeed
+        }
         levelEditor.restoreLoadout()
         if (levelEditor.isLoadoutPending) { //opening a level starts with its loadout, or with nothing if it has none
             levelEditor.isLoadoutPending = false
+            if (mapSeed) seedEditorRng(mapSeed)
             levelEditor.giveLoadout(data.loadout)
         }
         level.levels = [data.name]
@@ -173,33 +176,31 @@ Object.assign(levelEditor, {
         simulation.isCheating = true //editing isn't a run, so it doesn't count, store tech, or show the training choice at the exit
         if (!levelEditor.gameCamera) levelEditor.gameAutoZoom = simulation.isAutoZoom //the first start since the editor opened
         simulation.isAutoZoom = false
-        level.levelsCleared = levelEditor.testLevel //saveGame.autosave() skips the editor, so this doesn't make a checkpoint
+        level.levelsCleared = data.isTraining ? 1 : 5 //saveGame.autosave() skips the editor, so this doesn't make a checkpoint
         level.updateDifficulty()
-        const random = Math.random
-        const isSeeded = levelEditor.testSeed !== ""
-        if (isSeeded) { //the seed makes the level's start the same each test: mob types, which spots get mobs, bosses, power ups, and debris, what mobs do after is still random
-            Math.seed = Math.abs(Math.hash(levelEditor.testSeed))
-            let seed = Math.seed
-            Math.random = () => { //Math.seededRandom's numbers, only while the level is built
-                seed = (seed * 9301 + 49297) % 233280
-                return seed / 233280
-            }
+        if (levelEditor.isFullTest) { //before seeding, matching level.start()'s communityTrainingLoadout() order
+            const loadout = data?.loadout
+            if (loadout || levelEditor.isTestGuns) levelEditor.savedLoadout = levelEditor.savedSetup(!loadout)
+            if (mapSeed) seedEditorRng(mapSeed)
+            if (loadout) levelEditor.giveLoadout(loadout) //the level's own loadout, what a player starts it with
+            else if (levelEditor.isTestGuns) b.giveGuns("all", 1000) //same loadout as G in testing mode
         }
-        try {
-            if (isSeeded) { //like a run from this seed reaching this level: the mob and boss lists from their first order, shuffled by the seed, then a new mob type each level
-                if (!levelEditor.spawnLists) levelEditor.spawnLists = { tier: spawn.tier.map(list => list.slice()), bossTier: spawn.bossTier.map(list => list.slice()) } //seededShuffle shuffles them in place, each test starts from the same order
-                levelEditor.spawnLists.tier.forEach((list, i) => spawn.tier[i].splice(0, Infinity, ...list))
-                levelEditor.spawnLists.bossTier.forEach((list, i) => spawn.bossTier[i].splice(0, Infinity, ...list))
-                spawn.bossTierIndex = spawn.bossTierIndex.map(() => 0)
-                spawn.setMobTypeSpawnOrder(0)
-                for (let depth = 1; depth <= level.levelsCleared; depth++) spawn.setSpawnList(depth)
-            } else if (!data.isTraining) { //both mob types follow the test depth, including after switching out of a training map
+        level.withSeed(mapSeed, isSeeded => {
+            if (!isSeeded) { //unseeded ("random") maps start fresh each test instead of reusing a previous map's seed, decks, or boss order
+                if (typeof seedRng !== "undefined") seedEditorRng(seedRng.generateSeed())
+                if (typeof b !== "undefined" && b.guns) for (let i = 0; i < b.guns.length; i++) b.guns[i].isRecentlyShown = false
+                if (typeof m !== "undefined" && m.fieldUpgrades) for (let i = 0; i < m.fieldUpgrades.length; i++) m.fieldUpgrades[i].isRecentlyShown = false
+                if (typeof tech !== "undefined" && tech.tech) for (let i = 0; i < tech.tech.length; i++) tech.tech[i].isRecentlyShown = false
+                if (typeof spawn !== "undefined" && spawn.setMobTypeSpawnOrder) spawn.setMobTypeSpawnOrder(level.levelsCleared)
+            }
+            const mobTier = data.isTraining ? (Number(data.mobTier) || 1) : Number(data.mobTier) || 0
+            if (!isSeeded && !mobTier) { //both mob types follow the test depth, including after switching out of a training map
                 const tiers = spawn.mobTierSpawnOrder
                 for (const depth of [level.levelsCleared - 1, level.levelsCleared]) {
                     spawn.randomizeSpawnList(depth < 0 ? 0 : tiers[depth % tiers.length], depth)
                 }
             }
-            if (data.isTraining) level.applyMobTier(Number(data.mobTier) || 1) //its random mobs and bosses are its tier, 1 until it's picked, like from the training menu
+            if (mobTier) level.applyMobTier(mobTier) //its random mobs and bosses are its tier, training defaults to 1 until picked
             if (!levelEditor.gameCamera) levelEditor.gameCamera = simulation.camera
             if (levelEditor.isFullTest) {
                 levelEditor.startFullTest(data)
@@ -217,9 +218,7 @@ Object.assign(levelEditor, {
                 simulation.camera = levelEditor.camera
                 m.look = levelEditor.look
             }
-        } finally {
-            Math.random = random
-        }
+        })
         levelEditor.keptPlayer = null
         levelEditor.loadMobPictures() //once, for the mobs list's pictures
         level.disableExit = true //the exit charges, but doesn't leave
@@ -235,6 +234,7 @@ Object.assign(levelEditor, {
         if (!levelEditor.isActive) return
         levelEditor.restoreLoadout()
         levelEditor.restoreAutopilot()
+        levelEditor.run("closeCode")
         levelEditor.flush()
         clearTimeout(levelEditor.problemTimer)
         levelEditor.setCamera(false, false)
@@ -249,7 +249,6 @@ Object.assign(levelEditor, {
         levelData.isSkipped = () => false
         levelData.forced.clear() //runs never hold a trigger
         document.body.classList.remove("level-editor")
-        levelEditor.run("closeCode")
         if (levelEditor.gameCamera) simulation.camera = levelEditor.gameCamera
         levelEditor.gameCamera = null
         m.look = m.lookDefault
@@ -294,7 +293,7 @@ Object.assign(levelEditor, {
     loadoutOf() { //the player's field, guns, and tech right now, the level's loadout format, see levelData.normalizeLoadout()
         const techCounts = {}
         for (const t of tech.tech) if (t.count > 0 && !t.isLore && !t.isInstant) techCounts[t.name] = t.count //instant tech already did their one time effect
-        return levelData.normalizeLoadout({ field: m.fieldUpgrades[m.fieldMode].name, guns: b.inventory.map(i => b.guns[i].name), tech: techCounts })
+        return levelData.normalizeLoadout({ field: m.fieldUpgrades[m.fieldMode].name, molecularMode: simulation.molecularMode, guns: b.inventory.map(i => b.guns[i].name), tech: techCounts })
     },
     loadoutTip() { //the experiment button's tooltip, with the level's loadout now
         const loadout = levelEditor.data.loadout
@@ -319,10 +318,6 @@ Object.assign(levelEditor, {
             simulation.loop = simulation.normalLoop
             if (simulation.isConstructionMode) document.getElementById("construct").style.display = "none"
         }
-        const loadout = levelEditor.data?.loadout
-        if (loadout || levelEditor.isTestGuns) levelEditor.savedLoadout = levelEditor.savedSetup(!loadout)
-        if (loadout) levelEditor.giveLoadout(loadout) //the level's own loadout, what a player starts it with
-        else if (levelEditor.isTestGuns) b.giveGuns("all", 1000) //same loadout as G in testing mode
         //The autopilot drawer is shared across levels, including when it's added mid-test, see guardEffects(). It only exists once autopilot has loaded.
         const session = levelEditor.fullTestSession = { stopped: false, effects: new Set(simulation.ephemera) }
         const isCurrent = () => levelEditor.isFullTest && levelEditor.fullTestSession === session && !session.stopped
@@ -531,6 +526,7 @@ Object.assign(levelEditor, {
         levelEditor.updateHistoryButtons()
         levelEditor.renderExplorer()
         levelEditor.countProblems()
+        levelEditor.refreshSeedInspector()
     },
     undo() {
         levelEditor.rewind(levelEditor.history.index - 1)
@@ -548,9 +544,11 @@ Object.assign(levelEditor, {
         const old = new Map(levelEditor.data.elements.map(el => [el.id, JSON.stringify(el)]))
         const ids = data.elements.filter(el => old.get(el.id) !== JSON.stringify(el)).map(el => el.id) //only rebuild what's different, so blocks that weren't changed stay where they were pushed
         for (const id of old.keys()) if (!levelData.find(data, id)) ids.push(id)
+        const isTrainingChanged = data.isTraining !== levelEditor.data.isTraining
         levelEditor.data = levelData.data = data
         levelData.indexElements(data)
         levelEditor.applyLevelProps()
+        if (isTrainingChanged) levelEditor.renderLeft()
         if (levelEditor.isFullTest) { //the level is the export JS right now
             levelEditor.changed()
             return levelEditor.stopFullTest()
@@ -562,10 +560,13 @@ Object.assign(levelEditor, {
         if (isCode) levelEditor.restart(true, true)
     },
     applyLevelProps() { //level properties show right away
+        level.levelsCleared = levelEditor.data.isTraining ? 1 : 5
+        level.updateDifficulty()
         levelData.applySettings(levelEditor.data)
         levelEditor.refreshFields()
     },
     setData(data) { //switch to another level
+        levelEditor.run("closeCode") //finish editing the outgoing level before saving it
         levelEditor.flush()
         const isNew = !levelData.store.has(data.name)
         levelData.store.save(data)
@@ -1582,6 +1583,11 @@ Object.assign(levelEditor, {
                 levelEditor.restart()
             },
         },
+        seedInspector: { //pure forecast of what a seed gives this map, see levelEditor.seedForecast()
+            label: "seed inspector: preview what a seed gives this map in tests and training runs, its mobs, boss, and starting gun, and the gun, field, and tech choices", run(seedText) {
+                levelEditor.openSeedInspector(seedText)
+            },
+        },
         fullTest: { //the export JS, everything a run would do
             label: "full test: plays the javascript export writes, exactly what the game would load, mobs and power ups always spawn, editing anything stops it", run() {
                 if (levelEditor.isFullTest) return levelEditor.stopFullTest()
@@ -1590,6 +1596,7 @@ Object.assign(levelEditor, {
                     if (error) return levelEditor.showCodeError(error)
                     levelEditor.clearCodeError()
                 }
+                levelEditor.run("closeCode") //commits any pending seed edit and prevents a hidden panel from swallowing Escape
                 levelEditor.setCamera(false, false) //a run has a player
                 levelEditor.isFullTest = true
                 levelEditor.isPanelsHidden = true //see the level like a player, tab shows them, stopping shows them again
@@ -1825,8 +1832,9 @@ Object.assign(levelEditor, {
                 const isTraining = kind === "training"
                 if (kind !== "training" && kind !== "progression" || levelEditor.data.isTraining === isTraining) return
                 levelEditor.edit(`level.isTraining = ${isTraining}`, data => { data.isTraining = isTraining })
+                levelEditor.applyLevelProps()
                 levelEditor.renderRight()
-                levelEditor.renderLeft() //load's level pool button is only for progression levels
+                levelEditor.renderLeft() //load's level pool button and simulation's test row depend on isTraining
             },
         },
         laserStyle: { //switch selected lasers between a beam and an arc, a color that's still the other one's starting color changes with it
@@ -1862,7 +1870,7 @@ Object.assign(levelEditor, {
                 levelEditor.edit(`${levelEditor.describe(shapes)} to ${typeName}`, data => {
                     data.elements = data.elements.map(el => {
                         if (!ids.includes(el.id)) return el
-                        const shared = { friction: el.friction, restitution: el.restitution, ...(el.group ? { group: el.group } : {}) } //and its group
+                        const shared = { friction: el.friction, restitution: el.restitution, surface: el.surface, ...(el.group ? { group: el.group } : {}) } //and its group
                         return { ...levelElements.create(typeName, { ...levelElements.shapeGeometry(el), ...shared }), id: el.id }
                     })
                     const changed = new Set(ids)
@@ -2190,12 +2198,18 @@ Object.assign(levelEditor, {
         },
         closeCode: {
             label: "close", run() {
+                const panel = document.getElementById("level-editor-code")
+                if (panel.classList?.contains?.("le-seed-panel")) {
+                    const input = panel.querySelector?.("#le-seed-inspect-input")
+                    input?.blur() //a pending edit commits through the input's change handler
+                    panel.classList.remove("le-seed-panel")
+                }
                 levelEditor.keepCodeDraft()
                 levelEditor.whole = null
                 levelEditor.codeEditing = null
                 levelEditor.fileRequest++
                 levelEditor.pendingImport = null
-                document.getElementById("level-editor-code").classList.remove("le-open")
+                panel.classList.remove("le-open")
             }
         },
         importLevel: {
@@ -2319,6 +2333,7 @@ Object.assign(levelEditor, {
                 const changes = levelEditor.changesOf(name) //one nobody changed goes without asking, like a copy of a written level that was only looked at, otherwise it says what changed
                 if (changes.length && !confirm(`delete ${name}?\n\nchanged since it was made:\n${changes.slice(0, 6).join("\n")}${changes.length > 6 ? `\n… ${changes.length - 6} more` : ""}`)) return
                 if (name === levelEditor.data.name) {
+                    levelEditor.run("closeCode")
                     clearTimeout(levelEditor.saveTimer)
                     levelEditor.saveTimer = null //switching levels must not save the deleted level again
                 }
@@ -2955,12 +2970,10 @@ Object.assign(levelEditor, {
                 //<div class="le-grid le-two le-run le-flush-x">${levelEditor.button("test", levelEditor.isTesting ? `${stop} stop` : `${play} quick test`, "", levelEditor.isTesting)}${levelEditor.button("fullTest", isExport ? `${stop} stop` : `${play} full test`, "", isExport)}</div>
                 //and guns, after invincible, full test always gives every gun now: ${levelEditor.button("testGuns", "guns", "", levelEditor.isTestGuns, "start full test with every gun and full ammo, changing this restarts the test")}
                 //and mobs, only quick test used it, the last button after guns: ${levelEditor.button("testSpawning", "mobs", "", levelEditor.isTestSpawning || isExport, `quick test spawns mobs and power ups${isExport ? ", full test always does" : ""}`, { disabled: isExport })}
-                return `<div class="le-row le-test-settings">${levelEditor.button("fullTest", isExport ? `${stop} stop` : `${play} test`, "", isExport, undefined, { className: "le-run" })}
-                <span class="le-row"><span class="le-label">lvl</span><input class="le-number le-short" aria-label="test level" data-setting="testLevel" value="${levelEditor.testLevel}" inputmode="numeric" maxlength="2" spellcheck="false" title="how many levels into a run you're testing, it picks mob types and difficulty, at 0 random mobs don't spawn"></span>
-                <span class="le-row"><span class="le-label">seed</span><input class="le-number" aria-label="test seed" data-setting="testSeed" value="${levelEditor.escape(levelEditor.testSeed)}" placeholder="random" spellcheck="false" title="the same seed starts each test the same: mob types, which spots get mobs, bosses, power ups, and debris, what mobs do after is still random, empty is random"></span></div>
+                return `<div class="le-grid le-two le-test-settings le-flush-x le-flush-top">${levelEditor.button("seedInspector", "seed inspector", "", false, undefined, { className: "le-run" })}${levelEditor.button("fullTest", isExport ? `${stop} stop` : `${play} test`, "", isExport, undefined, { className: "le-run" })}</div>
             ${isExport ? `<div class="le-grid le-one le-flush-x">${levelEditor.button("testAutopilot", "autopilot", "", autopilot.isRequested())}</div>` : ""}
             <div class="le-grid le-time le-flush-x">${levelEditor.button("timeStop", "stop time", "", levelEditor.isTimeStopped, `everything but the player freezes, you can still edit, a speed starts it again${exportNote}`, { disabled: isExport })}${[0.1, 0.5, 1, 2].map(scale => levelEditor.button("timeScale", `${scale}×`, scale, !levelEditor.isTimeStopped && levelEditor.timeScale === scale, `game speed${exportNote}`, { disabled: isExport })).join("")}</div>
-            <div class="le-grid le-sixths le-flush-x le-flush-bottom">${levelEditor.button("experiment", "experiment", "", false, levelEditor.loadoutTip(), { className: "le-half" })}${levelEditor.button("invincible", "invincible", "", levelEditor.isInvincible, "the player takes no damage, in both tests too, the health bars hide", { className: "le-half" })}${levelEditor.debugLayers.map(([name, tip]) => levelEditor.button("debugDraw", name, name, levelEditor.debugDraw.has(name), tip + exportNote, { disabled: isExport, className: "le-third" })).join("")}</div>`
+            <div class="le-grid le-sixths le-flush-x le-flush-bottom">${levelEditor.button("experiment", "experiment", "", false, levelEditor.loadoutTip(), { className: "le-half" })}${levelEditor.button("invincible", "invincible", "", levelEditor.isInvincible, "the player takes no damage, in test too, the health bars hide", { className: "le-half" })}${levelEditor.debugLayers.map(([name, tip]) => levelEditor.button("debugDraw", name, name, levelEditor.debugDraw.has(name), tip + exportNote, { disabled: isExport, className: "le-third" })).join("")}</div>`
             },
         },
         {
@@ -3020,6 +3033,7 @@ Object.assign(levelEditor, {
         panel.querySelector('[data-command="applyCode"]').hidden = mode !== "code"
         panel.querySelector('[data-command="codeNext"]').hidden = true //setCodeFocus() shows it
         for (const command of ["importBack", "importNoCode", "importRun"]) panel.querySelector(`[data-command="${command}"]`).hidden = !isConfirm
+        panel.classList.remove("le-seed-panel")
         panel.classList.add("le-open")
         report.scrollTop = 0
         if (isEditable) {
@@ -3027,6 +3041,98 @@ Object.assign(levelEditor, {
             textarea.setSelectionRange(0, 0) //from the top
             textarea.scrollTop = 0
         }
+    },
+    seedForecast(seed) { //what a seed does for this map in tests and training runs (level.withSeed()), not a whole run, see seedRng.inspectMap()
+        const data = levelEditor.data
+        return seedRng.inspectMap(seed, { isTraining: data.isTraining, isEditor: true, mobTier: data.mobTier, loadout: data.loadout, elements: data.elements })
+    },
+    refreshSeedInspector() { //keep the open seed inspector in sync when undo/redo, mobTier, training/progression, loadout, or boss spots change
+        const panel = document.getElementById("level-editor-code")
+        if (!panel?.classList?.contains?.("le-open") || !panel.classList.contains("le-seed-panel") || !levelEditor.data) return
+        const input = panel.querySelector?.("#le-seed-inspect-input")
+        const pre = panel.querySelector?.(".le-seed-pre")
+        const textarea = panel.querySelector?.("textarea")
+        if (!input || !pre) return
+        if (document.activeElement !== input) input.value = String(levelEditor.data.seed ?? "")
+        const trimmed = String(input.value ?? "").trim()
+        if (!trimmed) {
+            pre.textContent = "random"
+            pre.classList?.add?.("le-seed-random")
+            if (textarea) textarea.value = "random"
+            return
+        }
+        const updated = levelEditor.seedForecast(trimmed)
+        const nextText = seedRng.formatMapInspect(updated)
+        pre.textContent = nextText
+        pre.classList?.remove?.("le-seed-random")
+        if (textarea) textarea.value = `seed: ${updated.seed}\n\n${nextText}`
+    },
+    openSeedInspector(seedText) { //text popup forecasting a seed without mutating live game state
+        const data = levelEditor.data
+        const initial = String((seedText !== undefined && seedText !== null && seedText !== "" ? seedText : data?.seed) ?? "").trim()
+        const isRandom = !initial
+        const report = isRandom ? null : levelEditor.seedForecast(initial)
+        const text = seedRng.formatMapInspect(report)
+        const copyText = isRandom ? "random" : `seed: ${report.seed}\n\n${text}`
+        const html = `<div class="le-row le-seed-bar">
+                <label class="le-seed-label" for="le-seed-inspect-input">seed</label>
+                <input id="le-seed-inspect-input" class="le-value le-seed-input" type="text" value="${levelEditor.escape(initial)}" placeholder="random" spellcheck="false" autocomplete="off">
+                <span class="le-segment">
+                    <button type="button" class="le-button" data-seed-action="generate" title="generate a new random seed for this level">generate</button>
+                    <button type="button" class="le-button" data-seed-action="clear" title="clear the level's seed so it starts random">clear</button>
+                </span>
+            </div>
+            <pre class="le-seed-pre${isRandom ? " le-seed-random" : ""}">${levelEditor.escape(text)}</pre>`
+        levelEditor.openPanel("seed inspector", copyText, html)
+        const panel = document.getElementById("level-editor-code")
+        panel.classList.add("le-seed-panel")
+        panel.querySelector("[data-code-name]").innerHTML = `seed inspector <span class="le-name-note">- for tests and training runs, not progression runs</span>`
+        const reportEl = panel.querySelector(".le-report")
+        const bar = reportEl.querySelector(".le-seed-bar")
+        const input = bar.querySelector("#le-seed-inspect-input")
+        const pre = reportEl.querySelector(".le-seed-pre")
+        const textarea = panel.querySelector("textarea")
+        const refresh = nextSeed => {
+            const trimmed = String(nextSeed ?? "").trim()
+            if (!trimmed) {
+                pre.textContent = "random"
+                pre.classList.add("le-seed-random")
+                textarea.value = "random"
+                return ""
+            }
+            const updated = levelEditor.seedForecast(trimmed)
+            const nextText = seedRng.formatMapInspect(updated)
+            pre.textContent = nextText
+            pre.classList.remove("le-seed-random")
+            textarea.value = `seed: ${updated.seed}\n\n${nextText}` //so the panel's copy button copies the seed + live forecast
+            return updated.seed
+        }
+        const commit = value => {
+            const trimmed = String(value ?? "").trim()
+            if (panel.classList.contains("le-seed-panel") && levelEditor.data && levelEditor.data.seed !== trimmed) {
+                levelEditor.setLevelProp("seed", trimmed)
+            }
+        }
+        input.addEventListener("input", () => {
+            refresh(input.value)
+        })
+        input.addEventListener("change", () => {
+            const trimmed = refresh(input.value)
+            commit(trimmed)
+        })
+        bar.addEventListener("click", event => {
+            const btn = event.target.closest("[data-seed-action]")
+            if (!btn) return
+            if (btn.dataset.seedAction === "generate") {
+                input.value = seedRng.generateSeed()
+                refresh(input.value)
+                commit(input.value)
+            } else if (btn.dataset.seedAction === "clear") {
+                input.value = ""
+                refresh("")
+                commit("")
+            }
+        })
     },
     confirmImport(parts) { //the import warning: a pasted level's javascript doesn't run until the player reads it and says so, levelEditor.pendingImport is the level
         const flags = levelData.codeFlags(parts.map(part => part.code).join("\n"))
@@ -3635,7 +3741,7 @@ Object.assign(levelEditor, {
                 input.checked = !!value
             } else {
                 input.value = levelEditor.formatValue(value)
-                if (input.matches(".le-value")) input.style.width = levelEditor.fieldWidth(input.value)
+                if (input.matches(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
             }
             const swatch = input.parentElement.querySelector("[data-swatch]")
             if (swatch) swatch.value = levelEditor.hexColor(value)
@@ -3733,7 +3839,8 @@ Object.assign(levelEditor, {
         } else {
             const isText = prop.kind === "text" || prop.kind === "color"
             const text = isMixed ? "" : levelEditor.formatValue(value)
-            input = `${isText ? `<span class="le-quote">"</span>` : ""}<input class="le-value${isText ? " le-text" : ""}" ${data} value="${levelEditor.escape(text)}"${isMixed ? ` placeholder="mixed"` : ""} style="width: ${levelEditor.fieldWidth(text || (isMixed ? "mixed" : ""))}" spellcheck="false" autocomplete="off">${isText ? `<span class="le-quote">"</span>` : ""}`
+            const placeholder = isMixed ? "mixed" : prop.placeholder || ""
+            input = `${isText ? `<span class="le-quote">"</span>` : ""}<input class="le-value${isText ? " le-text" : ""}" ${data} value="${levelEditor.escape(text)}"${placeholder ? ` placeholder="${levelEditor.escape(placeholder)}"` : ""} style="width: ${levelEditor.fieldWidth(text || placeholder)}" spellcheck="false" autocomplete="off">${isText ? `<span class="le-quote">"</span>` : ""}`
             if (prop.kind === "color") input = `<input type="color" class="le-swatch" aria-label="${levelEditor.escape(prop.label || prop.key)} color picker" data-swatch value="${levelEditor.hexColor(isMixed ? "#000" : value)}" title="pick a color">${input}`
         }
         return `<div class="le-prop">${key} ${input}<span class="color-symbol">,</span></div>`
@@ -4286,9 +4393,12 @@ Object.assign(levelEditor, {
         if (prop.kind === "bool") return { value: input.checked }
         if (prop.kind === "ref") return { value: input.value === "" ? null : Number(input.value) }
         if (prop.kind === "number") {
-            const value = Number(input.value)
+            let value = Number(input.value)
             if (input.value.trim() === "" || !Number.isFinite(value)) return null
-            return { value: prop.min !== undefined ? Math.max(prop.min, value) : value }
+            if (prop.isInt) value = Math.round(value)
+            if (prop.min !== undefined) value = Math.max(prop.min, value)
+            if (prop.max !== undefined) value = Math.min(prop.max, value)
+            return { value }
         }
         if (prop.kind === "select" && input.value === "") return null //mixed
         return { value: input.value }
@@ -4321,7 +4431,14 @@ Object.assign(levelEditor, {
         const read = levelEditor.readValue(input, prop)
         if (!read) return levelEditor.revertField(input) //not a number, put the old value back
         const value = read.value
-        if (owner === levelEditor.data) return levelEditor.setLevelProp(key, value)
+        if (owner === levelEditor.data) {
+            levelEditor.setLevelProp(key, value)
+            if (prop.kind === "number" && input.isConnected && levelEditor.scrub?.input !== input) {
+                levelEditor.revertField(input)
+                if (input.matches(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
+            }
+            return
+        }
         const el = owner
         levelEditor.edit(`${levelEditor.describe([el])}.${key} = ${levelEditor.codeValue(value)}`, () => {
             if (prop.write) {
@@ -4358,11 +4475,13 @@ Object.assign(levelEditor, {
             }
             return levelEditor.renderRight()
         }
+        if (key === "seed") value = value.trim()
         levelEditor.edit(`level.${key} = ${levelEditor.codeValue(value)}`, () => {
             data[key] = value
             return []
         })
         levelEditor.applyLevelProps()
+        if (levelEditor.isTesting && (key === "seed" || key === "mobTier")) levelEditor.restart()
     },
     stepProp(input, direction) { //arrow keys in a number field
         const prop = levelEditor.findProp(input.dataset.key, input.dataset.owner === "many" ? levelEditor.selected()[0] : levelEditor.ownerOf(input))
@@ -4403,7 +4522,11 @@ Object.assign(levelEditor, {
         }
         const step = scrub.prop.isGrid ? Math.max(1, levelEditor.grid) : scrub.prop.step || 1
         const steps = Math.round(moved / (scrub.prop.isGrid ? 8 : 3)) * (event.shiftKey ? 10 : 1) //grid steps are big, so they take more pixels, shift is 10×
-        const text = levelEditor.formatValue(Number((scrub.start + steps * step).toFixed(6)))
+        let next = Number((scrub.start + steps * step).toFixed(6))
+        if (scrub.prop.isInt) next = Math.round(next)
+        if (scrub.prop.min !== undefined) next = Math.max(scrub.prop.min, next)
+        if (scrub.prop.max !== undefined) next = Math.min(scrub.prop.max, next)
+        const text = levelEditor.formatValue(next)
         if (text === scrub.input.value) return
         scrub.input.value = text
         scrub.input.style.width = levelEditor.fieldWidth(text)
@@ -4531,11 +4654,6 @@ Object.assign(levelEditor, {
             step.title = `${step.title}\n\n${levelEditor.stepDiff(Number(step.dataset.arg))}`
         }
     })
-    left.addEventListener("input", event => { //the test level is a number, letters and symbols don't go in
-        if (event.target.dataset.setting !== "testLevel") return
-        const digits = event.target.value.replace(/\D/g, "")
-        if (digits !== event.target.value) event.target.value = digits
-    })
     const onSettingChange = event => { //the left panel and the status bar, which has grid and zoom
         if (event.target.dataset.key) levelEditor.setProp(event.target)
         if (event.target.dataset.setting === "grid") {
@@ -4548,20 +4666,6 @@ Object.assign(levelEditor, {
             const value = Number(event.target.value)
             if (Number.isFinite(value) && value > 0) levelEditor.zoomTo(value)
             event.target.value = Math.round(levelEditor.zoomScale)
-        }
-        if (event.target.dataset.setting === "testSeed") {
-            levelEditor.testSeed = event.target.value.trim()
-            levelEditor.restart()
-        }
-        if (event.target.dataset.setting === "testLevel") {
-            const value = Number(event.target.value)
-            if (event.target.value !== "" && Number.isFinite(value) && value >= 0) { //cleared goes back, not to 0
-                levelEditor.testLevel = Math.min(30, Math.round(value))
-                levelEditor.remember("levelEditorTestLevel", levelEditor.testLevel)
-                levelEditor.restart()
-            } else {
-                event.target.value = levelEditor.testLevel
-            }
         }
     }
     left.addEventListener("change", onSettingChange)
@@ -4632,7 +4736,7 @@ Object.assign(levelEditor, {
                 levelEditor.exploreSearch = event.target.value
                 levelEditor.renderExplorer()
             }
-            if (event.target.matches(".le-value")) event.target.style.width = levelEditor.fieldWidth(event.target.value)
+            if (event.target.matches(".le-value")) event.target.style.width = levelEditor.fieldWidth(event.target.value || event.target.placeholder)
             if (event.target.matches("[data-swatch]")) { //the color picker fills in the text next to it, and the level shows it right away
                 const text = event.target.parentElement.querySelector("[data-key]")
                 levelEditor.previewColor(text, event.target.value)

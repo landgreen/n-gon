@@ -151,13 +151,17 @@ const simulation = {
                 if (action.remaining <= 0) return false
                 action.remaining--
                 const options = []
-                for (let i = 0; i < tech.tech.length; i++) {
-                    const t = tech.tech[i]
+                const source = tech.defaultOrder || tech.tech
+                for (let i = 0; i < source.length; i++) {
+                    const t = source[i]
                     if (t.count < t.maxCount && t.allowed() && !t.isBadRandomOption && !t.isLore && !t.isJunk && !t.isAltRealityTech && !tech.isNonDemolitionKept(t, action.keep ?? null)) { //localization only replaces the tech it didn't keep
-                        for (let j = 0; j < t.frequency; j++) options.push(i)
+                        for (let j = 0; j < t.frequency; j++) options.push(t.name)
                     }
                 }
-                if (options.length) tech.giveTech(options[Math.floor(Math.random() * options.length)])
+                if (options.length) {
+                    const rand = typeof seedRng !== "undefined" ? seedRng.next("realityTech") : Math.random()
+                    tech.giveTech(options[Math.floor(rand * options.length)])
+                }
                 return true
             }
             case "applied science": {
@@ -460,6 +464,7 @@ const simulation = {
     },
     switchGun() {
         if (!tech.isTransverse && b.activeGun === 3) b.guns[3].waves = []; //empty array of longitudinal wave bullets
+        if (b.activeGun === 10 && b.inventory[b.inventoryGun] !== 10 && b.guns[10].charge > 0) b.guns[10].launch(Math.max(b.guns[10].charge, 2)); //launch a charging mine on gun switch or salvo
         if (tech.crouchAmmoCount) tech.crouchAmmoCount = 1 //this prevents hacking the tech by switching guns
         if (b.inventory.length > 0) b.activeGun = b.inventory[b.inventoryGun];
         simulation.updateGunHUD();
@@ -753,6 +758,7 @@ const simulation = {
     gravity() {
         function addGravity(bodies, magnitude) {
             for (let i = 0; i < bodies.length; i++) {
+                if (bodies[i].isStatic) continue;
                 bodies[i].force.y += bodies[i].mass * magnitude;
             }
         }
@@ -762,18 +768,28 @@ const simulation = {
         }
         player.force.y += player.mass * simulation.g;
     },
+    startingHealth: 0.25,
     firstRun: true,
     splashReturn() {
+        const wasEditor = typeof levelEditor !== "undefined" && levelEditor.isActive;
         levelEditor.close()
         mouseMove.unlock()
-        document.getElementById("previous-seed").innerHTML = `previous seed: <span style="font-size:80%;">${Math.initialSeed}</span><br>`
-        document.getElementById("seed").value = Math.initialSeed = Math.seed //randomize initial seed
-
-        //String(document.getElementById("seed").value)
-        // Math.seed = Math.abs(Math.hash(Math.initialSeed)) //update randomizer seed in case the player changed it
+        if (!wasEditor && !simulation.isTraining) {
+            const prevSeed = String(Math.initialSeed ?? "").trim();
+            seedRng.previousSeed = prevSeed;
+            const prevSafe = seedRng.escape(prevSeed);
+            document.getElementById("previous-seed").innerHTML = prevSeed
+                ? `previous seed: <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.replayPrevious()" title="click to replay this seed">${prevSafe}</button> <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.copySeed(seedRng.previousSeed, this)" title="copy previous seed">copy</button><br>`
+                : "";
+        }
+        const nextSeed = seedRng.generateSeed();
+        const seedInput = document.getElementById("seed");
+        seedInput.value = "";
+        seedInput.placeholder = Math.initialSeed = nextSeed;
 
         canvas.style.filter = "brightness(1)"
         simulation.clearTimeouts();
+        if (typeof lore !== "undefined") lore.stopTrainingSpeech?.();
         titlePage.queueStart() //the title page player drops in after a couple seconds, see js/title.js
         simulation.onTitlePage = true;
         detectDisplayFps()
@@ -792,6 +808,8 @@ const simulation = {
         document.getElementById("start-button").style.opacity = "0";
         saveGame.updateContinueButton()
         document.getElementById("continue-button").style.opacity = "0";
+        level.updateTutorialButton()
+        document.getElementById("tutorial-button").style.opacity = "0";
         document.getElementById("level-editor-splash-button").style.display = "inline"
         document.getElementById("level-editor-splash-button").style.opacity = "0";
         document.getElementById("experiment-grid").style.display = "none"
@@ -804,19 +822,26 @@ const simulation = {
         document.getElementById("health-bg").style.display = "none";
         document.getElementById("defense-bar").style.display = "none"
         document.body.style.cursor = "auto";
-        setTimeout(() => {
+        if (simulation.splashReturnTimeout) {
+            clearTimeout(simulation.splashReturnTimeout)
+            simulation.splashReturnTimeout = null
+        }
+        simulation.splashReturnTimeout = setTimeout(() => {
+            simulation.splashReturnTimeout = null
+            if (!simulation.onTitlePage) return
             document.getElementById("experiment-button").style.opacity = "1";
             document.getElementById("community-button").style.opacity = "1";
             document.getElementById("start-button").style.opacity = "1";
             document.getElementById("continue-button").style.opacity = "1";
             document.getElementById("level-editor-splash-button").style.opacity = "1";
+            document.getElementById("tutorial-button").style.opacity = "1";
             document.getElementById("info").style.opacity = "1";
             document.getElementById("splash").style.opacity = "1";
         }, 200);
     },
     fpsInterval: 0, //set in startGame
     then: null,
-    async startGame(isBuildRun = false, isTrainingRun = false, tutorialStart = "walk") {
+    async startGame(isBuildRun = false, isTrainingRun = false, trainingStart = "walk") {
         let i, len
         if (simulation.isStartingGame) return
         simulation.isStartingGame = true
@@ -834,6 +859,10 @@ const simulation = {
             }
         }
         simulation.isStartingGame = false
+        if (simulation.splashReturnTimeout) {
+            clearTimeout(simulation.splashReturnTimeout)
+            simulation.splashReturnTimeout = null
+        }
         titlePage.stop() //removes the title page player and platforms before the run's player spawns, see js/title.js
         simulation.draw.body = simulation.draw.bodyDefault //undo a community map's custom block drawing from the last run
         simulation.isTextLogOpen = true
@@ -859,6 +888,7 @@ const simulation = {
         document.getElementById("start-button").style.display = "none";
         document.getElementById("continue-button").style.display = "none";
         document.getElementById("level-editor-splash-button").style.display = "none";
+        document.getElementById("tutorial-button").style.display = "none";
         // document.getElementById("experiment-button").style.opacity = "0";
         document.getElementById("splash").onclick = null; //removes the onclick effect so the function only runs once
         document.getElementById("splash").style.display = "none"; //hides the element that spawned the function
@@ -897,13 +927,16 @@ const simulation = {
         } else {
             Composite.add(engine.world, [player])
         }
-        seededShuffle(level.constraint)
-        level.populateLevels()
+        seedRng.closeInspector();
+        seedRng.init(seedRng.resolveInputSeed());
+        level.resetConstraints()
+        level.populateLevels(trainingStart)
         input.endKeySensing();
         simulation.ephemera = []
         simulation.pendingActions = []
         powerUps.pendingSpawns = []
         powerUps.powerUpStorage = []
+        level.levelsCleared = 0; //before resetAllTech, its spawn.setMobTypeSpawnOrder() steps the mob list to this depth, a long last run would shift every level's mobs
         tech.resetAllTech(); //sets tech to default values
         b.resetAllGuns();
         for (i = 0, len = b.guns.length; i < len; i++) { //find which gun 
@@ -923,9 +956,6 @@ const simulation = {
         for (let i = 0; i < m.fieldUpgrades.length; i++) m.fieldUpgrades[i].isRecentlyShown = false //reset recently shown back to zero
         for (let i = 0; i < tech.tech.length; i++) tech.tech[i].isRecentlyShown = false //reset recently shown back to zero
 
-        powerUps.tech.choiceLog = [];
-        powerUps.gun.choiceLog = [];
-        powerUps.field.choiceLog = [];
         powerUps.totalPowerUps = 0;
         powerUps.research.count = 0;
         powerUps.qubit.count = 0;
@@ -948,7 +978,7 @@ const simulation = {
         mobs.mobDeaths = 0
         level.isFlipped = false
         level.isFlipping = false;
-        level.onLevel = isTrainingRun && !level.isCommunityTraining ? Math.max(0, level.trainingLevels.indexOf(tutorialStart)) : 0;
+        level.onLevel = isTrainingRun ? Math.max(0, level.levels.indexOf(trainingStart)) : 0;
         level.levelsCleared = 0;
         level.updateDifficulty()
         // level.setConstraints()
@@ -957,7 +987,7 @@ const simulation = {
         document.getElementById("text-log").style.display = "none"
         document.getElementById("fade-out").style.opacity = 0;
         document.title = "n-gon";
-        simulation.inGameConsole(`Math.seed <span class='color-symbol'>=</span> ${Math.initialSeed}`);
+        simulation.inGameConsole(`Math.seed <span class='color-symbol'>=</span> ${seedRng.escape(Math.initialSeed)}`);
         simulation.inGameConsole(`<span class='color-var'>const</span> engine <span class='color-symbol'>=</span> Engine.create(); <em>//simulation begin</em>`);
         simulation.inGameConsole(`engine.timing.timeScale <span class='color-symbol'>=</span> 1`);
         m.alive = true;
@@ -966,7 +996,7 @@ const simulation = {
         // m.groundCount = 0
         m.lastOnGroundCycle = 0
         // m.addHealth(0.25)
-        m.health = 0.25;
+        m.health = simulation.startingHealth;
 
         level.isLowHeal = false
         m.drop();
@@ -1210,6 +1240,7 @@ const simulation = {
         })
 
         saveGame.captureBaseline() //autosaves only store what changed from this fresh run
+        if (!simulation.isTraining && !levelEditor.isActive) seedRng.captureStartingTechPool()
         //setup FPS cap
         simulation.fpsInterval = 1000 / simulation.fpsCap;
         simulation.then = Date.now();
@@ -1237,6 +1268,8 @@ const simulation = {
     },
     clearMap() {
         let len
+        level.isTrainingAnnounced = false;
+        if (typeof lore !== "undefined") lore.stopTrainingSpeech?.();
         level.disableExit = false; //clear level-specific locks, including when starting a new run
         // level.mirrorDoors.reset();
         level.exit.reflection = null;
@@ -1253,6 +1286,7 @@ const simulation = {
         spawn.allowShields = true;
         powerUps.totalPowerUps = powerUp.length
         let holdTarget = saveGame.isResuming ? saveGame.pendingHeldBlock : m.holdingTarget //checkpoints carry plain geometry, normal transitions carry the body
+        if (holdTarget && b.isMineBlock?.(holdTarget)) holdTarget = null //undetonated mines are refunded instead of copied as plain blocks
         saveGame.pendingHeldBlock = null
         tech.deathSpawnsFromBoss = 0;
         simulation.fallHeight = 3000;
@@ -1288,6 +1322,7 @@ const simulation = {
         lastTouchedBlock = null;
         removeAll(mob);
         mob = [];
+        simulation.removeEphemera("mob alerts", true);
         removeAll(powerUp);
         powerUp = [];
         removeAll(cons);

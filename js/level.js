@@ -15,140 +15,10 @@ const level = {
     uniqueLevels: ["initial", "reservoir", "factory", "interferometer", "reactor", "subway", "final"], //see level.populateLevels:   (initial, ... , (reservoir, factory, or interferometer), reactor, ... , subway, final)    added later
     playableLevels: ["labs", "rooftops", "skyscrapers", "warehouse", "highrise", "office", "aerie", "satellite", "sewers", "testChamber", "pavilion", "lock", "towers", "flocculation", "gravitron", "substructure", "corridor", "furnace", "superstructure", "HVAC", "chute", "refinery"], //, "vault"
     communityLevels: ["gauntlet", "stronghold", "basement", "crossfire", "vats", "run", "ngon", "house", "perplex", "coliseum", "tunnel", "islands", "temple", "dripp", "biohazard", "yingYang", "staircase", "fortress", "commandeer", "clock", "buttonbutton", "downpour", /* "superNgonBros", */ "underpass", "cantilever", "tlinat", "ruins", "ace", "crimsonTowers", "LaunchSite", "shipwreck", "unchartedCave", "dojo", "arena", "soft", "flappyGon", "rings", "trial", "zenith", "archipelago", "vents", "intervals", "turbine", "terminal", "conduit", "voltage", "lake", "ballast"],
-    trainingLevels: ["walk", "crouch", "jump", "hold", "throw", "throwAt", "deflect", "heal", "fire", "nailGun", "shotGun", "superBall", "matterWave", "missile", "stack"], //, "mine", "grenades", "harpoon"
+    trainingLevels: ["walk", "crouch", "jump", "hold", "throw", "throwAt", "deflect", "heal", "fire", "nailGun", "tech", "shotGun", "superBall", "matterWave", "missile", "stack"], //, "mine", "grenades", "harpoon"
+    trainingSecondPart: "nailGun", //the tutorial's basics are the levels before this one, a tutorial run ends here until the player has finished them once, see nextLevel() and localSettings.isTrainingBasicsDone
     communityProgressionLevels: ["stronghold", "ngon", "vats", "perplex", "dripp", "vents", "ballast", "crossfire", "coliseum", "commandeer", "downpour", "LaunchSite", "zenith", "turbine"], //community levels flagged as progression, every other one is a training level, see isTrainingLevel()
     isCommunityTraining: false, //the training run is a level picked in chooseCommunityTraining(), not the tutorial levels
-    communityTrainingStart: null, //the level the title page's training menu picked, populateLevels() starts the training run on it
-    localData(name) { //a local level's saved editor data, null for other levels
-        return Object.hasOwn(level.localMaps, name) && levelData.store.has(name) ? levelData.store.levels[name] : null
-    },
-    isTrainingLevel(name) { //community and local levels are training levels unless they're flagged progression, a local level by isTraining: false in its data
-        if (Object.hasOwn(level.localMaps, name)) return level.localData(name)?.isTraining !== false
-        return level.communityLevels.includes(name) && !level.communityProgressionLevels.includes(name)
-    },
-    communityTrainingLevels() { //local and built in training levels, the picker's order
-        return level.localLevels().concat(level.communityLevels).filter(name => level.isTrainingLevel(name))
-    },
-    startCommunityTraining(name) { //the training run's next level is this community training level, finishing it opens the picker again
-        level.levels = [name]
-        level.onLevel = -1 //nextLevel() goes to it
-        level.isCommunityTraining = true
-        level.nextLevel()
-    },
-    chooseCommunityTraining(door = null) { //opened by the title page's community button or a finished community training level's exit
-        const isTitle = !door
-        if (isTitle) {
-            if (level.isTrainingMenuOpen()) return level.closeTrainingMenu() //the community button again closes it
-            for (const details of document.querySelectorAll('details[name="front-page-group"]')) details.open = false //one title page menu at a time
-        } else {
-            simulation.paused = true
-            simulation.isChoosing = true //stops p from un pausing on key down
-            document.body.style.cursor = "auto"
-            mouseMove.unlock()
-            requestAnimationFrame(() => { //dims the paused game behind the menu
-                ctx.fillStyle = "rgba(150,150,150,0.9)"
-                ctx.fillRect(0, 0, canvas.width, canvas.height)
-            })
-        }
-        const names = level.communityTrainingLevels()
-        const local = names.filter(name => Object.hasOwn(level.localMaps, name))
-        const community = names.filter(name => !Object.hasOwn(level.localMaps, name))
-        levelPoolMenu.localThumbnails = {} //local levels can change in the level editor
-        const section = (title, list, { showThumbnails = true, action = "" } = {}) => {
-            if (!list.length && !action) return ""
-            const heading = `<div class="training-picker-title"><span>${title}</span>${action}</div>`
-            if (!list.length) return heading
-            const buttons = list.map(name => `<button type="button" class="training-picker-level" data-level="${name}">${showThumbnails ? levelPoolMenu.thumbnail(name) : ""}<span class="level-chip-name">${name}</span></button>`)
-            return `${heading}<div class="training-picker-levels${showThumbnails ? "" : " training-picker-tutorial-levels"}">${buttons.join("")}</div>`
-        }
-        const importButton = `<button type="button" class="training-picker-button training-picker-import">import</button>`
-        const randomButton = `<button type="button" class="training-picker-button training-picker-random"${names.length ? "" : " disabled"}>random</button>`
-        const exitButton = isTitle ? "" : `<button type="button" class="training-picker-button training-picker-exit">exit</button>`
-        const grid = document.getElementById("choose-grid")
-        grid.classList.add("choose-grid-no-images")
-        grid.classList.remove("choose-grid")
-        grid.style.pointerEvents = "auto"
-        grid.innerHTML = `<div class="training-picker">
-            ${levelPoolMenu.toolbar(false, exitButton)}
-            ${section("tutorial", level.trainingLevels, { showThumbnails: false })}
-            ${section("local storage", local, { action: importButton })}
-            ${section("community training", community, { action: randomButton })}
-            ${section("community progression", level.communityProgressionLevels)}
-        </div>`
-        const startTutorial = name => {
-            level.communityTrainingStart = null
-            if (isTitle) level.closeTrainingMenu()
-            else level.endRun()
-            simulation.startGame(false, true, name)
-        }
-        const play = name => {
-            if (level.trainingLevels.includes(name)) return startTutorial(name)
-            level.closeTrainingMenu()
-            if (!isTitle) {
-                level.unPause()
-                document.body.style.cursor = "none"
-                return level.startCommunityTraining(name)
-            }
-            level.communityTrainingStart = name
-            simulation.startGame(false, true)
-        }
-        grid.querySelector(".training-picker-import").addEventListener("click", () => {
-            if (isTitle) level.closeTrainingMenu()
-            level.openEditorImport(isTitle)
-        })
-        grid.querySelector(".training-picker-exit")?.addEventListener("click", () => {
-            level.closeTrainingMenu() //keep the level paused while fading to the title
-            door.isWaitingToLeave = true //the door doesn't reopen the menu while the run fades out
-            level.trainingFadeOut(500)
-        })
-        grid.querySelector(".training-picker-random").addEventListener("click", () => play(names[Math.floor(Math.random() * names.length)]))
-        for (const button of grid.querySelectorAll(".training-picker-level")) button.addEventListener("click", () => play(button.dataset.level))
-        grid.scrollTop = 0
-        grid.style.transitionDuration = isTitle ? "0s" : "0.25s" //pops up like the title page's other menus, fades in over a paused level
-        grid.style.opacity = "1"
-        grid.style.visibility = "visible"
-    },
-    isTrainingMenuOpen() { //tracks the title page picker and its level pool view
-        const grid = document.getElementById("choose-grid")
-        return simulation.onTitlePage && grid.style.visibility === "visible" && !!grid.querySelector(".training-picker")
-    },
-    closeTrainingMenu() { //hide the picker without resuming gameplay
-        levelPoolMenu.close()
-        const grid = document.getElementById("choose-grid")
-        grid.style.transitionDuration = "0s" //closes right away like the title page's other menus
-        grid.style.opacity = "0"
-        grid.style.visibility = "hidden"
-        grid.style.pointerEvents = "none"
-    },
-    endRun() { //back to the title page right away, without a fade
-        levelPoolMenu.close()
-        simulation.paused = true
-        simulation.isChoosing = false
-        Composite.clear(engine.world, false)
-        Engine.clear(engine)
-        simulation.splashReturn()
-    },
-    async openEditorImport(isTitle = false) { //the picker's import button, a shortcut that ends the training run and opens the level editor's import panel
-        if (!isTitle) level.endRun()
-        await levelEditor.open()
-        if (levelEditor.isActive) levelEditor.run("importLevel")
-    },
-    trainingMobTier: null, //set only while playing or testing a standalone training map
-    applyMobTier(tier) { //a training level's random mobs are this tier, its random bosses and groups at most tier 4, the only ones there are
-        level.trainingMobTier = tier
-        const list = spawn.tier[tier]
-        spawn.pickList = [list[Math.floor(Math.random() * list.length)], list[Math.floor(Math.random() * list.length)]]
-    },
-    communityTrainingLoadout(name) { //each community training level starts fresh: its own loadout, or a random gun with 3x ammo
-        const loadout = level.localData(name)?.loadout || null
-        levelEditor.giveLoadout(loadout)
-        if (!loadout) b.giveGuns("random", 66)
-        m.addHealth(Infinity)
-        m.energy = m.maxEnergy
-        document.getElementById("defense-bar").style.display = localSettings.isHideHUD ? "none" : "inline"
-        for (const id of ["health", "health-bg"]) document.getElementById(id).style.display = "inline" //walk hides them
-        simulation.lastLogTime = 0 //clears walk's training text
-    },
     levels: [],
     moreLevelsPromise: null,
     pendingTransfers: null,
@@ -177,18 +47,18 @@ const level = {
                 // simulation.isCheating = true
                 // tech.giveTech("performance")
                 // m.coyoteCycles = 120
-                // powerUps.research.changeRerolls(100000)
+                powerUps.research.changeRerolls(100000)
                 // tech.addJunkTechToPool(0.5)
                 // m.couplingChange(100)
                 //1 standing wave  2 perfect diamagnetism  3 negative mass  4 molecular assembler  5 plasma torch 
                 // 6 time dilation  7 metamaterial cloaking  8 pilot wave  9 wormhole 10 grappling hook 11 portal
-                m.setField(4)
-                tech.giveTech("molecular machine")
+                m.setField(0)
+                // m.setField(2)
                 // simulation.molecularMode = 4;
                 // m.energy = m.maxEnergy = 10
                 // m.damageDone *= 0.1//20
 
-                // m.maxHealth = m.health = 100
+                m.maxHealth = m.health = 10
                 // m.displayHealth();
                 // m.immuneCycle = Infinity //you can't take damage
                 // m.maxEnergy = m.energy = 10
@@ -196,12 +66,17 @@ const level = {
                 // 0 nail gun  1 shotgun  2 super balls 3 wave 4 missiles 5 grenades  6 spores
                 // 7 drones  8 foam  9 harpoon  10 mine  11 laser 12 sword
                 // b.giveGuns(0)
+                b.giveGuns(0)
+                // b.giveGuns(11)
+                // b.giveGuns(1)
+                // b.giveGuns(8)
+                // tech.giveTech("aerosol")
                 // b.guns[b.inventory[0]].ammo = 0 //test the autopilot's block throws
                 // tech.addJunkTechToPool(0.5)
                 // tech.giveTech("laminar flow")
-                tech.giveTech("ray")
+                // tech.giveTech("ray")
                 // tech.giveTech("electric potential")
-                tech.giveTech("eddy current")
+                // tech.giveTech("eddy current")
                 // tech.giveTech("flanking")
                 // tech.giveTech("autopilot")
                 // tech.giveTech("recursion")
@@ -223,6 +98,11 @@ const level = {
                 // for (let i = 0; i < 1; ++i) tech.giveTech("pulse")
                 // for (let i = 0; i < 1; i++) tech.giveTech("photonic crystal")
                 // for (let i = 0; i < 1; i++) tech.giveTech("needle gun")
+                // tech.giveTech("delamination")
+                // tech.giveTech("electromagnetic induction")
+                // tech.giveTech("primary cell")
+                // tech.giveTech("specular reflection")
+                // tech.giveTech("optical cavity")
                 // for (let i = 0; i < 1; i++) tech.giveTech("siphonaptera")
                 // for (let i = 0; i < 1; i++) tech.giveTech("nematodes")
                 // for (let i = 0; i < 1; i++) tech.giveTech("shotgun shell") //swap between fleas and worms when paused
@@ -255,7 +135,7 @@ const level = {
                 // powerUps.spawn(-115, -433, "difficulty", false);
                 // requestAnimationFrame(() => { powerUps.spawnDelay("tech", 7); });
                 // spawn.randomGroup(1300, -200, Infinity);
-                // spawn.nodeGroup(1300, -200, 'grower');
+                // spawn.nodeGroup(1300, -200, 'starter');
                 // for (let i = 0; i < 1; i++) spawn.mantisBoss(1300 + 10 * i, -400)
                 // for (let i = 0; i < 1; i++) spawn.roundwormBoss(1300 + 200 * i, -200, 100)
                 // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
@@ -265,10 +145,21 @@ const level = {
                 // spawn.pulsar5(2100, -400)
                 // spawn.slicer5(2400, -400)
                 // spawn.jellyBoss4(1300, -500)
-                spawn.floodFillBoss(3300, -700)
+                // spawn.floodFillBoss(3300, -700)
                 // spawn.jellyBoss(1300, -500)
                 // spawn.stentorBoss(3300, -500)
+                // spawn.penroseBoss(1300, -500)
+                // spawn.penroseBoss2(1300, -500)
+                // spawn.penroseBoss4(1300, -500)
                 // spawn.stentorBoss3(3300, -500)
+                spawn.zoomer(1300, -2000)
+                // spawn.zoomer3(1600, -400)
+
+                // Isolated showcase #11: commotion glance (alertNearByMobs) & checking your last spot (lostPlayer)
+                // spawn.mapRect(5950, -320, 40, 320) //peek over to wake #1, then duck back behind cover
+                // spawn.shooter(5700, -240) //#1: wake it (or one-shot snipe it)
+                // spawn.shooter(5300, -240) //#2 (400px away, inner ring): glances at #1 while counting down to wake
+                // spawn.shooter(4850, -240) //#3 (850px away, outer ring): glances at commotion without auto-aggroing
                 // for (let i = 0; i < 1; i++) spawn.shieldingBoss(2300 + 200 * i, -200)
                 // Matter.Body.setPosition(player, { x: -27000, y: -400 });
                 // m.storeTech() //sets entanglement
@@ -288,9 +179,9 @@ const level = {
                 // for (let i = 0; i < 5; i++) tech.giveTech("undefined")
                 // lore.techCount = 1
                 // level.levelsCleared = 10
-                localSettings.loreCount = 1 //this sets what conversation is heard
-                localSettings.levelsClearedLastGame = 10
-                if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+                // localSettings.loreCount = 1 //this sets what conversation is heard
+                // localSettings.levelsClearedLastGame = 10
+                // if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
                 // level.onLevel = -1 //this sets level.levels[level.onLevel] = undefined which is required to run the conversation
                 // level.maps.null()
                 // localSettings.isHuman = true
@@ -313,11 +204,24 @@ const level = {
                     level.updateDifficulty()
                 }
                 const name = level.levels[level.onLevel]
-                level.communityTrainingLoadout(name)
-                level.applyMobTier(Number(level.localData(name)?.mobTier) || 1) //each one stands alone, so its random mobs are any two of its tier, 1 until it's picked, not the run's order that starts on starters
+                const local = level.localData(name)
+                const localSeed = local?.seed ? String(local.seed).trim() : ""
+                if (localSeed && typeof seedRng !== "undefined") seedRng.init(localSeed) //so loadout tech (e.g. marginal utility) sees the map's seed
+                level.communityTrainingLoadout(name, localSeed ? seedRng.make(`${localSeed}:loadout`) : null) //its own stream, so the gun doesn't shift the map's Math.random, see seedRng.inspectMap()
+                level.withSeed(localSeed, () => {
+                    level.applyMobTier(Number(local?.mobTier) || 1) //each one stands alone, so its random mobs are any two of its tier, 1 until it's picked, not the run's order that starts on starters
+                    level.load(name)
+                    spawn.higherTierMobAtLevelStart()
+                })
+            } else {
+                const levelSeed = !simulation.isTraining
+                    ? `${seedRng.seed}:level:${level.levelsCleared}:${level.levels[level.onLevel]}`
+                    : ""
+                level.withLevelSeed(levelSeed, () => {
+                    level.load(level.levels[level.onLevel]); //picks the current map from level.maps or moreLevels
+                    spawn.higherTierMobAtLevelStart()
+                })
             }
-            level.load(level.levels[level.onLevel]); //picks the current map from level.maps or moreLevels
-            spawn.higherTierMobAtLevelStart()
             if (!simulation.isCheating && !build.isExperimentRun && !simulation.isTraining && !saveGame.isResuming) {
                 localSettings.runCount += level.levelsCleared //track the number of total runs locally
                 if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
@@ -411,7 +315,7 @@ const level = {
         }
 
         if (m.plasmaBall) m.plasmaBall.fire()
-        if (localSettings.entanglement && localSettings.entanglement.levelName === level.levels[level.onLevel]) {
+        if (!simulation.isTraining && localSettings.entanglement && localSettings.entanglement.levelName === level.levels[level.onLevel]) {
             const flip = localSettings.entanglement.isHorizontalFlipped === simulation.isHorizontalFlipped ? 1 : -1
             powerUps.directSpawn(flip * localSettings.entanglement.position.x, localSettings.entanglement.position.y, "entanglement", false);
         }
@@ -508,6 +412,184 @@ const level = {
             simulation.inGameConsole(`<span class='color-var'>level</span>.onLevel <span class='color-symbol'>=</span> "<span class='color-text'>${level.levels[level.onLevel]}</span>"`);
             document.title = "n-gon: " + level.levelAnnounce();
         }
+    },
+    localData(name) { //a local level's saved editor data, null for other levels
+        return Object.hasOwn(level.localMaps, name) && levelData.store.has(name) ? levelData.store.levels[name] : null
+    },
+    isTrainingLevel(name) { //community and local levels are training levels unless they're flagged progression, a local level by isTraining: false in its data
+        if (Object.hasOwn(level.localMaps, name)) return level.localData(name)?.isTraining !== false
+        return level.communityLevels.includes(name) && !level.communityProgressionLevels.includes(name)
+    },
+    communityTrainingLevels() { //local and built in training levels, the picker's order
+        return level.localLevels().concat(level.communityLevels).filter(name => level.isTrainingLevel(name))
+    },
+    chooseCommunityTraining(door = null) { //opened by the title page's community button or a finished community training level's exit
+        const isTitle = !door
+        if (isTitle) {
+            if (typeof seedRng !== "undefined") seedRng.closeInspector()
+            if (level.isTrainingMenuOpen()) return level.closeTrainingMenu() //the community button again closes it
+            for (const details of document.querySelectorAll('details[name="front-page-group"]')) details.open = false //one title page menu at a time
+        } else {
+            simulation.paused = true
+            simulation.isChoosing = true //stops p from un pausing on key down
+            document.body.style.cursor = "auto"
+            mouseMove.unlock()
+            requestAnimationFrame(() => { //dims the paused game behind the menu
+                ctx.fillStyle = "rgba(150,150,150,0.9)"
+                ctx.fillRect(0, 0, canvas.width, canvas.height)
+            })
+        }
+        const names = level.communityTrainingLevels()
+        const local = names.filter(name => Object.hasOwn(level.localMaps, name))
+        const community = names.filter(name => !Object.hasOwn(level.localMaps, name))
+        levelPoolMenu.localThumbnails = {} //local levels can change in the level editor
+        const section = (title, list, { showThumbnails = true, action = "" } = {}) => {
+            if (!list.length && !action) return ""
+            const heading = `<div class="training-picker-title"><span>${title}</span>${action}</div>`
+            if (!list.length) return heading
+            const buttons = list.map(name => `<button type="button" class="training-picker-level" data-level="${name}">${showThumbnails ? levelPoolMenu.thumbnail(name) : ""}<span class="level-chip-name">${name}</span></button>`)
+            return `${heading}<div class="training-picker-levels${showThumbnails ? "" : " training-picker-tutorial-levels"}">${buttons.join("")}</div>`
+        }
+        const importButton = `<button type="button" class="training-picker-button training-picker-import">import</button>`
+        const randomButton = `<button type="button" class="training-picker-button training-picker-random"${names.length ? "" : " disabled"}>random</button>`
+        const exitButton = isTitle ? "" : `<button type="button" class="training-picker-button training-picker-exit">exit</button>`
+        const grid = document.getElementById("choose-grid")
+        grid.classList.add("choose-grid-no-images")
+        grid.classList.remove("choose-grid")
+        grid.style.pointerEvents = "auto"
+        grid.innerHTML = `<div class="training-picker">
+            ${levelPoolMenu.toolbar(false, exitButton)}
+            ${section("tutorial", level.trainingLevels, { showThumbnails: false })}
+            ${section("local storage", local, { action: importButton })}
+            ${section("community training", community, { action: randomButton })}
+            ${section("community progression", level.communityProgressionLevels)}
+        </div>`
+        const play = name => {
+            if (isTitle) level.closeTrainingMenu()
+            else level.endRun(false)
+            simulation.startGame(false, true, name)
+        }
+        grid.querySelector(".training-picker-import").addEventListener("click", () => {
+            if (isTitle) level.closeTrainingMenu()
+            level.openEditorImport(isTitle)
+        })
+        grid.querySelector(".training-picker-exit")?.addEventListener("click", () => {
+            level.closeTrainingMenu() //keep the level paused while fading to the title
+            door.isWaitingToLeave = true //the door doesn't reopen the menu while the run fades out
+            level.trainingFadeOut(500)
+        })
+        grid.querySelector(".training-picker-random").addEventListener("click", () => play(names[Math.floor(Math.random() * names.length)]))
+        for (const button of grid.querySelectorAll(".training-picker-level")) button.addEventListener("click", () => play(button.dataset.level))
+        grid.scrollTop = 0
+        grid.style.transitionDuration = isTitle ? "0s" : "0.25s" //pops up like the title page's other menus, fades in over a paused level
+        grid.style.opacity = "1"
+        grid.style.visibility = "visible"
+    },
+    isTrainingMenuOpen() { //tracks the title page picker and its level pool view
+        const grid = document.getElementById("choose-grid")
+        return simulation.onTitlePage && grid.style.visibility === "visible" && !!grid.querySelector(".training-picker")
+    },
+    closeTrainingMenu() { //hide the picker without resuming gameplay
+        levelPoolMenu.close()
+        const grid = document.getElementById("choose-grid")
+        grid.style.transitionDuration = "0s" //closes right away like the title page's other menus
+        grid.style.opacity = "0"
+        grid.style.visibility = "hidden"
+        grid.style.pointerEvents = "none"
+    },
+    endRun(showTitle = true) { //back to the title page right away, without a fade; pass false when immediately starting another run
+        levelPoolMenu.close()
+        simulation.paused = true
+        simulation.isChoosing = false
+        Composite.clear(engine.world, false)
+        Engine.clear(engine)
+        if (showTitle) {
+            simulation.splashReturn()
+        } else {
+            levelEditor.close()
+            simulation.clearTimeouts()
+        }
+    },
+    async openEditorImport(isTitle = false) { //the picker's import button, a shortcut that ends the training run and opens the level editor's import panel
+        if (!isTitle) level.endRun()
+        await levelEditor.open()
+        if (levelEditor.isActive) levelEditor.run("importLevel")
+    },
+    trainingMobTier: null, //set only while playing or testing a standalone training map
+    applyMobTier(tier) { //a training level's random mobs are this tier, its random bosses and groups at most tier 4, the only ones there are
+        level.trainingMobTier = tier
+        const list = spawn.tier[tier]
+        spawn.pickList = [list[Math.floor(Math.random() * list.length)], list[Math.floor(Math.random() * list.length)]]
+    },
+    isUsingLocalSeed: false, //true while level.withSeed() builds a local/editor map with its own seed
+    isBuildingLevel: false, //true while level.withLevelSeed() scopes Math.random during level construction
+    withLevelSeed(seedText, build) { //run build() with Math.random seeded by seedText, leaving run-wide mob/boss/draft streams untouched
+        const isSeeded = typeof seedText === "string" && seedText !== ""
+        if (!isSeeded) return build(false)
+        const random = Math.random
+        const wasBuilding = level.isBuildingLevel
+        if (typeof seedRng !== "undefined") {
+            Math.random = seedRng.make(seedText)
+        } else {
+            let seed = Math.abs(Math.hash(seedText))
+            Math.random = () => {
+                seed = (seed * 9301 + 49297) % 233280
+                return seed / 233280
+            }
+        }
+        level.isBuildingLevel = true
+        try {
+            return build(true)
+        } finally {
+            Math.random = random
+            level.isBuildingLevel = wasBuilding
+        }
+    },
+    withSeed(seedText, build) { //run build() with seedRng, Math.seed, and Math.random seeded by seedText so training maps match seedRng.inspect()
+        const isSeeded = typeof seedText === "string" && seedText !== ""
+        if (!isSeeded) return build(false)
+        const random = Math.random
+        const savedSeed = Math.seed
+        const savedInitialSeed = Math.initialSeed
+        const keepInitialSeed = typeof levelEditor !== "undefined" && levelEditor.isActive
+        const wasLocalSeed = level.isUsingLocalSeed
+        if (typeof seedRng !== "undefined") {
+            seedRng.init(seedText)
+            if (keepInitialSeed) Math.initialSeed = savedInitialSeed
+            if (typeof b !== "undefined" && b.guns) for (let i = 0; i < b.guns.length; i++) b.guns[i].isRecentlyShown = false
+            if (typeof m !== "undefined" && m.fieldUpgrades) for (let i = 0; i < m.fieldUpgrades.length; i++) m.fieldUpgrades[i].isRecentlyShown = false
+            if (typeof tech !== "undefined" && tech.tech) for (let i = 0; i < tech.tech.length; i++) tech.tech[i].isRecentlyShown = false
+            Math.random = seedRng.make(seedText)
+        } else {
+            Math.seed = Math.abs(Math.hash(seedText))
+            let seed = Math.seed
+            Math.random = () => { //Math.seededRandom's numbers, only while the level is built
+                seed = (seed * 9301 + 49297) % 233280
+                return seed / 233280
+            }
+        }
+        level.isUsingLocalSeed = true
+        try {
+            level.trainingMobTier = null
+            if (!spawn.defaultLists) spawn.defaultLists = { tier: spawn.tier.map(list => list.slice()), bossTier: spawn.bossTier.map(list => list.slice()) }
+            spawn.defaultLists.tier.forEach((list, i) => spawn.tier[i].splice(0, Infinity, ...list))
+            spawn.defaultLists.bossTier.forEach((list, i) => spawn.bossTier[i].splice(0, Infinity, ...list))
+            spawn.bossTierIndex = spawn.bossTierIndex.map(() => 0)
+            spawn.setMobTypeSpawnOrder(0)
+            for (let depth = 1; depth <= level.levelsCleared; depth++) spawn.setSpawnList(depth)
+            return build(true)
+        } finally {
+            Math.random = random
+            Math.seed = savedSeed
+            level.isUsingLocalSeed = wasLocalSeed
+        }
+    },
+    communityTrainingLoadout(name, random = null) { //each community training level starts fresh: its own loadout, or a random gun with 3x ammo, random picks it for a seeded map
+        const loadout = level.localData(name)?.loadout || null
+        levelEditor.giveLoadout(loadout)
+        if (!loadout) b.giveGuns("random", 66, random)
+        m.addHealth(Infinity)
+        m.energy = m.maxEnergy
     },
     loadMoreLevels() {
         if (typeof moreLevels.walk === "function") return Promise.resolve(moreLevels)
@@ -750,6 +832,13 @@ const level = {
             ctx.fillRect(0, 0, canvas.width, canvas.height);
         });
     },
+    resetConstraints() { //restore canonical constraint order, reset cursor, and shuffle from the run's seed
+        if (!level.defaultConstraints) level.defaultConstraints = level.constraint.slice()
+        level.constraint.splice(0, Infinity, ...level.defaultConstraints)
+        level.constraintIndex = 0
+        seedRng.resetStream("constraints")
+        seedRng.shuffle("constraints", level.constraint)
+    },
     setConstraints() {
         //Reset the previous level's constraint before selecting the next one.
         level.constraintDescription1 = ""
@@ -842,21 +931,39 @@ const level = {
             }
         }
     },
+    isTrainingAnnounced: false,
     announceTextTraining(x, y, text, color = `rgb(200, 200, 200)`) {  //max width around 900-1000
         let xAdjusted = x - text.length * 29 / 2
         // simulation.draw.font.drawString('abcdefghijklmnopqrstuvwxyzdnasijfnibdiasbfuyabndkjbsdufdbaisfbkadsbfkusbfdkuhbsdfubdsaifbadosifbiousadbfiuasdbfiuasdbifubasi', x, y)
         simulation.draw.font.word = new Path2D()
         simulation.draw.font.drawString(text, xAdjusted, y)
+        simulation.removeEphemera("announceTextTraining", true)
         simulation.ephemera.push({
+            name: "announceTextTraining",
             onLevel: level.levels[level.onLevel],
             do() {
-                if (!m.alive || this.onLevel !== level.levels[level.onLevel]) simulation.removeEphemera(this)
+                if (!m.alive || this.onLevel !== level.levels[level.onLevel]) {
+                    simulation.removeEphemera(this)
+                    return
+                }
                 ctx.strokeStyle = color
                 ctx.lineWidth = 3// + Math.random()
                 ctx.beginPath()
                 ctx.stroke(simulation.draw.font.word)
             },
         })
+        const trainingIndex = level.trainingLevels.indexOf(level.levels[level.onLevel])
+        if (trainingIndex > 0 && typeof lore !== "undefined") { //walk handles its own intro and voice timing
+            const delay = level.isTrainingAnnounced ? 0 : 500
+            level.isTrainingAnnounced = true
+            if (text) {
+                const speaker = trainingIndex % 2 === 0 ? lore.miriam : lore.anand
+                lore.sayTraining(speaker, text, delay)
+            } else if (lore.trainingTimeout) { //cancel only if it hasn't started yet; let an active sentence finish
+                clearTimeout(lore.trainingTimeout)
+                lore.trainingTimeout = null
+            }
+        }
     },
     inGameText(x, y, text, count = 240, color = `rgb(200, 200, 200)`) {  //max width around 900-1000
         let xAdjusted = x - text.length * 29 / 2
@@ -1402,6 +1509,65 @@ const level = {
             level.endRun()
         }, fadeTime ? fadeTime + 100 : 6000);
     },
+    startTutorial() { //the title page's tutorial button, it continues at the guns once the basics are done
+        if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
+        simulation.startGame(false, true, localSettings.isTrainingBasicsDone ? level.trainingSecondPart : "walk")
+    },
+    isTutorialNeeded() { //false once the player shows they know the game: finished the tutorial, won a run, unlocked testing, rebound a key, or built a map in the level editor
+        if (localSettings.isTrainingDone || powerUps.difficulty.highestCompleted() !== null) return false
+        if (localSettings.loreCount > 0) return false //testing mode is unlocked
+        if (input.isRebound()) return false
+        return !levelData.store.names().some(name => !levelData.store.isBlank(name)) //opening the editor saves a blank level, so only a level with something in it counts
+    },
+    updateTutorialButton() { //the title page's tutorial button shows until level.isTutorialNeeded() says the player knows the game
+        const isShown = simulation.onTitlePage !== false && level.isTutorialNeeded()
+        document.getElementById("tutorial-button").style.display = isShown ? "inline" : "none"
+    },
+    trainingBasicsDone() { //the first time a tutorial run finishes the basics, a pop up like the initial level's training choice: start the standard game or continue the tutorial at the guns
+        localSettings.isTrainingBasicsDone = true
+        localSettings.isTrainingNotAttempted = false
+        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+        simulation.paused = true
+        simulation.isChoosing = true //stops p from un pausing on key down
+        document.body.style.cursor = "auto"
+        mouseMove.unlock()
+        const grid = document.getElementById("choose-grid")
+        grid.classList.add("choose-grid-no-images")
+        grid.classList.remove("choose-grid")
+        grid.style.gridTemplateColumns = "350px"
+        grid.style.pointerEvents = "auto"
+        grid.innerHTML = `
+            <h2 style="margin: 4px 0 2px; text-align: center; letter-spacing: 5px; color: #fff; font-size: 1.15em;">tutorial complete</h2>
+            <div class="choose-grid-module" id = "choose-unPause" style = "font-size: 1em; padding:10px;color:#333;">
+                <h2 style="text-align: center; letter-spacing: 7px;">play</h2>
+                Begin the <strong>standard game</strong> where
+                <br>you progress through <strong>13</strong> random
+                <br>levels and beat the final boss.
+            </div>
+            <div class="choose-grid-module" id = "choose-training" style = "font-size: 1em; padding:10px;color:#333;">
+                <h2 style="text-align: center;letter-spacing: 5px;">training</h2>
+                Continue the <strong>tutorial</strong> to learn
+                <br>how to fight with ${powerUps.orb.gun()}.
+            </div>`
+        grid.style.opacity = "1"
+        grid.style.transitionDuration = "0.25s" //how long is the fade in on
+        grid.style.visibility = "visible"
+        document.getElementById("choose-unPause").addEventListener("click", () => {
+            grid.style.pointerEvents = "none"
+            level.endRun(false)
+            simulation.startGame()
+        })
+        document.getElementById("choose-training").addEventListener("click", () => {
+            grid.style.pointerEvents = "none"
+            level.unPause()
+            document.body.style.cursor = "none"
+            level.nextLevel() //the basics are done now, so it goes on to the first gun level
+        })
+        requestAnimationFrame(() => { //dims the paused level behind the pop up
+            ctx.fillStyle = "rgba(150,150,150,0.9)"
+            ctx.fillRect(0, 0, canvas.width, canvas.height)
+        })
+    },
     nextLevel() {
         let countMax
         if (levelEditor.isActive) return levelEditor.reachedExit() //the exit doesn't leave while editing, in full test reaching it clears the level
@@ -1414,8 +1580,21 @@ const level = {
             if (simulation.isTraining) {
                 level.levelsCleared = 1 //to control the difficulty of mobs
                 if (level.onLevel > level.levels.length - 1) { //if all training levels are completed
+                    if (!localSettings.isTrainingDone) { //hides the title page's tutorial button
+                        localSettings.isTrainingDone = true
+                        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+                    }
                     level.trainingFadeOut()
                     return
+                }
+                if (level.levels[level.onLevel] === level.trainingSecondPart && !localSettings.isTrainingBasicsDone) { //a new player's tutorial ends after the basics, with a choice to play or keep training
+                    level.onLevel-- //continuing calls nextLevel() again
+                    level.trainingBasicsDone()
+                    return
+                }
+                if (level.levels[level.onLevel - 1] === level.trainingSecondPart && !localSettings.isTrainingGunsAttempted) { //made it past the first gun level, like crouch for the basics, so the initial level stops offering training
+                    localSettings.isTrainingGunsAttempted = true
+                    if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
                 }
             } else {
                 if (level.onLevel > level.levels.length - 1) level.onLevel = 0;
@@ -1512,45 +1691,57 @@ const level = {
             .concat(level.poolableLevels(level.localLevels()).filter(name => pool.added.includes(name)))
         return levels.length ? levels : level.playableLevels.slice(0) //the menu keeps at least one level, this is just in case
     },
-    populateLevels() {
+    populateLevels(trainingStart = "walk") {
         let pick //run a second time if URL is loaded
-        if (document.getElementById("seed").value) { //check for player entered seed in settings
-            Math.initialSeed = String(document.getElementById("seed").value)
+        const seedInput = typeof document !== "undefined" ? document.getElementById("seed") : null
+        const typedSeed = seedInput ? String(seedInput.value ?? "").trim() : ""
+        if (typeof seedRng !== "undefined") {
+            if (typedSeed && typedSeed !== seedRng.seed) {
+                seedRng.init(typedSeed)
+            } else if (!seedRng.seed) {
+                seedRng.init(seedRng.resolveInputSeed())
+            }
+            seedRng.resetStream("levels")
+        } else {
+            if (typedSeed) Math.initialSeed = typedSeed
+            else Math.initialSeed = String(Math.initialSeed ?? "")
+            Math.seed = Math.abs(Math.hash(Math.initialSeed)) //update randomizer seed
         }
-        Math.seed = Math.abs(Math.hash(Math.initialSeed)) //update randomizer seed
+        const levelRand = typeof seedRng !== "undefined" ? seedRng.stream("levels") : Math.seededRandom
         level.isCommunityTraining = false
 
         if (simulation.isTraining) {
             simulation.isHorizontalFlipped = false
-            level.levels = level.trainingLevels.slice(0) //copy array, not by just by assignment
-            if (simulation.isCommunityMaps) level.levels.push("diamagnetism")
-            if (level.communityTrainingStart) { //picked in the title page's training menu
-                level.levels = [level.communityTrainingStart]
+            if (Object.hasOwn(level.localMaps, trainingStart) || level.communityLevels.includes(trainingStart)) {
+                level.levels = [trainingStart]
                 level.isCommunityTraining = true
-                level.communityTrainingStart = null //only for the run it started
+            } else {
+                level.levels = level.trainingLevels.slice()
+                if (simulation.isCommunityMaps) level.levels.push("diamagnetism")
             }
         } else {
             const pool = level.randomLevelPool()
-            if (pool.some(name => !level.playableLevels.includes(name))) {
-                simulation.isHorizontalFlipped = false; //community levels don't flip
+            const includeEndpoints = !build.isExperimentSelection || (build.hasExperimentalMode && !simulation.isCheating) //experimental mode is endless, unless you only have an experiment Tech
+            if (typeof seedRng !== "undefined") {
+                const route = seedRng.buildLevelRoute(pool, level.playableLevels, levelRand, includeEndpoints)
+                simulation.isHorizontalFlipped = route.isHorizontalFlipped
+                level.levels = route.levels
             } else {
-                simulation.isHorizontalFlipped = Math.seededRandom() < 0.5 //if true, some maps are flipped horizontally
-            }
-            level.levels = seededShuffle(pool.slice(0)); //shuffles order of maps with seeded random
-            while (level.levels.length < 9) { //a small pool repeats, but never the same level twice in a row, a pool of one level is that level every time
-                const more = seededShuffle(pool.slice(0))
-                if (more.length > 1 && more[0] === level.levels[level.levels.length - 1]) more.push(more.shift())
-                level.levels = level.levels.concat(more)
-            }
-            level.levels.length = 9 //remove any extra levels past 9
-            pick = ["interferometer", "factory", "reservoir"]
-            // level.levels.splice(Math.floor(Math.seededRandom(level.levels.length * 0.6, level.levels.length)), 0, pick[Math.floor(Math.random() * pick.length)]); //add level to the back half of the randomized levels list
-            level.levels.splice(6, 0, "reactor"); //add level to the 7th location of the randomized levels list
-            level.levels.push(pick[Math.floor(Math.random() * pick.length)]); //add level to the end of the randomized levels list
-            if (!build.isExperimentSelection || (build.hasExperimentalMode && !simulation.isCheating)) { //experimental mode is endless, unless you only have an experiment Tech
-                level.levels.unshift("initial"); //add level to the start of the randomized levels list
-                level.levels.push("subway"); //add level to the end of the randomized levels list
-                level.levels.push("final"); //add level to the end of the randomized levels list
+                simulation.isHorizontalFlipped = pool.some(name => !level.playableLevels.includes(name)) ? false : levelRand() < 0.5
+                level.levels = seededShuffle(pool.slice(0), levelRand)
+                while (level.levels.length < 9) {
+                    const more = seededShuffle(pool.slice(0), levelRand)
+                    if (more.length > 1 && more[0] === level.levels[level.levels.length - 1]) more.push(more.shift())
+                    level.levels = level.levels.concat(more)
+                }
+                level.levels.length = 9
+                pick = ["interferometer", "factory", "reservoir"]
+                level.levels.splice(6, 0, "reactor")
+                level.levels.push(pick[Math.floor(levelRand() * pick.length)])
+                if (includeEndpoints) {
+                    level.levels.unshift("initial")
+                    level.levels.push("subway", "final")
+                }
             }
         }
     },
@@ -1835,6 +2026,7 @@ const level = {
         flipX(map)
         flipX(body)
         flipX(mob)
+        mobs.flipIdlePositions("x")
         flipX(powerUp)
         for (let i = 0, len = cons.length; i < len; i++) {
             cons[i].pointA.x *= -1
@@ -1855,6 +2047,7 @@ const level = {
         flipY(map)
         flipY(body)
         flipY(mob)
+        mobs.flipIdlePositions("y", -player.position.y)
         flipY(powerUp)
         Matter.Body.setPosition(player, { x: player.position.x, y: -2 * player.position.y })
 
@@ -2508,7 +2701,8 @@ const level = {
             level.exitCount = 0;
 
             // First-run players without a weapon get the tutorial choice; otherwise advance.
-            if (simulation.isChoosing || !m.alive || simulation.isTraining || simulation.isCheating || b.inventory.length !== 0 || level.levelsCleared !== 0 || !localSettings.isTrainingNotAttempted) {
+            const isGunsNext = localSettings.isTrainingBasicsDone && !localSettings.isTrainingGunsAttempted //finished the tutorial's basics, so training continues at the guns
+            if (simulation.isChoosing || !m.alive || simulation.isTraining || simulation.isCheating || b.inventory.length !== 0 || level.levelsCleared !== 0 || !(localSettings.isTrainingNotAttempted || isGunsNext)) {
                 level.nextLevel();
                 return;
             }
@@ -2529,8 +2723,9 @@ const level = {
             grid.innerHTML = `
                             <div class="choose-grid-module" id = "choose-training" style = "font-size: 1em; padding:10px;color:#333;">
                                 <h2 style="text-align: center;letter-spacing: 5px;">training</h2>
-                                Begin the <strong>tutorial</strong> where you learn
-                                <br>how to use ${powerUps.orb.field()} and ${powerUps.orb.gun()}.
+                                ${isGunsNext ? `Continue the <strong>tutorial</strong> to learn
+                                <br>how to fight with ${powerUps.orb.gun()}.` : `Begin the <strong>tutorial</strong> where you learn
+                                <br>how to use ${powerUps.orb.field()} and ${powerUps.orb.gun()}.`}
                             </div>
                             <div class="choose-grid-module" id = "choose-unPause" style = "font-size: 1em; padding:10px;color:#333;">
                                 <h2 style="text-align: center; letter-spacing: 7px;">play</h2>
@@ -2555,10 +2750,25 @@ const level = {
                 level.unPause()
                 document.body.style.cursor = "none";
                 simulation.isTraining = true
+                simulation.difficultyOptions = powerUps.difficulty.normalize({})
+                powerUps.difficulty.updateScale()
+                powerUps.difficulty.setDamageAndDefense(false)
+                if (m.fieldMode !== 0 || tech.tech.some(t => t.count > 0)) {
+                    levelEditor.giveLoadout(null) //start the tutorial with default equipment, like from the title page
+                }
+                m.coupling = 0
+                powerUps.qubit.count = 0
+                powerUps.qubit.damageCount = 0
+                powerUps.boost.endCycle = 0
+                tech.healMaxEnergyBonus = 0
+                m.couplingChange()
+                m.setMaxEnergy(false)
+                powerUps.research.count = 0
                 level.levelsCleared--;
                 level.onLevel--
                 simulation.isHorizontalFlipped = false
                 level.levels = level.trainingLevels.slice(0) //copy array, not by just by assignment
+                if (isGunsNext) level.onLevel = level.levels.indexOf(level.trainingSecondPart) - 1 //nextLevel() goes to the first gun level
                 level.nextLevel()
                 //reset hide image style
                 grid.classList.add('choose-grid-no-images');
@@ -3057,7 +3267,7 @@ const level = {
             map[map.length - 1].friction = 1;
             map[map.length - 1].frictionStatic = 1;
         }
-        spawn.mapVertex(x + width / 2, y + 2, "70 10 -70 10 -70 -10 70 -10");
+        spawn.mapVertex(x + width / 2, y + 6, "70 14 -70 14 -70 -14 70 -14"); //top at y - 8 where the key sits, bottom at y + 20, level with the cradle walls' bottoms
         setButtonMapProperties();
 
         const cradleCenterX = x + width / 2 + 2;
@@ -3477,8 +3687,8 @@ const level = {
             },
             moveTo(newY) { //mines stuck to the door ride along with it
                 const dy = newY - this.position.y
-                for (let i = 0; i < bullet.length; i++) {
-                    const who = bullet[i]
+                for (let i = 0; i < body.length; i++) {
+                    const who = body[i]
                     if (who.attachedMap === this && who.isStatic) {
                         Matter.Body.setPosition(who, { x: who.position.x, y: who.position.y + dy })
                     }
@@ -4677,6 +4887,72 @@ const level = {
             },
         }
     },
+    surface(who, type = "slippery") { //call do() in level.custom and draw() in level.customTopLayer, gives a map piece or block slippery (ice) or sticky (mud) footing for the player and blocks without changing player.js
+        const isStanding = () => m.onGround && (m.standingOn === who || m.standingOn?.parent === who)
+        const parts = who.parts && who.parts.length > 1 ? who.parts.slice(1) : [who]
+        const targetFriction = type === "slippery" ? 0 : 1
+        const applyFriction = () => { //Matter uses min(friction), so 0 makes blocks slide freely on it
+            who.friction = who.frictionStatic = targetFriction
+            for (let i = 0; i < parts.length; i++) parts[i].friction = parts[i].frictionStatic = targetFriction
+        }
+        applyFriction()
+        return {
+            do() {
+                if (who.isOutOfMap || (who.classType === "body" && !body.includes(who))) return
+                if (who.friction !== targetFriction) applyFriction() //Matter.Body.setStatic(who, true) resets friction to 1 when map joins the world
+                if (isStanding()) {
+                    if (type === "slippery") {
+                        const maxSpeed = (m.Fx / player.mass) * simulation.delta * simulation.delta / 0.11 //matches normal groundControl() top walking speed
+                        const isTurning = player.force.x * player.velocity.x < 0
+                        player.force.x *= isTurning ? 0.12 : 0.28 //hard to turn around on ice, low traction starting up too
+                        if (Math.abs(player.velocity.x) >= maxSpeed && player.force.x * player.velocity.x > 0) player.force.x = 0 //never accelerate faster than normal walk speed on ice
+                        const clampedVx = Math.max(-maxSpeed, Math.min(maxSpeed, player.velocity.x))
+                        m.moverX = clampedVx * 0.96 //cancels groundControl's 0.92 stop friction while keeping speed at or below normal max
+                        m.moverY = player.velocity.y * 0.96
+                        const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+                        m.Vx = dir ? dir * Math.max(2, Math.abs(player.velocity.x) * 0.5) : 0 //legs plant while coasting, push in the held direction while steering
+                    } else if (type === "sticky") {
+                        player.force.x *= 0.55
+                        if (player.force.y < 0) player.force.y *= 0.85 //slightly heavier jump off sticky surfaces
+                        Matter.Body.setVelocity(player, { x: who.velocity.x + (player.velocity.x - who.velocity.x) * 0.78, y: player.velocity.y })
+                    }
+                }
+                if (type === "sticky" && !m.isTimeDilated) { //Matter uses min(friction), so normal blocks (0.05) need explicit damping to stick
+                    const hits = Matter.Query.collides(who, body)
+                    for (let i = 0; i < hits.length; i++) {
+                        const other = (hits[i].bodyA === who || hits[i].bodyA.parent === who ? hits[i].bodyB : hits[i].bodyA).parent
+                        if (other === who || other.isStatic || other.isMover || other === m.holdingTarget) continue
+                        Matter.Body.setVelocity(other, {
+                            x: who.velocity.x + (other.velocity.x - who.velocity.x) * 0.78,
+                            y: who.velocity.y + (other.velocity.y - who.velocity.y) * 0.88,
+                        })
+                        Matter.Body.setAngularVelocity(other, other.angularVelocity * 0.78)
+                    }
+                }
+            },
+            draw() {
+                if (who.isOutOfMap || (who.classType === "body" && !body.includes(who))) return
+                ctx.beginPath()
+                for (let p = 0; p < parts.length; p++) {
+                    const v = parts[p].vertices
+                    if (!v.length) continue
+                    ctx.moveTo(v[0].x, v[0].y)
+                    for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y)
+                    ctx.closePath()
+                }
+                if (type === "slippery") {
+                    ctx.fillStyle = "rgba(150, 225, 255, 0.35)"
+                    ctx.strokeStyle = "rgba(210, 245, 255, 0.7)"
+                } else {
+                    ctx.fillStyle = "rgba(110, 75, 45, 0.38)"
+                    ctx.strokeStyle = "rgba(65, 42, 24, 0.55)"
+                }
+                ctx.lineWidth = 2
+                ctx.fill()
+                ctx.stroke()
+            },
+        }
+    },
     //consider switching coordinate system to starting and ending points to make angled wind easier
     wind(x, y, width, height, velocity = { x: 10, y: 0 }, isFloat = false) {
         return {
@@ -4932,30 +5208,22 @@ const level = {
             },
         }
     },
-    fizzler(p1, p2) {
+    fizzler(p1, p2, width = 25) { //width is how wide the line that deletes blocks is
         return {
             isOn: true,
             position: p1,
             look: p2,
-            color: color,
+            width: width,
             query() {
-                if (!m.isTimeDilated) {
-                    // let best = { x: null, y: null, dist2: Infinity, who: null, v1: null, v2: null }
-                    // best = vertexCollision(this.position, this.look, [body]);
-
-                    const hits = Matter.Query.ray(body, this.position, this.look, 25)
+                if (this.isOn && !m.isTimeDilated) {
+                    const hits = Matter.Query.ray(body, this.position, this.look, this.width)
                     for (let i = hits.length - 1; i > -1; i--) {
                         const what = hits[i].bodyA
                         if (!what.isInvulnerable && !what.isNotHoldable && !what.isImmutable) {
-                            // console.log(what)
                             simulation.drawList.push({ x: what.position.x, y: what.position.y, radius: 11, color: "rgba(0,160,255,0.7)", time: 10 });
                             if (what === m.holdingTarget) m.drop()
-                            for (let i = 0; i < body.length; i++) {
-                                if (body[i] === what) {
-                                    body.splice(i, 1);
-                                    break
-                                }
-                            }
+                            const index = body.indexOf(what)
+                            if (index !== -1) body.splice(index, 1)
                             Matter.Composite.remove(engine.world, what);
                         }
                     }
@@ -4967,15 +5235,16 @@ const level = {
                     // ctx.lineWidth = 2 + 5 * Math.random()
                     // ctx.stroke();
                     ctx.strokeStyle = "rgba(50,160,255,0.17)";
-                    ctx.lineWidth = 35 + 25 * Math.random() * Math.random();
+                    ctx.lineWidth = this.width + 10 + this.width * Math.random() * Math.random(); //35 to 60 at the usual width of 25
                     ctx.stroke();
 
                     //draw random dots in the path
                     if (Math.random() < 0.05) {
                         const r = Math.random();
+                        const spread = this.width + 35 //60 at the usual width of 25
                         const where = {
-                            x: this.position.x + r * (this.look.x - this.position.x) + 60 * (Math.random() - 0.5),
-                            y: this.position.y + r * (this.look.y - this.position.y) + 60 * (Math.random() - 0.5)
+                            x: this.position.x + r * (this.look.x - this.position.x) + spread * (Math.random() - 0.5),
+                            y: this.position.y + r * (this.look.y - this.position.y) + spread * (Math.random() - 0.5)
                         };
                         simulation.drawList.push({ x: where.x, y: where.y, radius: 6, color: "rgba(0,160,255,0.7)", time: 5 });
                     }
@@ -5367,8 +5636,332 @@ const level = {
         follower.moveTo(Math.max(0, Math.min(total, start)))
         return follower
     },
-    buzzsaw(points, radius = 40, speed = 4, damage = 0.1, spin = 0.25, isLoop = false, start = 0, look = "blade") { //a spinning blade that rides back and forth along points, [[x, y], ...], or around and around with isLoop, one point stays put, start is how far along it starts, look is one of level.buzzsawLooks, run query() in level.custom and draw() in level.customTopLayer, the map draws over it so it can come out of a wall
-        const follower = level.pathFollower(points, isLoop, start)
+    mapEdgeGeometry: (() => { //pure-math helpers on the global map array for mapEdgeFollower and mapHorizontalFollower
+        const EPS = 0.5
+        const polygonWinding = verts => {
+            let area = 0
+            for (let i = 0; i < verts.length; i++) {
+                const a = verts[i]
+                const b = verts[(i + 1) % verts.length]
+                area += a.x * b.y - b.x * a.y
+            }
+            return area >= 0 ? 1 : -1
+        }
+        const edgeInfo = (body, i, dir = 1) => {
+            const verts = body.vertices
+            const w = polygonWinding(verts)
+            const a = verts[i]
+            const b = verts[(i + 1) % verts.length]
+            const dx = b.x - a.x
+            const dy = b.y - a.y
+            const len = Math.hypot(dx, dy)
+            const step = dir * w
+            const start = step > 0 ? a : b
+            const end = step > 0 ? b : a
+            const nx = len ? w * (dy / len) : 0
+            const ny = len ? -w * (dx / len) : 0
+            return { a, b, start, end, dx, dy, len, nx, ny, step }
+        }
+        const pointInBody = (x, y, body) => {
+            const verts = body.vertices
+            if (!verts || verts.length < 3) return false
+            if (body.bounds && (x < body.bounds.min.x - 1e-6 || x > body.bounds.max.x + 1e-6 || y < body.bounds.min.y - 1e-6 || y > body.bounds.max.y + 1e-6)) return false
+            const w = polygonWinding(verts)
+            for (let i = 0; i < verts.length; i++) {
+                const a = verts[i]
+                const b = verts[(i + 1) % verts.length]
+                if (((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) * w < -1e-6) return false
+            }
+            return true
+        }
+        const pointInMap = (x, y, excludeBody = null) => {
+            if (typeof map === "undefined" || !map.length) return null
+            for (const body of map) {
+                if (body === excludeBody) continue
+                if (pointInBody(x, y, body)) return body
+            }
+            return null
+        }
+        const projectToEdge = (x, y, a, b) => {
+            const dx = b.x - a.x
+            const dy = b.y - a.y
+            const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+            return { x: a.x + t * dx, y: a.y + t * dy }
+        }
+        const raycastBody = (body, a, b, isEntering = true) => {
+            const verts = body.vertices
+            if (!verts || verts.length < 3) return null
+            const rx = b.x - a.x
+            const ry = b.y - a.y
+            const minX = Math.min(a.x, b.x) - 1e-3
+            const maxX = Math.max(a.x, b.x) + 1e-3
+            const minY = Math.min(a.y, b.y) - 1e-3
+            const maxY = Math.max(a.y, b.y) + 1e-3
+            if (body.bounds && (maxX < body.bounds.min.x || minX > body.bounds.max.x || maxY < body.bounds.min.y || minY > body.bounds.max.y)) return null
+            const w = polygonWinding(verts)
+            let best = null
+            for (let i = 0; i < verts.length; i++) {
+                const p1 = verts[i]
+                const p2 = verts[(i + 1) % verts.length]
+                const ex = p2.x - p1.x
+                const ey = p2.y - p1.y
+                const len = Math.hypot(ex, ey)
+                if (len < 1e-9) continue
+                const nx = w * (ey / len)
+                const ny = -w * (ex / len)
+                const dot = rx * nx + ry * ny
+                if (isEntering ? dot >= -1e-9 : dot <= 1e-9) continue
+                const denom = rx * ey - ry * ex
+                if (Math.abs(denom) < 1e-9) continue
+                const ox = p1.x - a.x
+                const oy = p1.y - a.y
+                const t = (ox * ey - oy * ex) / denom
+                const u = (ox * ry - oy * rx) / denom
+                if (t < -1e-6 || t > 1 + 1e-6 || u < -1e-6 || u > 1 + 1e-6) continue
+                const tc = Math.max(0, Math.min(1, t))
+                if (!best || tc < best.t) {
+                    best = { body, edge: i, a: p1, b: p2, t: tc, u: Math.max(0, Math.min(1, u)), x: a.x + tc * rx, y: a.y + tc * ry, nx, ny }
+                }
+            }
+            return best
+        }
+        const raycastMap = (a, b, excludeBody = null, isEntering = true) => {
+            if (typeof map === "undefined" || !map.length) return null
+            let best = null
+            for (const body of map) {
+                if (body === excludeBody) continue
+                const hit = raycastBody(body, a, b, isEntering)
+                if (hit && (!best || hit.t < best.t)) best = hit
+            }
+            return best
+        }
+        const closestEdgePoint = (x, y, filter = null) => {
+            if (typeof map === "undefined" || !map.length) return null
+            let best = null
+            let fallback = null
+            for (const body of map) {
+                const verts = body.vertices
+                if (!verts || verts.length < 3) continue
+                for (let i = 0; i < verts.length; i++) {
+                    const info = edgeInfo(body, i, 1)
+                    if (info.len < 1e-9) continue
+                    const pt = projectToEdge(x, y, info.a, info.b)
+                    const dist = Math.hypot(x - pt.x, y - pt.y)
+                    if (pointInMap(pt.x + info.nx * EPS, pt.y + info.ny * EPS, body)) continue
+                    const cand = { body, edge: i, pt, info, dist }
+                    if (!fallback || dist < fallback.dist) fallback = cand
+                    if (filter && !filter(info, pt)) continue
+                    if (!best || dist < best.dist) best = cand
+                }
+            }
+            return best || (filter ? null : fallback)
+        }
+        return { EPS, edgeInfo, pointInMap, projectToEdge, raycastBody, raycastMap, closestEdgePoint }
+    })(),
+    mapEdgeFollower(x, y, direction = 1) { //a spot that walks around the outside edge of the map, crossing touching pieces and turning into corners, for level.buzzsaw
+        const { EPS, edgeInfo, projectToEdge, raycastMap, closestEdgePoint } = level.mapEdgeGeometry
+        let dir = direction < 0 ? -1 : 1
+        let body = null
+        let edge = 0
+        let attached = false
+        const position = { x, y }
+        const normal = { x: 0, y: -1 }
+        const updateNormal = () => {
+            if (!body) return
+            const info = edgeInfo(body, edge, dir)
+            normal.x = info.nx
+            normal.y = info.ny
+        }
+        const follower = {
+            position,
+            normal,
+            direction: dir,
+            get body() { return body },
+            reverse() {
+                dir = -dir
+                follower.direction = dir
+            },
+            snap(fromX = position.x, fromY = position.y) {
+                const hit = closestEdgePoint(fromX, fromY)
+                if (!hit) {
+                    attached = false
+                    body = null
+                    return false
+                }
+                body = hit.body
+                edge = hit.edge
+                position.x = hit.pt.x
+                position.y = hit.pt.y
+                attached = true
+                updateNormal()
+                return true
+            },
+            travel(speed) {
+                if (!(speed > 0) || typeof map === "undefined" || !map.length) return
+                if (!attached || !map.includes(body)) {
+                    if (!this.snap(position.x, position.y)) return
+                }
+                let rem = speed
+                let steps = 0
+                while (rem > 1e-4 && steps++ < 32) {
+                    const info = edgeInfo(body, edge, dir)
+                    if (info.len < 1e-9) {
+                        edge = (edge + info.step + body.vertices.length) % body.vertices.length
+                        continue
+                    }
+                    const ux = (info.end.x - info.start.x) / info.len
+                    const uy = (info.end.y - info.start.y) / info.len
+                    const distToEnd = Math.hypot(info.end.x - position.x, info.end.y - position.y)
+                    const moveDist = Math.min(rem, distToEnd)
+                    if (moveDist > 1e-6) {
+                        const probeStart = { x: position.x + info.nx * EPS, y: position.y + info.ny * EPS }
+                        const probeEnd = { x: probeStart.x + ux * moveDist, y: probeStart.y + uy * moveDist }
+                        const hit = raycastMap(probeStart, probeEnd, body, true)
+                        if (hit) {
+                            const hitDist = hit.t * moveDist
+                            const dx1 = info.b.x - info.a.x
+                            const dy1 = info.b.y - info.a.y
+                            const dx2 = hit.b.x - hit.a.x
+                            const dy2 = hit.b.y - hit.a.y
+                            const denom = dx1 * dy2 - dy1 * dx2
+                            let corner
+                            if (Math.abs(denom) > 1e-9) {
+                                const ox = hit.a.x - info.a.x
+                                const oy = hit.a.y - info.a.y
+                                const s = (ox * dy2 - oy * dx2) / denom
+                                corner = projectToEdge(info.a.x + s * dx1, info.a.y + s * dy1, hit.a, hit.b)
+                            } else {
+                                corner = projectToEdge(position.x + ux * hitDist, position.y + uy * hitDist, hit.a, hit.b)
+                            }
+                            position.x = corner.x
+                            position.y = corner.y
+                            body = hit.body
+                            edge = hit.edge
+                            rem -= Math.max(0, hitDist)
+                            continue
+                        }
+                    }
+                    if (rem < distToEnd - 1e-6) {
+                        position.x += ux * rem
+                        position.y += uy * rem
+                        rem = 0
+                        break
+                    }
+                    position.x = info.end.x
+                    position.y = info.end.y
+                    rem -= distToEnd
+                    const verts = body.vertices
+                    const nextEdge = (edge + info.step + verts.length) % verts.length
+                    const nextInfo = edgeInfo(body, nextEdge, dir)
+                    const a = { x: info.end.x + info.nx * EPS, y: info.end.y + info.ny * EPS }
+                    let bx = info.nx + nextInfo.nx
+                    let by = info.ny + nextInfo.ny
+                    let blen = Math.hypot(bx, by)
+                    if (blen < 0.01) {
+                        bx = ux
+                        by = uy
+                        blen = 1
+                    }
+                    const mid = { x: info.end.x + (bx / blen) * (EPS * 1.5), y: info.end.y + (by / blen) * (EPS * 1.5) }
+                    const nux = nextInfo.len ? (nextInfo.end.x - info.end.x) / nextInfo.len : 0
+                    const nuy = nextInfo.len ? (nextInfo.end.y - info.end.y) / nextInfo.len : 0
+                    const c = { x: info.end.x + nux * EPS + nextInfo.nx * EPS, y: info.end.y + nuy * EPS + nextInfo.ny * EPS }
+                    const hit = raycastMap(a, mid, body, true) || raycastMap(mid, c, body, true)
+                    if (hit) {
+                        const pt = projectToEdge(info.end.x, info.end.y, hit.a, hit.b)
+                        body = hit.body
+                        edge = hit.edge
+                        position.x = pt.x
+                        position.y = pt.y
+                    } else {
+                        edge = nextEdge
+                    }
+                }
+                updateNormal()
+            },
+        }
+        if (typeof map !== "undefined" && map.length) follower.snap(x, y)
+        return follower
+    },
+    mapHorizontalFollower(x, y, direction = 1) { //a spot that walks horizontally along a floor or ceiling and reverses when it hits a vertical wall or edge, for level.buzzsaw
+        const { EPS, pointInMap, raycastBody, raycastMap, closestEdgePoint } = level.mapEdgeGeometry
+        let dir = direction < 0 ? -1 : 1
+        let support = 0 //+1 floor below, -1 ceiling above, 0 hovering (wall checks only)
+        let attached = false
+        const position = { x, y }
+        const follower = {
+            position,
+            direction: dir,
+            snap(fromX = position.x, fromY = position.y) {
+                const hit = closestEdgePoint(fromX, fromY, info => Math.abs(info.ny) > 0.99)
+                if (hit) {
+                    position.x = hit.pt.x
+                    position.y = hit.pt.y
+                    support = hit.info.ny < 0 ? 1 : -1
+                } else {
+                    position.x = fromX
+                    position.y = fromY
+                    support = 0
+                }
+                attached = true
+                return true
+            },
+            travel(speed) {
+                if (!(speed > 0) || typeof map === "undefined" || !map.length) return
+                if (!attached || (support !== 0 && !pointInMap(position.x, position.y + support * EPS))) {
+                    this.snap(position.x, position.y)
+                }
+                let rem = speed
+                let steps = 0
+                while (rem > 1e-4 && steps++ < 16) {
+                    const airY = position.y - support * EPS
+                    const groundY = position.y + support * EPS
+                    const targetX = position.x + dir * rem
+                    const wallHit = raycastMap({ x: position.x, y: airY }, { x: targetX, y: airY }, null, true)
+                    const wallDist = wallHit ? wallHit.t * rem : Infinity
+                    let edgeDist = Infinity
+                    if (support !== 0) {
+                        let scanX = position.x
+                        for (let s = 0; s < 16; s++) {
+                            const sup = pointInMap(scanX + dir * 1e-3, groundY) || pointInMap(scanX, groundY)
+                            if (!sup) {
+                                edgeDist = Math.abs(scanX - position.x)
+                                break
+                            }
+                            const exitHit = raycastBody(sup, { x: scanX, y: groundY }, { x: targetX, y: groundY }, false)
+                            if (!exitHit) {
+                                edgeDist = Infinity
+                                break
+                            }
+                            const exitX = scanX + exitHit.t * (targetX - scanX)
+                            if (pointInMap(exitX + dir * EPS, groundY)) {
+                                scanX = exitX + dir * 1e-2
+                            } else {
+                                edgeDist = Math.abs(exitX - position.x)
+                                break
+                            }
+                        }
+                    }
+                    const stopDist = Math.min(wallDist, edgeDist)
+                    if (stopDist < rem) {
+                        position.x += dir * stopDist
+                        rem -= stopDist
+                        dir = -dir
+                        follower.direction = dir
+                        if (stopDist < 1e-4) break
+                    } else {
+                        position.x = targetX
+                        rem = 0
+                        break
+                    }
+                }
+            },
+        }
+        if (typeof map !== "undefined" && map.length) follower.snap(x, y)
+        return follower
+    },
+    buzzsaw(points, radius = 40, speed = 4, damage = 0.1, spin = 0.25, isLoop = false, start = 0, look = "blade") { //a spinning blade that rides back and forth along points, [[x, y], ...], or around and around with isLoop, or follows a follower like level.mapEdgeFollower / level.mapHorizontalFollower, one point stays put, start is how far along it starts, look is one of level.buzzsawLooks, run query() in level.custom and draw() in level.customTopLayer, the map draws over it so it can come out of a wall
+        const follower = !Array.isArray(points) && points && typeof points.travel === "function" ? points : level.pathFollower(points, isLoop, start)
         const shapes = {} //Path2Ds its look made, made the first time it's drawn
         const drawLook = level.buzzsawLooks[look] || level.buzzsawLooks.blade
         const saw = {
@@ -5565,7 +6158,7 @@ const level = {
                     if (isHit && m.immuneCycle < m.cycle && !m.isCloak) m.takeDamage(hit * spawn.dmgToPlayerByLevelsCleared())
                     if (energy > 0) {
                         m.energy = Math.max(0, m.energy - energy / 60)
-                    } else if (energy < 0 && m.energy < m.maxEnergy) {
+                    } else if (energy < 0 && m.energy < m.maxEnergy && !tech.isNoEnergyRegen) {
                         m.energy = Math.min(m.maxEnergy, m.energy - energy / 60)
                     }
                 }
@@ -5961,7 +6554,7 @@ const level = {
                     hotBlocks = Matter.Query.region(body, this)
                     for (let i = 0; i < hotBlocks.length; i++) {
                         hotBlocks[i].force.y -= (Math.max(1.04, 1.09 - 0.01 * i)) * simulation.g * hotBlocks[i].mass
-                        hotBlocks[i].torque += 0.00002 * hotBlocks[i].inertia * (Math.random() - 0.5)
+                        if (hotBlocks[i].inertia !== Infinity) hotBlocks[i].torque += 0.00002 * hotBlocks[i].inertia * (Math.random() - 0.5) //Infinity torque on unrotatable bodies like chain links makes matter.js NaN their angle and crash
                         //push to sides
                         // if (hotBlocks[i].position.x > this.min.x + this.width / 2) {
                         //     hotBlocks[i].force.x += 0.00004 * hotBlocks[i].mass
@@ -6028,14 +6621,15 @@ const level = {
     pushRiders(platform, spinDamping) { //mover and transport carry the player, blocks, mobs, and power ups touching them toward VxGoal
         const VxGoal = platform.VxGoal
         const isBelowGoal = (who) => (VxGoal > 0 && who.velocity.x < VxGoal) || (VxGoal < 0 && who.velocity.x > VxGoal)
+        const canHit = (who) => Matter.Detector.canCollide(platform.collisionFilter, (who.parent || who).collisionFilter)
         const stoppingFriction = 0.5
-        if (Matter.Query.collides(platform, [jumpSensor]).length) {
+        if (canHit(player) && Matter.Query.collides(platform, [jumpSensor]).length) {
             m.moverX = VxGoal
             if (isBelowGoal(player)) player.force.x += platform.pushForce * player.mass
             m.Vx = player.velocity.x - VxGoal
         }
         const carry = (who, forceScale, isSpin) => {
-            if (who.isMover || who.isDarkMatter) return
+            if (who.isMover || who.isDarkMatter || !canHit(who)) return
             if (isBelowGoal(who)) who.force.x += forceScale * platform.pushForce * who.mass
             Matter.Body.setVelocity(who, { x: VxGoal * (1 - stoppingFriction) + who.velocity.x * stoppingFriction, y: who.velocity.y });
             if (isSpin) Matter.Body.setAngularVelocity(who, who.angularVelocity * spinDamping)
@@ -6123,15 +6717,18 @@ const level = {
                 ctx.fillStyle = "#586370"
                 ctx.fill();
             },
+            isPlayerOn() {
+                return Matter.Detector.canCollide(this.collisionFilter, player.collisionFilter) && Matter.Query.collides(this, [jumpSensor]).length > 0
+            },
             changeDirection(isRight) {
                 if (isRight) {
                     this.VxGoal = Math.abs(this.VxGoal)
                     this.pushForce = Math.abs(this.pushForce)
-                    if (Matter.Query.collides(this, [jumpSensor]).length) player.force.x += this.trainKickPlayer * this.pushForce * player.mass
+                    if (this.isPlayerOn()) player.force.x += this.trainKickPlayer * this.pushForce * player.mass
                 } else {
                     this.VxGoal = -Math.abs(this.VxGoal)
                     this.pushForce = -Math.abs(this.pushForce)
-                    if (Matter.Query.collides(this, [jumpSensor]).length) player.force.x += this.trainKickPlayer * this.pushForce * player.mass
+                    if (this.isPlayerOn()) player.force.x += this.trainKickPlayer * this.pushForce * player.mass
                 }
             },
             trainSpeed: Math.abs(VxGoal),
@@ -6147,19 +6744,19 @@ const level = {
                         this.pushForce = Math.abs(this.pushForce)
                         this.isMoving = false
                         this.isSensing = false
-                        if (Matter.Query.collides(this, [jumpSensor]).length) player.force.x += this.trainKickPlayer * player.mass * (this.VxGoal > 0 ? 1 : -1)//give player a kick so they don't fall off                        
+                        if (this.isPlayerOn()) player.force.x += this.trainKickPlayer * player.mass * (this.VxGoal > 0 ? 1 : -1)//give player a kick so they don't fall off                        
                     } else if (this.position.x > this.stops.right) {//stop
                         this.VxGoal = -this.trainSpeed
                         this.pushForce = -Math.abs(this.pushForce)
                         this.isMoving = false
                         this.isSensing = false
-                        if (Matter.Query.collides(this, [jumpSensor]).length) player.force.x += this.trainKickPlayer * player.mass * (this.VxGoal > 0 ? 1 : -1)//give player a kick so they don't fall off
+                        if (this.isPlayerOn()) player.force.x += this.trainKickPlayer * player.mass * (this.VxGoal > 0 ? 1 : -1)//give player a kick so they don't fall off
                     }
                 } else if (this.isSensing) {
-                    if (Matter.Query.collides(this, [jumpSensor]).length) {
+                    if (this.isPlayerOn()) {
                         this.isMoving = true
                         this.move(); //needs to move out of the stop range
-                        if (Matter.Query.collides(this, [jumpSensor]).length) {
+                        if (this.isPlayerOn()) {
                             Matter.Body.setVelocity(player, { x: this.VxGoal, y: player.velocity.y });
                         }
                     } else if (this.position.x > this.stops.right && player.position.x < this.stops.left + 500) {//head to other stop if the player is far away
@@ -6171,7 +6768,7 @@ const level = {
                         this.isMoving = true
                         this.move(); //needs to move out of the stop range
                     }
-                } else if (!Matter.Query.collides(this, [jumpSensor]).length) {//wait until player is off the train to start sensing
+                } else if (!this.isPlayerOn()) {//wait until player is off the train to start sensing
                     this.isSensing = true
                 }
             },
@@ -6245,27 +6842,30 @@ const level = {
         const goal = simulation.cycle + 10
         function cycle() {
             if (simulation.cycle > goal) {
-                if (!isLorePortals) powerUps.spawnStartingPowerUps(2095 + 20 * (Math.random() - 0.5), -2200);
-                if (!simulation.difficultyOptions.isFewerAmmoHeal) {
-                    powerUps.spawn(2095, -2300, "heal", false);
-                    powerUps.spawn(2095, -2100, "heal", false);
-                    if (simulation.difficultyMode <= 2) {
-                        powerUps.spawn(2095, -2400, "heal", false);
-                        powerUps.spawn(2095, -2550, "ammo", false);
-                        powerUps.spawn(2095, -2120, "research", false);
+                const initSeed = (typeof seedRng !== "undefined" && seedRng.seed) ? `${seedRng.seed}:initialPowerUps` : ""
+                level.withLevelSeed(initSeed, () => {
+                    if (!isLorePortals) powerUps.spawnStartingPowerUps(2095 + 20 * (Math.random() - 0.5), -2200);
+                    if (!simulation.difficultyOptions.isFewerAmmoHeal) {
+                        powerUps.spawn(2095, -2300, "heal", false);
+                        powerUps.spawn(2095, -2100, "heal", false);
+                        if (simulation.difficultyMode <= 2) {
+                            powerUps.spawn(2095, -2400, "heal", false);
+                            powerUps.spawn(2095, -2550, "ammo", false);
+                            powerUps.spawn(2095, -2120, "research", false);
+                        }
+                        if (simulation.difficultyMode === 1) {
+                            powerUps.spawn(2095, -2600, "ammo", false);
+                            powerUps.spawn(2095, -2120, "research", false);
+                        }
                     }
-                    if (simulation.difficultyMode === 1) {
-                        powerUps.spawn(2095, -2600, "ammo", false);
-                        powerUps.spawn(2095, -2120, "research", false);
+                    if (!simulation.difficultyOptions.isFewerResearch) {
+                        powerUps.spawn(2095, -2060, "research", false);
                     }
-                }
-                if (!simulation.difficultyOptions.isFewerResearch) {
-                    powerUps.spawn(2095, -2060, "research", false);
-                }
-                //spin the power ups to prevent them from stacking awkwardly
-                for (let i = 0; i < powerUp.length; i++) {
-                    Matter.Body.setAngularVelocity(powerUp[i], 5 * (Math.random() - 0.5))
-                }
+                    //spin the power ups to prevent them from stacking awkwardly
+                    for (let i = 0; i < powerUp.length; i++) {
+                        Matter.Body.setAngularVelocity(powerUp[i], 5 * (Math.random() - 0.5))
+                    }
+                })
             } else {
                 requestAnimationFrame(cycle);
             }
@@ -6383,7 +6983,8 @@ const level = {
 
             spawn.mapRect(-950, 0, 8200, 800); //ground
             spawn.mapRect(-950, -1200, 800, 1400); //left wall
-            spawn.mapRect(-950, -1800, 8200, 800); //roof
+            spawn.mapRect(-950, -1800, 3450, 800); //roof
+            spawn.mapRect(2700, -1800, 4000, 800); //roof
             spawn.mapRect(-250, -400, 1000, 600); // shelf
             spawn.mapRect(-250, -1200, 1000, 550); // shelf roof
             // for (let i = 0; i < 10; ++i) powerUps.spawn(550, -800, "ammo", false);
@@ -7133,7 +7734,7 @@ const level = {
 
             const stationList = [] //use to randomize station order
             for (let i = 1, totalNumberOfStations = 10; i < totalNumberOfStations; ++i) stationList.push(i) //!!!! update station number when you add a new station
-            stationList.sort(() => Math.random() - 0.5);
+            seededShuffle(stationList, Math.random);
             // console.log(stationList)
             const totalStations = 3 //including the initial station and 2 stations with bosses (exit station is a repeat of the initial)
             stationList.splice(0, stationList.length - (totalStations - 1)); //remove all but 3 stations
@@ -7173,6 +7774,7 @@ const level = {
                         if (Vector.magnitudeSquared(Vector.sub(player.position, mob[i].position)) > 4000000 && !mob[i].isDarkMatter) { //remove any mob farther then 2000 pixels from player
                             mob[i].removeConsBB()
                             mob[i].removeCons()
+                            mob[i].dropCarriedPowerUps()
                             mob[i].leaveBody = false
                             mob[i].alive = false
                             Matter.Composite.remove(engine.world, mob[i]);
@@ -8289,6 +8891,11 @@ const level = {
                 stationsCleared[Math.abs(stationNumber)] = true
             }
             infrastructure(0, false) //if this is run before the level starts, it needs a false
+            const stationSeed = Math.floor(Math.random() * 4294967296) //draw during the seeded build, before stations start loading in the frame loop
+            const enterStation = step => {
+                stationNumber += step
+                level.withLevelSeed(`${stationSeed}:station:${stationNumber}`, () => infrastructure(stationNumber * stationWidth))
+            }
 
             level.custom = () => {
                 for (let i = 0; i < train.length; i++)  train[i].trainStop()
@@ -8299,13 +8906,9 @@ const level = {
 
                 //track what station the player is in
                 if (m.pos.x > 0.55 * stationWidth + stationNumber * stationWidth) {
-                    stationNumber++
-                    // if ((stationNumber % stationList.length) == 0) stationNumber++ //skip the stationNumber that is the modulus of the length of the stationList
-                    infrastructure(stationNumber * stationWidth)
+                    enterStation(1)
                 } else if (m.pos.x < -0.55 * stationWidth + stationNumber * stationWidth) {
-                    stationNumber--
-                    // if ((stationNumber % stationList.length) == 0) stationNumber--//skip the stationNumber that is the modulus of the length of the stationList
-                    infrastructure(stationNumber * stationWidth)
+                    enterStation(-1)
                 }
                 stationCustom()
             };
@@ -8684,6 +9287,7 @@ const level = {
 
             // powerUps.spawnStartingPowerUps(1475, -1175);
             // spawn.debris(750, -2200, 3700, 16); //16 debris per level
+            const bossRandom = Math.random //keep the level build's generator for the fight triggered by the button
             const isCenter = Math.random() > 0.2  //20% chance to span the flock boss, which doesn't like the center block
             spawn.bodyRect(250, -70, 100, 70, 1);
             spawn.mapRect(-425, 0, 4500, 2100);
@@ -8801,20 +9405,20 @@ const level = {
                                 const count = Math.ceil(Math.pow(simulation.difficultyMode, 0.6))
                                 if (!isCenter) {
                                     spawn.flockBossChaos(1487, -1100)  //targeting player
-                                } else if (Math.random() < 0.2) {
+                                } else if (bossRandom() < 0.2) {
                                     // spawn.timeBoss(1487 + 200 * 0, -1525, 60, false);
                                     spawn.sprayBoss(1487 + 200 * 0, -1525, 30, false)
                                     if (count > 1) spawn.bounceBoss(1300 + 200 * 1, -1525, 80, false);
                                     if (count > 2) spawn.mineBoss(1300 + 200 * 2, -1525, 50, false);
                                     if (count > 3) spawn.laserScanBoss(1300 + 200 * 3, -1525, 50, false);
                                 } else {
-                                    if (Math.random() < 0.125) {
+                                    if (bossRandom() < 0.125) {
                                         for (let i = 0, len = count; i < len; ++i)spawn.laserScanBoss(1300 + 200 * i, -1525, 50, false);
-                                    } else if (Math.random() < 0.25) {
+                                    } else if (bossRandom() < 0.25) {
                                         for (let i = 0, len = count; i < len; ++i)spawn.timeBoss(1300 + 200 * i, -1525, 80, false);
-                                    } else if (Math.random() < 0.33) {
+                                    } else if (bossRandom() < 0.33) {
                                         for (let i = 0, len = count; i < len; ++i)spawn.bounceBoss(1300 + 200 * i, -1525, 80, false);
-                                    } else if (Math.random() < 0.5) {
+                                    } else if (bossRandom() < 0.5) {
                                         for (let i = 0, len = count; i < len; ++i)spawn.sprayBoss(1300 + 200 * i, -1525, 30, false)
                                     } else {
                                         for (let i = 0, len = count; i < len; ++i)spawn.mineBoss(1300 + 200 * i, -1525, 50, false);
@@ -11594,14 +12198,14 @@ const level = {
             //3x2:  4 short rooms (3000x1500),  1 double tall room (3000x3000)
             //rooms
             let rooms = ["exit", "loot", "enter", "empty"]
-            rooms.sort(() => Math.random() - 0.5);
+            seededShuffle(rooms, Math.random);
             //look... you and I both know there is a better way to do this, but it works so I'm gonna focus on other things
             while ( //makes sure that the exit and entrance aren't both on the same floor
                 (rooms[0] === "enter" && rooms[2] === "exit") ||
                 (rooms[2] === "enter" && rooms[0] === "exit") ||
                 (rooms[1] === "enter" && rooms[3] === "exit") ||
                 (rooms[3] === "enter" && rooms[1] === "exit")
-            ) rooms.sort(() => Math.random() - 0.5);
+            ) seededShuffle(rooms, Math.random);
             for (let i = 0; i < rooms.length; i++) {
                 if (rooms[i] === "enter") rooms[i] = enter
                 if (rooms[i] === "exit") rooms[i] = exit
@@ -11668,7 +12272,7 @@ const level = {
                     rooms[3]()
                 },
             ]
-            columns.sort(() => Math.random() - 0.5);
+            seededShuffle(columns, Math.random);
             for (let i = 0; i < 3; i++) {
                 if (i === 0) {
                     isDoorLeft = false
@@ -11972,7 +12576,7 @@ const level = {
                 x: 1325,
                 y: -150
             }];
-            powerUpPos.sort(() => Math.random() - 0.5);
+            seededShuffle(powerUpPos, Math.random);
             powerUps.chooseRandomPowerUp(powerUpPos[0].x, powerUpPos[0].y);
             powerUps.chooseRandomPowerUp(powerUpPos[1].x, powerUpPos[1].y);
             //outer wall
@@ -12437,6 +13041,7 @@ const level = {
                 invertVertical(bullet);
                 for (const who of b.bubbles()) who.position = { x: who.position.x, y: -who.position.y }
                 invertVertical(mob);
+                mobs.flipIdlePositions("y");
                 //fields
                 if (m.fieldMode === 9 && m.hole.isOn) {
                     m.hole.pos1.y *= -1
@@ -12877,6 +13482,7 @@ const level = {
                 invertVertical(bullet);
                 for (const who of b.bubbles()) who.position = { x: who.position.x, y: -who.position.y }
                 invertVertical(mob);
+                mobs.flipIdlePositions("y");
 
                 //fields
                 if (m.fieldMode === 9 && m.hole.isOn) {
@@ -14808,7 +15414,7 @@ const level = {
             spawn.bodyRect(1450, -300, 150, 50);
 
             const xPos = [600, 1250, 2000];
-            xPos.sort(() => Math.random() - 0.5);
+            seededShuffle(xPos, Math.random);
             spawn.mapRect(xPos[0], -200, 300, 100);
             spawn.mapRect(xPos[1], -250, 300, 300);
             spawn.mapRect(xPos[2], -150, 300, 200);
@@ -17139,3 +17745,4 @@ const level = {
         },
     },
 };
+level.defaultConstraints = level.constraint.slice(); //unshuffled canonical order; level.resetConstraints() restores this at each run start
