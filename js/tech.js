@@ -46,7 +46,7 @@ const tech = {
                 if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
             }
             if (have.length) {
-                const picked = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", have) : have[Math.floor(Math.random() * have.length)]
+                const picked = typeof seedRng !== "undefined" ? seedRng.pick("removeTech", have) : have[Math.floor(Math.random() * have.length)]
                 index = tech.tech.indexOf(picked)
                 if (index === -1) return 0
             } else {
@@ -99,7 +99,7 @@ const tech = {
             }
             // give a random tech from the tech I don't have
             if (options.length > 0) {
-                const pickName = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", options) : options[Math.floor(Math.random() * options.length)];
+                const pickName = typeof seedRng !== "undefined" ? seedRng.pick("randomTech", options) : options[Math.floor(Math.random() * options.length)];
                 simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")<em> //random tech</em>`);
                 tech.giveTech(pickName)
             }
@@ -249,7 +249,7 @@ const tech = {
         }
         b.activeGun = originalActiveGun
         if (pool.length) {
-            const pickName = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", pool) : pool[Math.floor(Math.random() * pool.length)]
+            const pickName = typeof seedRng !== "undefined" ? seedRng.pick("gunBonusTech", pool) : pool[Math.floor(Math.random() * pool.length)]
             simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")`, 360)
             tech.giveTech(pickName)
             simulation.boldActiveGunHUD();
@@ -1629,7 +1629,7 @@ const tech = {
         effect() {
             let options = []
             for (let i = 0; i < b.inventory.length; i++) options.push(b.inventory[i])
-            if (typeof seedRng !== "undefined") seedRng.shuffle("bonusTech", options);
+            if (typeof seedRng !== "undefined") seedRng.shuffle("gunShuffle", options);
             else options.sort(() => Math.random() - 0.5);
             for (let i = 0; i < options.length; i++) {
                 const index = options[i]
@@ -1679,7 +1679,7 @@ const tech = {
     },
     {
         name: "scarcity",
-        description: `${powerUps.orb.ammo()} give <strong>15x</strong> <strong class='color-ammo'>ammo</strong><br>to your ${powerUps.orb.gun()} that have <strong>0</strong> <strong class='color-ammo'>ammo</strong>`,
+        description: `${powerUps.orb.ammo()} give <strong>20x</strong> <strong class='color-ammo'>ammo</strong><br>to your ${powerUps.orb.gun()} that have <strong>0</strong> <strong class='color-ammo'>ammo</strong>`,
         maxCount: 1,
         count: 0,
         frequency: 1,
@@ -2468,7 +2468,7 @@ const tech = {
     {
         name: "exciton",
         descriptionFunction() {
-            return `<span style = 'font-size:94%;'><strong>+${tech.isCrystallography && powerUp.length === 0 ? 42 : 14}%</strong> chance to spawn ${powerUps.orb.boost(1)} after mobs <strong>die</strong><br>${powerUps.orb.boost(1)} give <strong>${(1 + powerUps.boost.damage).toFixed(2)}x</strong> <strong class='color-d' data-help='damage'>damage</strong> for <strong>${(powerUps.boost.duration / 60).toFixed(0)}</strong> seconds</span>`
+            return `<span style = 'font-size:94%;'><strong>+${14 * powerUps.dropScale()}%</strong> chance to spawn ${powerUps.orb.boost(1)} after mobs <strong>die</strong><br>${powerUps.orb.boost(1)} give <strong>${(1 + powerUps.boost.damage).toFixed(2)}x</strong> <strong class='color-d' data-help='damage'>damage</strong> for <strong>${(powerUps.boost.duration / 60).toFixed(0)}</strong> seconds</span>`
         },
         maxCount: 1,
         count: 0,
@@ -2589,7 +2589,7 @@ const tech = {
     {
         name: "enthalpy",
         descriptionFunction() {
-            const scale = tech.isCrystallography && powerUp.length === 0 ? 3 : 1
+            const scale = powerUps.dropScale()
             return `<strong>${8 * scale}%</strong> chance to spawn ${powerUps.orb.heal(1)} after mobs <strong>die</strong>${this.count ? `<em style ="float: right;">(${Math.round(100 * tech.healSpawn * scale)}%)</em>` : ""}`
         },
         maxCount: 9,
@@ -3431,7 +3431,7 @@ const tech = {
                     simulation.inGameConsole(`tech.isDynamoBotUpgrade = true`)
                 })
 
-                const pickBot = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", notUpgradedBots) : notUpgradedBots[Math.floor(Math.random() * notUpgradedBots.length)]
+                const pickBot = typeof seedRng !== "undefined" ? seedRng.pick("botUpgrade", notUpgradedBots) : notUpgradedBots[Math.floor(Math.random() * notUpgradedBots.length)]
                 pickBot() //choose random function from the array and run it
             })
         },
@@ -3588,9 +3588,9 @@ const tech = {
         frequency: 3,
         frequencyDefault: 3,
         allowed() {
-            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks || tech.haveGunCheck("mine")) && m.fieldUpgrades[m.fieldMode].name !== "pilot wave" && m.fieldUpgrades[m.fieldMode].name !== "wormhole" && !tech.isTokamak
+            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks) && m.fieldUpgrades[m.fieldMode].name !== "pilot wave" && m.fieldUpgrades[m.fieldMode].name !== "wormhole" && !tech.isTokamak
         },
-        requires: "mass driver, mine, additive manufacturing, not pilot wave, tokamak, wormhole",
+        requires: "mass driver, additive manufacturing, not pilot wave, tokamak, wormhole",
         effect() {
             tech.isBlockRestitution = true
         },
@@ -3619,7 +3619,7 @@ const tech = {
     {
         name: "buckling",
         descriptionFunction() {
-            return `if a <strong class='block' data-help='block'>block</strong> kills a mob there's a <strong>${tech.isCrystallography && powerUp.length === 0 ? 100 : 50}%</strong> chance to<br>randomly spawn one of [${powerUps.orb.coupling(1)} ${powerUps.orb.boost(1)} ${powerUps.orb.heal()} ${powerUps.orb.research(1)} ${powerUps.orb.ammo()}]`
+            return `if a <strong class='block' data-help='block'>block</strong> kills a mob there's a <strong>${Math.min(100, 50 * powerUps.dropScale())}%</strong> chance to<br>randomly spawn one of [${powerUps.orb.coupling(1)} ${powerUps.orb.boost(1)} ${powerUps.orb.heal()} ${powerUps.orb.research(1)} ${powerUps.orb.ammo()}]`
         },
         maxCount: 1,
         count: 0,
@@ -6035,7 +6035,7 @@ const tech = {
     {
         name: "virtual particles",
         descriptionFunction() {
-            const scale = tech.isCrystallography && powerUp.length === 0 ? 3 : 1
+            const scale = powerUps.dropScale()
             return `<strong>${15 * scale}%</strong> chance after mobs <strong>die</strong> to spawn ${powerUps.orb.coupling(1)}${this.count ? `<em style ="float: right;">(${Math.round(100 * tech.coupling * scale)}%)</em>` : ""}<br><em>${m.couplingDescription(1)} per ${powerUps.orb.coupling(1)}</em>`
 
         },
@@ -6056,7 +6056,7 @@ const tech = {
     {
         name: "Casimir effect",
         descriptionFunction() {
-            const scale = tech.isCrystallography && powerUp.length === 0 ? 3 : 1
+            const scale = powerUps.dropScale()
             return `<strong>${10 * scale}%</strong> chance after mobs <strong>die</strong> to spawn ${powerUps.orb.Casimir(1)}${this.count ? `<em style ="float: right;">(${Math.round(100 * tech.Casimir * scale)}%)</em>` : ""}<br><em>${powerUps.Casimir.descriptionFunction()}</em>`
         },
         maxCount: 9,
@@ -6095,7 +6095,7 @@ const tech = {
     {
         name: "qubit",
         descriptionFunction() {
-            const scale = tech.isCrystallography && powerUp.length === 0 ? 3 : 1
+            const scale = powerUps.dropScale()
             return `<strong>${10 * scale}%</strong> chance after mobs <strong>die</strong> to spawn ${powerUps.orb.qubit(1)}${this.count ? `<em style ="float: right;">(${Math.round(100 * tech.qubit * scale)}%)</em>` : ""}<br><em>${powerUps.qubit.descriptionFunction()}</em>`
         },
         maxCount: 9,
@@ -6182,7 +6182,7 @@ const tech = {
     {
         name: "crystallography",
         descriptionFunction() {
-            return `if there are no <strong>power ups</strong> on the level mobs have a<br><strong>3x</strong> chance to spawn ${powerUps.orb.coupling(1)} ${powerUps.orb.ammo(1)} ${powerUps.orb.boost(1)} ${powerUps.orb.heal(1)} ${powerUps.orb.Casimir(1)} ${powerUps.orb.qubit(1)}<em style ="float: right;">(${powerUp.length === 0 ? 3 : 1}x)</em>`
+            return `if there are no <strong>power ups</strong> on the level mobs have a<br><strong>${powerUps.crystallographyScale}x</strong> chance to spawn ${powerUps.orb.coupling(1)} ${powerUps.orb.ammo(1)} ${powerUps.orb.boost(1)} ${powerUps.orb.heal(1)} ${powerUps.orb.Casimir(1)} ${powerUps.orb.qubit(1)}<em style ="float: right;">(${powerUp.length === 0 ? powerUps.crystallographyScale : 1}x)</em>`
         },
         maxCount: 1,
         count: 0,
@@ -6981,7 +6981,7 @@ const tech = {
                     const source = tech.defaultOrder || tech.tech
                     for (let i = 0, len = source.length; i < len; i++) if (source[i].isRemoveBenefit && source[i].count === 0) options.push(source[i].name)
                     if (!options.length) return
-                    const pickName = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", options) : options[Math.floor(Math.random() * options.length)]
+                    const pickName = typeof seedRng !== "undefined" ? seedRng.pick("removeBenefitTech", options) : options[Math.floor(Math.random() * options.length)]
                     tech.giveTech(pickName)
                 });
             }
@@ -7318,7 +7318,7 @@ const tech = {
                 if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
             }
             if (!have.length) return
-            const picked = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", have) : have[Math.floor(Math.random() * have.length)]
+            const picked = typeof seedRng !== "undefined" ? seedRng.pick("duplicateTech", have) : have[Math.floor(Math.random() * have.length)]
             const choose = tech.tech.indexOf(picked)
             if (choose === -1) return
             for (let i = 0; i < tech.tech[choose].count; i++) {
@@ -7350,7 +7350,7 @@ const tech = {
                 if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
             }
             if (!have.length) return
-            const picked = typeof seedRng !== "undefined" ? seedRng.pick("bonusTech", have) : have[Math.floor(Math.random() * have.length)]
+            const picked = typeof seedRng !== "undefined" ? seedRng.pick("duplicateTech", have) : have[Math.floor(Math.random() * have.length)]
             const choose = tech.tech.indexOf(picked)
             if (choose === -1) return
             for (let i = 0; i < tech.tech[choose].count; i++) {
@@ -13443,6 +13443,23 @@ const tech = {
         }
     },
     {
+        name: "vulnerability",
+        description: `you no longer gain <strong class="color-invulnerable" data-help="invulnerability">invulnerability</strong><br>after taking <strong class='color-d' data-help='damage'>damage</strong>`,
+        maxCount: 1,
+        count: 0,
+        frequency: 0,
+        frequencyDefault: 0,
+        isJunk: true,
+        allowed: () => true,
+        requires: "",
+        effect() {
+            m.collisionImmuneCycles = 0
+        },
+        remove() {
+            if (this.count) m.collisionImmuneCycles = 30
+        }
+    },
+    {
         name: "autopilot",
         descriptionFunction() {
             //its settings only in the pause menu, the choice menu keeps the short version
@@ -14687,7 +14704,7 @@ const tech = {
             m.look = () => {
                 m.angle = 2 * Math.sin(m.cycle * 0.0133) + Math.sin(m.cycle * 0.013) + 0.5 * Math.sin(m.cycle * 0.031) + 0.33 * Math.sin(m.cycle * 0.03)
                 const scale = 0.8;
-                simulation.mouse.y
+                // simulation.mouse.y
                 m.transSmoothX = canvas.width2 - m.pos.x - (simulation.mouse.x - canvas.width2) * scale;
                 m.transSmoothY = canvas.height2 - m.pos.y - (simulation.mouse.y - canvas.height2) * scale;
                 m.transX += (m.transSmoothX - m.transX) * 0.07;
@@ -15437,6 +15454,24 @@ const tech = {
         requires: "",
         effect() {
             m.skin.Sleipnir()
+        },
+        remove() {
+            if (this.count) m.resetSkin();
+        }
+    },
+    {
+        name: "pixelated",
+        description: "your <strong>resolution</strong> is reduced<br><em>you are drawn with big pixels</em>",
+        maxCount: 1,
+        count: 0,
+        frequency: 0,
+        isJunk: true,
+        allowed() {
+            return !m.isShipMode && !m.isAltSkin
+        },
+        requires: "",
+        effect() {
+            m.skin.pixelated()
         },
         remove() {
             if (this.count) m.resetSkin();

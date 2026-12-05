@@ -89,6 +89,10 @@ const levelData = {
             if (el.handles !== undefined && (!Array.isArray(el.handles) || !el.handles.every(handle => handle == null || point(handle)))) throw new Error(`${el.type} #${el.id}: invalid curve handles`)
             if (el.layer === "back" || el.layer === "front") el.layer = el.layer === "back" ? "under player" : "over player" //their old names
             const type = levelElements.types[el.type]
+            if (type && (el.runs === "while on" || el.runs === "while off")) {
+                const runs = type.props.find(prop => prop.key === "runs")
+                if (runs && runs.options && runs.options.includes("on")) el.runs = el.runs === "while on" ? "on" : "off"
+            }
             if (type) levelElements.checkValues(el, type.props, type.defaults()) //export writes settings into javascript, so each has to be its kind
             if (el.edited) levelData.normalizeEdited(el)
         }
@@ -574,10 +578,16 @@ const levelData = {
         if (!runtime.delayLine) runtime.delayLine = level.delay(el.delay)
         return runtime.delayLine.state(state)
     },
-    linkOn(el) { //linkState() for el, flipped if it runs while its link is off, null without one
+    linkOn(el) { //linkState() for el, flipped if off or toggled on each rising edge, null without one
         const state = levelData.linkState(el)
         if (state === null) return null
-        return el.runs === "while off" ? !state : state
+        if (levelElements.isToggleLink(el)) {
+            const runtime = levelData.runtimes.get(el.id)
+            if (!runtime) return el.startsOn !== false
+            if (!runtime.latch) runtime.latch = level.latch(el.startsOn !== false)
+            return runtime.latch.state(state)
+        }
+        return el.runs === "off" || el.runs === "while off" ? !state : state
     },
     inBuildOrder(data) { //spawn first, other elements can use the player's position, mobs and power ups last, they land on the map
         if (levelData.hasCode(data)) return data.elements.slice() //code runs in order, see runCode()
@@ -725,7 +735,11 @@ const levelData = {
                     const on = `${names.get(el.id)}Delay.state(${code.on})`
                     code = { on, off: `!${on}` }
                 }
-                return el.runs === "while off" ? { on: code.off, off: code.on } : code
+                if (levelElements.isToggleLink(el)) { //exportElement() declares its latch
+                    const on = `${names.get(el.id)}Toggle.state(${code.on})`
+                    return { on, off: `!${on}` }
+                }
+                return el.runs === "off" || el.runs === "while off" ? { on: code.off, off: code.on } : code
             },
         }
         //elements the level's code names run as their code too, so the name is a real variable, and so do any their code names
@@ -801,6 +815,9 @@ const levelData = {
         levelData.indexElements(data)
         if (ids === "all") ids = [...new Set([...levelData.runtimes.keys(), ...data.elements.map(el => el.id)])]
         const changed = new Set(ids) //constraints hold bodies, so they're rebuilt after what they hold
+        for (const el of data.elements) { //a buzzsaw switches between follower and physics body when a constraint is added or removed
+            if (el.type === "buzzsaw" && Boolean(levelData.runtimes.get(el.id)?.composite?.length) !== levelElements.isConstrained(el, data)) changed.add(el.id)
+        }
         for (const el of data.elements) {
             if (levelElements.types[el.type]?.rebuildWithRefs && levelElements.refKeys(el).some(key => changed.has(el[key]))) changed.add(el.id)
         }
@@ -1102,8 +1119,7 @@ const levelEditor = {
             build.isExperimentSelection = saved.isExperimentSelection
         }
         b.clearProjectiles() //giving tech can fire shots, like booby trap's mine
-        m.isHolding = false
-        m.holdingTarget = null
+        m.drop() //also lets go of a constrained block, so its constraint doesn't keep the player tethered
         if (b.inventory.length) {
             b.inventoryGun = 0
             b.activeGun = b.inventory[0]

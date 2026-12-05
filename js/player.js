@@ -410,11 +410,13 @@ const m = {
         m.ledgeAssist()
 
         //turning around in the air uses extra force, like on the ground
-        if (input.left) {
-            if (player.velocity.x > -m.airSpeedLimit / player.mass) player.force.x -= m.FxAir * (player.velocity.x > 0 ? m.airTurnFx : 1); // move player   left / a
-        }
-        if (input.right) {
-            if (player.velocity.x < m.airSpeedLimit / player.mass) player.force.x += m.FxAir * (player.velocity.x < 0 ? m.airTurnFx : 1); //move player  right / d
+        if (!m.holdingConstraint) {
+            if (input.left) {
+                if (player.velocity.x > -m.airSpeedLimit / player.mass) player.force.x -= m.FxAir * (player.velocity.x > 0 ? m.airTurnFx : 1); // move player   left / a
+            }
+            if (input.right) {
+                if (player.velocity.x < m.airSpeedLimit / player.mass) player.force.x += m.FxAir * (player.velocity.x < 0 ? m.airTurnFx : 1); //move player  right / d
+            }
         }
     },
     isMapAt(x, y, terrain = map) {
@@ -754,7 +756,8 @@ const m = {
         simulation.lastLogTime = 0 //starts a new console instead of adding to the last messages
         simulation.inGameConsole(`<span class='color-var'>level</span>.levelsCleared <span class='color-symbol'>=</span> ${level.levelsCleared}`, Infinity)
         const name = killer?.mobName || killer?.spawnName
-        if (name) simulation.inGameConsole(`<span class='color-var'>m</span>.killedBy <span class='color-symbol'>=</span> "<span class='color-text'>${name}</span>"`, Infinity)
+        const shooter = killer?.madeBy && killer.madeBy !== name ? killer.madeBy : null //a mob's bullet names the mob that shot it
+        if (name) simulation.inGameConsole(`<span class='color-var'>m</span>.killedBy <span class='color-symbol'>=</span> "<span class='color-text'>${shooter || name}</span>"${shooter ? ` <em>//${name}</em>` : ""}`, Infinity)
         const seedLabel = seedRng.worldCount ? `${Math.initialSeed}#${seedRng.worldCount}` : Math.initialSeed
         if (seedLabel) simulation.inGameConsole(`<span class='color-var'>Math</span>.seed <span class='color-symbol'>=</span> ${seedRng.escape(seedLabel)}`, Infinity)
         log.style.zIndex = 3 //above #fade-out
@@ -1261,6 +1264,17 @@ const m = {
     },
     legStepPull(slope) { //how far along the ground line the step centers, steeper slopes pull it up toward the hips so the lower foot can still reach
         return -(m.legGap + 10 * slope * slope) * slope / Math.sqrt(1 + slope * slope)
+    },
+    resetLegGround() { //clear smoothed slope and step state between runs
+        m.legPhase = 0
+        m.legWalkLast = m.walk_cycle
+        m.legSlope = m.legSlopeGoal = 0
+        m.legGap = m.legGapGoal = 0
+        m.isLegEdgeLeft = m.isLegEdgeRight = false
+        m.legEdgeShift = 0
+        m.legStrideScale = 1
+        m.isLegLine = false
+        m.legGroundCycle = -1
     },
     updateLegGround() { //once a cycle: the step phase, and the ground under the player, its slope, height, and where it ends, so the feet step along it
         if (m.legGroundCycle === m.cycle) return
@@ -3596,6 +3610,154 @@ const m = {
                 ctx.restore();
             }
         },
+        pixelated() {
+            m.isAltSkin = true
+            const P = 5 //pixel size in world units (12x12 head = 112 pixels, exact 60px diameter)
+            const outerHalf = [2, 4, 5, 5, 6, 6, 6, 6, 5, 5, 4, 2]
+            const innerHalf = [2, 4, 4, 5, 5, 5, 5, 4, 4, 2]
+
+            //pre-bake static head silhouette and interior into Path2D scanlines once
+            const headOuter = new Path2D()
+            for (let i = 0; i < outerHalf.length; i++) {
+                headOuter.rect(-outerHalf[i] * P, (i - 6) * P, outerHalf[i] * 2 * P, P)
+            }
+            const headInner = new Path2D()
+            for (let i = 0; i < innerHalf.length; i++) {
+                headInner.rect(-innerHalf[i] * P, (i - 5) * P, innerHalf[i] * 2 * P, P)
+            }
+
+            const addShadedBand = (threshold, cosA, sinA) => {
+                ctx.beginPath()
+                for (let i = 0; i < innerHalf.length; i++) {
+                    const gy = i - 5
+                    const half = innerHalf[i]
+                    const cy = gy + 0.5
+                    if (Math.abs(cosA) < 1e-4) {
+                        if (cy * sinA < threshold) ctx.rect(-half * P, gy * P, half * 2 * P, P)
+                    } else {
+                        const limit = (threshold - cy * sinA) / cosA - 0.5
+                        if (cosA > 0) {
+                            const end = Math.min(half, Math.ceil(limit))
+                            if (end > -half) ctx.rect(-half * P, gy * P, (end + half) * P, P)
+                        } else {
+                            const start = Math.max(-half, Math.floor(limit) + 1)
+                            if (half > start) ctx.rect(start * P, gy * P, (half - start) * P, P)
+                        }
+                    }
+                }
+                ctx.fill()
+            }
+
+            const addPixelLine = (x0, y0, x1, y1) => {
+                let gx0 = Math.floor(x0 / P)
+                let gy0 = Math.floor(y0 / P)
+                const gx1 = Math.floor(x1 / P)
+                const gy1 = Math.floor(y1 / P)
+                const dx = Math.abs(gx1 - gx0)
+                const dy = Math.abs(gy1 - gy0)
+                const sx = gx0 < gx1 ? 1 : -1
+                const sy = gy0 < gy1 ? 1 : -1
+                let err = dx - dy
+                for (let steps = 0; steps < 64; steps++) {
+                    ctx.rect(gx0 * P, gy0 * P, P, P)
+                    if (gx0 === gx1 && gy0 === gy1) break
+                    const e2 = err * 2
+                    if (e2 > -dy) {
+                        err -= dy
+                        gx0 += sx
+                    }
+                    if (e2 < dx) {
+                        err += dx
+                        gy0 += sy
+                    }
+                }
+            }
+
+            m.draw = function () {
+                m.walk_cycle += m.flipLegs * m.Vx;
+                ctx.save();
+                const alpha = (m.immuneCycle < m.cycle) ? 1 : m.cycle % 3 ? 0.1 : 0.65 + 0.1 * Math.random()
+                ctx.globalAlpha = alpha
+                ctx.translate(m.pos.x, m.pos.y);
+                m.calcLeg(Math.PI, -3);
+                m.drawLeg("#4a4a4a");
+                m.calcLeg(0, 0);
+                m.drawLeg("#333");
+
+                //pixelated head locked to axis-aligned grid
+                ctx.fillStyle = "#333";
+                ctx.fill(headOuter);
+                ctx.fillStyle = m.fillColor;
+                ctx.fill(headInner);
+
+                //3-tone stepped shading following aim direction
+                const cosA = Math.cos(m.angle)
+                const sinA = Math.sin(m.angle)
+                ctx.fillStyle = m.fillColorDark;
+                ctx.globalAlpha = alpha * 0.45;
+                addShadedBand(1.2, cosA, sinA);
+                ctx.globalAlpha = alpha;
+                addShadedBand(-1.0, cosA, sinA);
+
+                //2x2 pixel eye snapped to the grid
+                const ex = (Math.round(15 * cosA / P) - 1) * P
+                const ey = (Math.round(15 * sinA / P) - 1) * P
+                ctx.fillStyle = "#333";
+                ctx.fillRect(ex, ey, P * 2, P * 2);
+
+                ctx.restore();
+                m.yOff = m.yOff * 0.85 + m.yOffGoal * 0.15; //smoothly move leg height towards height goal
+                powerUps.boost.draw()
+            }
+
+            m.drawLeg = function (stroke) {
+                if (m.angle > -Math.PI / 2 && m.angle < Math.PI / 2) {
+                    m.flipLegs = 1;
+                } else {
+                    m.flipLegs = -1;
+                }
+                ctx.save();
+                ctx.scale(m.flipLegs, 1);
+
+                //batch leg lines, toes, and joint outlines into a single fill
+                ctx.beginPath();
+                addPixelLine(m.hip.x, m.hip.y, m.knee.x, m.knee.y);
+                addPixelLine(m.knee.x, m.knee.y, m.foot.x, m.foot.y);
+                if (m.onGround) {
+                    const slope = m.legSlope * m.flipLegs
+                    const toeX = 14 / Math.sqrt(1 + slope * slope)
+                    const toeY = toeX * slope
+                    addPixelLine(m.foot.x, m.foot.y, m.foot.x - toeX, m.foot.y + 5 - toeY);
+                    addPixelLine(m.foot.x, m.foot.y, m.foot.x + toeX, m.foot.y + 5 + toeY);
+                } else {
+                    addPixelLine(m.foot.x, m.foot.y, m.foot.x - 12, m.foot.y + 8);
+                    addPixelLine(m.foot.x, m.foot.y, m.foot.x + 12, m.foot.y + 8);
+                }
+
+                //joints spoofed with single rects: hip 3x3, knee 2x2, foot 2x2
+                const hx = Math.floor(m.hip.x / P)
+                const hy = Math.floor(m.hip.y / P)
+                const kx = Math.round(m.knee.x / P) - 1
+                const ky = Math.round(m.knee.y / P) - 1
+                const fx = Math.round(m.foot.x / P) - 1
+                const fy = Math.round((m.foot.y + 1) / P) - 1
+                ctx.rect((hx - 1) * P, (hy - 1) * P, P * 3, P * 3);
+                ctx.rect(kx * P, ky * P, P * 2, P * 2);
+                ctx.rect(fx * P, fy * P, P * 2, P * 2);
+                ctx.fillStyle = stroke;
+                ctx.fill();
+
+                //joint centers in one batched fill
+                ctx.beginPath();
+                ctx.rect(hx * P, hy * P, P, P);
+                ctx.rect(kx * P, ky * P, P, P);
+                ctx.rect(fx * P, fy * P, P, P);
+                ctx.fillStyle = m.fillColor;
+                ctx.fill();
+
+                ctx.restore();
+            }
+        },
     },
     // *********************************************
     // **************** fields *********************
@@ -3612,6 +3774,8 @@ const m = {
     fieldMode: 0, //basic field mode before upgrades
     maxEnergy: 1, //can be increased by a tech
     holdingTarget: null,
+    holdingConstraint: null,
+    holdingConstraintStuck: 0,
     timeSkipLastCycle: 0,
     coupling: 0,
     // these values are set on reset by setHoldDefaults()
@@ -3830,7 +3994,32 @@ const m = {
         }
         return false;
     },
+    isBlockConstrained(who) {
+        if (!who) return false;
+        if (typeof cons !== "undefined") {
+            for (let i = 0, len = cons.length; i < len; i++) {
+                if (cons[i].bodyA === who || cons[i].bodyB === who) return true;
+            }
+        }
+        if (typeof consBB !== "undefined") {
+            for (let i = 0, len = consBB.length; i < len; i++) {
+                if (consBB[i].bodyA === who || consBB[i].bodyB === who) return true;
+            }
+        }
+        return false;
+    },
+    isHoldingConstraintBroken() { //the held constrained block is gone, out of energy, or too far, like after a teleport
+        return !body.includes(m.holdingTarget) || m.energy <= 0 || Vector.magnitude(Vector.sub(m.holdingTarget.position, player.position)) > m.holdingConstraint.length + 250
+    },
+    releaseHoldingConstraint() {
+        if (m.holdingConstraint) {
+            Matter.Composite.remove(engine.world, m.holdingConstraint);
+            m.holdingConstraint = null;
+        }
+        m.holdingConstraintStuck = 0;
+    },
     drop() {
+        m.releaseHoldingConstraint();
         if (m.isHolding) {
             m.fieldCDcycle = m.cycle + 15;
             m.isHolding = false;
@@ -3900,6 +4089,37 @@ const m = {
                     chargeVertices[i].x = vertices[i].x;
                     chargeVertices[i].y = vertices[i].y;
                 }
+            }
+            if (m.holdingConstraint) {
+                if (m.isHoldingConstraintBroken()) {
+                    m.drop();
+                    return;
+                }
+                if (Matter.Query.rayAny(map, m.holdingTarget.position, m.pos)) {
+                    m.holdingConstraintStuck++;
+                    if (m.holdingConstraintStuck > 15) {
+                        m.drop();
+                        return;
+                    }
+                } else {
+                    m.holdingConstraintStuck = 0;
+                }
+                //keep the player mostly centered beneath the block while hanging, and swing both together on left/right
+                if (!m.onGround) {
+                    const dx = m.holdingTarget.position.x - player.position.x;
+                    const dvx = m.holdingTarget.velocity.x - player.velocity.x;
+                    const centerForce = Math.max(-0.02, Math.min(0.02, dx * 0.00025 + dvx * 0.004));
+                    player.force.x += centerForce;
+                    m.holdingTarget.force.x -= centerForce;
+
+                    if (input.left !== input.right) {
+                        const dir = input.right ? 1 : -1;
+                        const accel = dir * 0.002;
+                        player.force.x += player.mass * accel;
+                        m.holdingTarget.force.x += m.holdingTarget.mass * accel;
+                    }
+                }
+                return;
             }
             const r = 30 + 40 * player.scale
             Matter.Body.setPosition(m.holdingTarget, { x: m.pos.x + r * Math.cos(m.angle), y: m.pos.y + r * Math.sin(m.angle) });
@@ -4023,7 +4243,7 @@ const m = {
             }
         }
     },
-    drawThrowCharge(vertices, throwCharge, mass) {
+    drawThrowCharge(vertices, throwCharge, mass, speedScale = 1, predictCharge = Math.min(throwCharge / 5, 1), inheritVelScale = 0) {
         const eye = 15 * player.scale;
         const x = m.pos.x + eye * Math.cos(m.angle);
         const y = m.pos.y + eye * Math.sin(m.angle);
@@ -4049,9 +4269,11 @@ const m = {
         ctx.restore();
         //trajectory prediction
         const cycles = 30
-        const charge = Math.min(throwCharge / 5, 1)
-        const speed = m.throwSpeed(charge, mass)
-        const v = { x: speed * Math.cos(m.angle), y: speed * Math.sin(m.angle) }
+        const speed = m.throwSpeed(predictCharge, mass) * speedScale
+        const v = {
+            x: player.velocity.x * inheritVelScale + speed * Math.cos(m.angle),
+            y: player.velocity.y * inheritVelScale + speed * Math.sin(m.angle)
+        }
         ctx.beginPath()
         for (let i = 1, len = 10; i < len + 1; i++) {
             const time = cycles * i / len
@@ -4067,12 +4289,13 @@ const m = {
                 if (m.energy > 0.001) {
                     if (m.fireCDcycle < m.cycle) m.fireCDcycle = m.cycle
                     if ((tech.isCapacitor || tech.isThrowBlocks) && m.throwCharge < 4) m.throwCharge = 4
-                    m.throwCharge += 0.5 / m.holdingTarget.mass / b.fireCDscale
+                    const chargeMass = m.holdingConstraint ? player.mass : m.holdingTarget.mass
+                    m.throwCharge += 0.5 / chargeMass / b.fireCDscale
                     if (m.throwCharge < 6) m.energy -= 0.001 / b.fireCDscale; // m.throwCharge caps at 5 
 
                     //trajectory path prediction
                     const eye = 15 * player.scale;
-                    if (tech.isTokamak) {
+                    if (tech.isTokamak && !m.holdingConstraint) {
                         //draw charge            
                         const x = m.pos.x + eye * Math.cos(m.angle);
                         const y = m.pos.y + eye * Math.sin(m.angle);
@@ -4118,9 +4341,13 @@ const m = {
                         }
                         if (tech.isGroupThrow) m.groupThrowGather()
                     } else {
-                        if (tech.isGroupThrow) m.groupThrowGather()
+                        if (tech.isGroupThrow && !m.holdingConstraint) m.groupThrowGather()
                         const vertices = m.holdingTarget.throwChargeVertices || m.holdingTarget.vertices;
-                        m.drawThrowCharge(vertices, m.throwCharge, m.holdingTarget.mass);
+                        if (m.holdingConstraint) {
+                            m.drawThrowCharge(vertices, m.throwCharge, player.mass, 0.65, undefined, 0.7);
+                        } else {
+                            m.drawThrowCharge(vertices, m.throwCharge, m.holdingTarget.mass);
+                        }
                     }
                 } else {
                     m.drop()
@@ -4235,7 +4462,29 @@ const m = {
 
                 }
 
-                if (tech.isTokamak && m.throwCharge > 4 && !m.holdingTarget.isInvulnerable && !m.holdingTarget.isImmutable) { //remove the block body and pulse  in the direction you are facing
+                if (m.holdingConstraint) { //fling player off constrained block
+                    m.releaseHoldingConstraint();
+                    m.holdingTarget.collisionFilter.category = cat.body;
+                    m.holdingTarget.collisionFilter.mask = cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet;
+                    m.solidifyThrownBlock(m.holdingTarget);
+
+                    const charge = Math.min(m.throwCharge / 5, 1);
+                    const speed = 0.65 * m.throwSpeed(charge, player.mass);
+                    m.throwCharge = 0;
+                    m.throwCycle = m.cycle + 180;
+
+                    Matter.Body.setVelocity(player, {
+                        x: player.velocity.x * 0.7 + Math.cos(m.angle) * speed,
+                        y: player.velocity.y * 0.7 + Math.sin(m.angle) * speed
+                    });
+                    const blockKick = speed * Math.min(1, player.mass / Math.max(1, m.holdingTarget.mass));
+                    Matter.Body.setVelocity(m.holdingTarget, {
+                        x: m.holdingTarget.velocity.x - Math.cos(m.angle) * blockKick,
+                        y: m.holdingTarget.velocity.y - Math.sin(m.angle) * blockKick
+                    });
+                    m.definePlayerMass();
+                    m.holdingTarget.onThrow?.();
+                } else if (tech.isTokamak && m.throwCharge > 4 && !m.holdingTarget.isInvulnerable && !m.holdingTarget.isImmutable) { //remove the block body and pulse  in the direction you are facing
                     //m.throwCharge > 5 seems to be when the field full colors in a block you are holding
                     m.throwCycle = m.cycle + 180 //used to detect if a block was thrown in the last 3 seconds
                     m.addEnergy(0.25 * Math.sqrt(m.holdingTarget.mass) * Math.min(5, m.throwCharge) * level.isReducedRegen)
@@ -4377,6 +4626,7 @@ const m = {
                 m.fieldCDcycle = m.cycle + 20;
                 m.fireCDcycle = m.cycle + 20;
 
+                m.releaseHoldingConstraint();
                 m.isHolding = false;
                 //bullet-like collisions
                 m.holdingTarget.collisionFilter.category = cat.bullet
@@ -4683,13 +4933,28 @@ const m = {
         }
     },
     pickUp() {
-        let totalMomentum
+        m.releaseHoldingConstraint();
         //triggers when a hold target exits and field button is released
         m.holdingTarget.onPickUp?.()
         m.isHolding = true;
         if (!m.holdingTarget.isNotHoldable && !m.holdingTarget.isInvulnerable) lastTouchedBlock = m.holdingTarget
+        if (m.isBlockConstrained(m.holdingTarget)) {
+            const dist = Vector.magnitude(Vector.sub(m.holdingTarget.position, player.position));
+            const length = Math.max(45 * player.scale, Math.min(dist, 40 + 60 * player.scale));
+            m.holdingConstraint = Constraint.create({
+                bodyA: player,
+                bodyB: m.holdingTarget,
+                length,
+                stiffness: 0.7,
+                damping: 0.1
+            });
+            Composite.add(engine.world, m.holdingConstraint);
+            m.holdingTarget.collisionFilter.category = cat.body;
+            m.holdingTarget.collisionFilter.mask = cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet;
+            return;
+        }
         //conserve momentum when player mass changes
-        totalMomentum = Vector.add(Vector.mult(player.velocity, player.mass), Vector.mult(m.holdingTarget.velocity, m.holdingTarget.mass))
+        const totalMomentum = Vector.add(Vector.mult(player.velocity, player.mass), Vector.mult(m.holdingTarget.velocity, m.holdingTarget.mass))
         Matter.Body.setVelocity(player, Vector.mult(totalMomentum, 1 / (m.defaultMass + m.holdingTarget.mass)));
 
         m.definePlayerMass(m.holdingMass(m.holdingTarget))
@@ -5910,11 +6175,13 @@ const m = {
             randomMode() { //molecular machine, cheaper bullets are printed more often so each type gets about the same energy
                 const weights = [0, 1, 2, 3, 4].map(mode => 1 / this.printCost(mode))
                 let pick = Math.random() * weights.reduce((sum, weight) => sum + weight, 0)
-                for (let mode = 0; mode < 4; mode++) {
+                let fallback = 0
+                for (let mode = 0; mode < 5; mode++) {
+                    if (weights[mode] > 0) fallback = mode
                     pick -= weights[mode]
                     if (pick < 0) return mode
                 }
-                return 4
+                return fallback
             },
             printMode(mode) {
                 const r = 30 * player.scale
@@ -5933,7 +6200,7 @@ const m = {
                             }
                         } else {
                             for (let i = 0; i < 3; i++) {
-                                if (m.energy <= 0.3 || !this.spend(this.printCost(0) / 3)) break
+                                if (m.energy <= 0.3 * this.costScale || !this.spend(this.printCost(0) / 3)) break
                                 const unit = Vector.rotate({ x: 1, y: 0 }, 6.28 * Math.random())
                                 b.spore(Vector.add(m.pos, Vector.mult(unit, 25)), Vector.mult(unit, 10))
                             }

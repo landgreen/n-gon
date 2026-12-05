@@ -779,7 +779,7 @@ const simulation = {
             seedRng.previousSeed = prevSeed;
             const prevSafe = seedRng.escape(prevSeed);
             document.getElementById("previous-seed").innerHTML = prevSeed
-                ? `previous seed: <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.replayPrevious()" title="click to replay this seed">${prevSafe}</button> <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.copySeed(seedRng.previousSeed, this)" title="copy previous seed">copy</button><br>`
+                ? `previous seed: <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.replayPrevious()" title="click to replay this seed">${prevSafe}</button><br>`
                 : "";
         }
         const nextSeed = seedRng.generateSeed();
@@ -993,6 +993,7 @@ const simulation = {
         m.alive = true;
         m.definePlayerMass();
         m.onGround = false
+        m.resetLegGround?.()
         // m.groundCount = 0
         m.lastOnGroundCycle = 0
         // m.addHealth(0.25)
@@ -1285,7 +1286,7 @@ const simulation = {
         simulation.lastLogTime = 0; //clear previous messages
         spawn.allowShields = true;
         powerUps.totalPowerUps = powerUp.length
-        let holdTarget = saveGame.isResuming ? saveGame.pendingHeldBlock : m.holdingTarget //checkpoints carry plain geometry, normal transitions carry the body
+        let holdTarget = saveGame.isResuming ? saveGame.pendingHeldBlock : (m.holdingConstraint ? null : m.holdingTarget) //checkpoints carry plain geometry, normal transitions carry the body
         if (holdTarget && b.isMineBlock?.(holdTarget)) holdTarget = null //undetonated mines are refunded instead of copied as plain blocks
         saveGame.pendingHeldBlock = null
         tech.deathSpawnsFromBoss = 0;

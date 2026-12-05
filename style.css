@@ -145,14 +145,30 @@ td {
 
 .pause-table {
     width: auto;
+    border-collapse: separate;
+    border-spacing: 0 3px;
 }
 
 .key-input-pause {
-    width: 15px;
-    padding: 0px 2px;
-    border: 2px solid #333;
-    background-color: #fff;
-    text-align: center;
+    padding: 0;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.key-input-pause .key-input-train {
+    display: inline-block;
+    min-width: 1.15em;
+    padding: 0px 4px;
+    border-width: 1.5px;
+    line-height: 1.25;
+    font-size: 0.9em;
+}
+
+.key-input-pause .key-sep {
+    display: inline-block;
+    padding: 0 2px;
+    color: #777;
+    font-size: 0.9em;
 }
 
 .key-used {
@@ -867,7 +883,9 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 }
 
 #seed-inspector {
+    display: none;
     position: fixed;
+    z-index: 20;
     inset: 0;
     margin: auto;
     width: min(640px, calc(100vw - 32px));
@@ -889,6 +907,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     user-select: none;
 }
 
+#seed-inspector:popover-open {
+    display: block;
+}
+
 #seed-inspector::backdrop {
     background: rgba(0, 0, 0, 0.25);
 }
@@ -898,6 +920,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 }
 
 body:has(#level-pool:popover-open) #choose-grid:has(.training-picker) {
+    display: none;
+}
+
+body.level-pool-open #choose-grid {
     display: none;
 }
 
@@ -2346,6 +2372,19 @@ button [data-help] {
     line-height: 130%;
 }
 
+#level-pool {
+    display: none;
+}
+
+#level-pool:popover-open {
+    display: block;
+}
+
+#level-pool.level-pool-open {
+    display: block;
+    z-index: 20;
+}
+
 /* the buttons stay in reach while the levels scroll */
 .level-menu-toolbar {
     position: sticky;
@@ -3022,8 +3061,20 @@ body.level-editor #text-log {
 }
 
 .le-test-settings>.le-button.le-run { /* the extra class so it wins over .le-button.le-run further down */
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 9px 2px; /* taller than the other buttons' 4px, easier to hit */
     white-space: nowrap;
+}
+
+.le-run-label {
+    flex: 1;
+    text-align: center;
+}
+
+.le-test-settings>.le-button.le-run .le-key-cap {
+    margin-right: 2px;
 }
 
 /* cut, copy, and paste's keys under the inspector's delete */

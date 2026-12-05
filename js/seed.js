@@ -166,8 +166,8 @@ const seedRng = {
             return parts;
         };
         const hasOptionsList = args => {
-            const opt = args[2] || "";
-            return opt.startsWith("[") && opt.replace(/\s+/g, "") !== "[]";
+            const opt = (args[2] || "").replace(/\s+/g, "");
+            return !!opt && opt !== "[]" && opt !== "undefined" && opt !== "null";
         };
         const scanSource = raw => {
             const code = stripComments(raw);
@@ -250,6 +250,10 @@ const seedRng = {
         seedRng.streams[name] = next;
         return mixSeedState(next);
     },
+    source(name) { //returns Math.random while building a level/local seed, otherwise the named seedRng stream
+        if (typeof level !== "undefined" && (level.isBuildingLevel || level.isUsingLocalSeed)) return Math.random;
+        return seedRng.stream(name);
+    },
     stream(name) {
         if (!Object.hasOwn(seedRng.streams, name)) {
             seedRng.streams[name] = seedRng.hash(`${seedRng.seed}:${name}`);
@@ -275,21 +279,6 @@ const seedRng = {
         if (!prev || !input) return;
         input.value = prev;
         input.focus();
-    },
-    async copySeed(seedText, button) {
-        const text = String(seedText ?? seedRng.resolveInputSeed()).trim();
-        if (!text) return;
-        try {
-            await navigator.clipboard.writeText(text);
-            if (button) {
-                const label = (button.dataset && button.dataset.copyLabel) || button.textContent;
-                if (button.dataset && !button.dataset.copyLabel) button.dataset.copyLabel = label;
-                button.textContent = "copied";
-                setTimeout(() => { if (button.textContent === "copied") button.textContent = label; }, 1200);
-            }
-        } catch {
-            prompt("copy this seed", text);
-        }
     },
     state() {
         return {
@@ -339,21 +328,30 @@ const seedRng = {
         }
         return { tiers, bossTiers, mobOrder, mobTierOrder };
     },
-    forecastDecks(seed) { //gun and field draft decks, like powerUps.initDecks()
-        const guns = [];
+    buildDecks(seed) { //pure gun, field, bot, and junk decks for seed, shared by powerUps.initDecks() and seedRng forecasts
+        const canonicalTech = (typeof tech !== "undefined" && (tech.defaultOrder || tech.tech)) || [];
+        const gun = [];
         if (typeof b !== "undefined" && b.guns) {
-            const idx = b.guns.map((_, i) => i);
-            seededShuffle(idx, seedRng.make(`${seed}:deck:gun`));
-            for (const i of idx) guns.push(b.guns[i].name);
+            for (let i = 0; i < b.guns.length; i++) gun.push(i);
+            seededShuffle(gun, seedRng.make(`${seed}:deck:gun`));
         }
-        const fields = [];
+        const field = [];
         if (typeof m !== "undefined" && m.fieldUpgrades) {
-            const idx = [];
-            for (let i = 1; i < m.fieldUpgrades.length; i++) if (!m.fieldUpgrades[i].isLoreField) idx.push(i);
-            seededShuffle(idx, seedRng.make(`${seed}:deck:field`));
-            for (const i of idx) fields.push(m.fieldUpgrades[i].name);
+            for (let i = 1; i < m.fieldUpgrades.length; i++) if (!m.fieldUpgrades[i].isLoreField) field.push(i);
+            seededShuffle(field, seedRng.make(`${seed}:deck:field`));
         }
-        return { guns, fields };
+        const bot = canonicalTech.filter(t => t.isBotTech);
+        seededShuffle(bot, seedRng.make(`${seed}:deck:bot`));
+        const junk = canonicalTech.filter(t => t.isJunk);
+        seededShuffle(junk, seedRng.make(`${seed}:deck:junk`));
+        return { gun, field, bot, junk };
+    },
+    forecastDecks(seed) { //gun and field draft decks, sharing seedRng.buildDecks() with live play
+        const decks = seedRng.buildDecks(seed);
+        return {
+            guns: decks.gun.map(i => b.guns[i].name),
+            fields: decks.field.map(i => m.fieldUpgrades[i].name),
+        };
     },
     forecastTechDrafts(seed, draftCount = 5, techChoices = 3, mode = 2) { //starting tech drafts from the fresh-run pool (captured when live state is clean, else estimated from the requirements), and the bot and JUNK decks
         const techDrafts = [];
@@ -403,12 +401,9 @@ const seedRng = {
             techDrafts.push(names);
             recent = new Set(names);
         }
-        const bots = canonical.filter(t => t.isBotTech).map(t => t.name);
-        seededShuffle(bots, seedRng.make(`${seed}:deck:bot`));
-        botDeck.push(...bots);
-        const junks = canonical.filter(t => t.isJunk).map(t => t.name);
-        seededShuffle(junks, seedRng.make(`${seed}:deck:junk`));
-        junkDeck.push(...junks);
+        const decks = seedRng.buildDecks(seed);
+        botDeck.push(...decks.bot.map(t => t.name));
+        junkDeck.push(...decks.junk.map(t => t.name));
         return { techDrafts, botDeck, junkDeck };
     },
     levelBossText(name, index, tier, diff = {}, mode = 2) { //the kind of boss a route level gets, its exact random boss can't be known before it's built, some levels roll for their own boss as they build
@@ -559,7 +554,7 @@ const seedRng = {
         }
         return lines;
     },
-    formatInspect(report) { //plain-text summary for popups and copy-to-clipboard
+    formatInspect(report) { //plain-text summary for the seed inspector
         const lines = seedRng.formatDrafts(report);
         if (report.route.length) {
             if (lines.length) lines.push("");
@@ -617,7 +612,6 @@ const seedRng = {
         panel.innerHTML = `<div class="le-head">
                 <span class="le-name">seed inspector</span>
                 <span class="le-segment">
-                    <button type="button" class="le-button" data-seed-action="copy" title="copy seed and forecast">copy</button>
                     <button type="button" class="le-button" data-seed-action="close">close</button>
                 </span>
             </div>
@@ -634,7 +628,6 @@ const seedRng = {
             </div>`;
         const input = panel.querySelector("#seed-inspector-input");
         const pre = panel.querySelector(".le-seed-pre");
-        let currentCopy = `seed: ${report.seed}\n\n${text}`;
         const refresh = (rawValue, syncSettings = true) => {
             const trimmed = String(rawValue ?? "").trim();
             if (syncSettings && seedInput) seedInput.value = trimmed;
@@ -642,7 +635,6 @@ const seedRng = {
             const updated = seedRng.inspect(effective);
             const nextText = seedRng.formatInspect(updated);
             pre.textContent = nextText;
-            currentCopy = `seed: ${updated.seed}\n\n${nextText}`;
             return updated.seed;
         };
         input.addEventListener("input", () => {
@@ -662,8 +654,6 @@ const seedRng = {
                 const placeholder = seedRng.resolveInputSeed();
                 input.placeholder = placeholder;
                 refresh("", false);
-            } else if (action === "copy") {
-                seedRng.copySeed(currentCopy, btn);
             } else if (action === "close") {
                 seedRng.closeInspector();
             }

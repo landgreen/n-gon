@@ -417,11 +417,38 @@ const levelElements = {
     unfinished(message) { //an error for an element that isn't set up yet, the editor shows it without logging it every rebuild
         return Object.assign(new Error(message), { isUnfinished: true })
     },
+    drawForceArrow(el) { //an arrow the way a force pushes, both ways for a wave, for blocks and constrained buzzsaws
+        if (!el.hasForce || !el.force) return
+        const b = levelElements.bounds(el)
+        const middle = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+        const sign = Math.sign(el.force)
+        const d = { x: sign * Math.cos(el.forceAngle * Math.PI / 180), y: -sign * Math.sin(el.forceAngle * Math.PI / 180) }
+        const length = Math.max(b.width, b.height) / 2 + 20 + 40 * Math.min(2, Math.abs(el.force))
+        const head = direction => {
+            const tip = { x: middle.x + direction * d.x * length, y: middle.y + direction * d.y * length }
+            ctx.moveTo(tip.x - direction * 12 * d.x - 8 * d.y, tip.y - direction * 12 * d.y + 8 * d.x)
+            ctx.lineTo(tip.x, tip.y)
+            ctx.lineTo(tip.x - direction * 12 * d.x + 8 * d.y, tip.y - direction * 12 * d.y - 8 * d.x)
+        }
+        const isWave = el.forceMode === "wave"
+        ctx.setLineDash([])
+        ctx.beginPath()
+        ctx.moveTo(middle.x - (isWave ? d.x * length : 0), middle.y - (isWave ? d.y * length : 0))
+        ctx.lineTo(middle.x + d.x * length, middle.y + d.y * length)
+        head(1)
+        if (isWave) head(-1)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = "rgba(0,110,190,0.7)"
+        ctx.stroke()
+    },
     isHeld(el, data = levelData.data) { //a constraint or another element points at it, a held block always shows up, chance would leave its constraint without a body
         return !!data && data.elements.some(other => other !== el && levelElements.refKeys(other).some(key => other[key] === el.id))
     },
-    center(el) { //what vertices are written around, the centroid for shapes, the middle for rects
-        return el.vertices ? { x: el.x, y: el.y } : { x: el.x + el.width / 2, y: el.y + el.height / 2 }
+    isConstrained(el, data = levelData.data) { //a constraint holds it as body or anchor
+        return !!data && data.elements.some(other => other.type === "constraint" && (other.body === el.id || other.anchor === el.id))
+    },
+    center(el) { //what vertices are written around, the centroid for shapes, the middle for rects, or x, y for point/circle elements like buzzsaw
+        return el.vertices || el.width == null ? { x: el.x, y: el.y } : { x: el.x + el.width / 2, y: el.y + el.height / 2 }
     },
     isVertexEditable(el) { //maps, blocks, and types with their own vertex rules, like a path
         const type = levelElements.types[el.type]
@@ -642,7 +669,7 @@ levelElements.define("map", {
     isLinkable: true,
     handlesLink: true, //appears or disappears instead of only running while it's on
     writesLink: true, //its code() uses context.link, edited, its link can't change
-    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, surface: "normal", friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears" }),
+    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, surface: "normal", friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears", startsOn: true }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.select("surface", ["normal", "slippery", "sticky"], { write: levelElements.setSurface }),
@@ -651,7 +678,8 @@ levelElements.define("map", {
         levelElements.prop.mask("collides"),
         levelElements.prop.ref("link", levelElements.linkSources),
         levelElements.orLinkProp(),
-        levelElements.prop.select("on", ["appears", "disappears"]), //what it does while its link is on
+        levelElements.prop.select("on", ["appears", "disappears", "toggle"], { label: "triggered state", isShown: el => !!(el.link || el.orLink) }), //what it does when its link turns on
+        levelElements.prop.bool("startsOn", { label: "starts on", isShown: el => !!(el.link || el.orLink) && el.on === "toggle" }),
     ],
     overlay(el) { //a linked map piece can be gone, so its outline always shows
         if (!el.link && !el.orLink) return
@@ -667,7 +695,7 @@ levelElements.define("map", {
             custom() {
                 if (hasLink) {
                     const state = levelData.linkOn(el)
-                    level.setMapPart(who, state === null || state === (el.on === "appears")) //without its button or toggle it stays
+                    level.setMapPart(who, state === null || (el.on === "disappears" ? !state : state)) //without its button or toggle it stays
                 }
                 if (surface) surface.do()
             },
@@ -685,7 +713,7 @@ levelElements.define("map", {
         if (!link && !hasSurface) return { setup }
         setup.push(`const ${name} = map[map.length - 1];`)
         const custom = []
-        if (link) custom.push(`level.setMapPart(${name}, ${el.on === "appears" ? link.on : link.off}); //${el.on === "appears" ? "appears" : "disappears"} while it's on`)
+        if (link) custom.push(`level.setMapPart(${name}, ${el.on === "disappears" ? link.off : link.on}); //${el.on === "toggle" ? "toggles each time its link turns on" : `${el.on} while it's on`}`)
         if (hasSurface) {
             setup.push(`const ${name}Surface = level.surface(${name}, ${levelElements.args(el.surface)});`)
             custom.push(`${name}Surface.do();`)
@@ -728,28 +756,7 @@ levelElements.define("block", {
     ],
     overlay(el) { //an arrow the way a force pushes, both ways for a wave, and blocks that don't always show up are labeled with their chance
         const b = levelElements.bounds(el)
-        if (el.hasForce && el.force) {
-            const middle = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-            const sign = Math.sign(el.force)
-            const d = { x: sign * Math.cos(el.forceAngle * Math.PI / 180), y: -sign * Math.sin(el.forceAngle * Math.PI / 180) }
-            const length = Math.max(b.width, b.height) / 2 + 20 + 40 * Math.min(2, Math.abs(el.force))
-            const head = direction => {
-                const tip = { x: middle.x + direction * d.x * length, y: middle.y + direction * d.y * length }
-                ctx.moveTo(tip.x - direction * 12 * d.x - 8 * d.y, tip.y - direction * 12 * d.y + 8 * d.x)
-                ctx.lineTo(tip.x, tip.y)
-                ctx.lineTo(tip.x - direction * 12 * d.x + 8 * d.y, tip.y - direction * 12 * d.y - 8 * d.x)
-            }
-            const isWave = el.forceMode === "wave"
-            ctx.setLineDash([])
-            ctx.beginPath()
-            ctx.moveTo(middle.x - (isWave ? d.x * length : 0), middle.y - (isWave ? d.y * length : 0))
-            ctx.lineTo(middle.x + d.x * length, middle.y + d.y * length)
-            head(1)
-            if (isWave) head(-1)
-            ctx.lineWidth = 2
-            ctx.strokeStyle = "rgba(0,110,190,0.7)"
-            ctx.stroke()
-        }
+        levelElements.drawForceArrow(el)
         if (el.chance >= 1 || levelElements.isHeld(el)) return
         ctx.font = `${Math.max(14, Math.min(40, b.height * 0.4))}px monospace`
         ctx.textAlign = "center"
@@ -1459,13 +1466,13 @@ levelElements.define("buzzsaw", { //level.buzzsaw
     writesLink: true, //its code() uses context.link
     rebuildWithRefs: true, //it follows the path as it was when it was built
     outlivesRefs: true, //deleting its path leaves it where it is, a constraint goes with its block
-    defaults: () => ({ x: 0, y: -200, radius: 40, move: "path", path: null, reverse: false, speed: 4, damage: 0.1, spin: 0.25, look: "blade" }),
+    defaults: () => ({ x: 0, y: -200, radius: 40, move: "path", path: null, reverse: false, speed: 4, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, damage: 0.1, spin: 0.25, look: "blade" }),
     props: [
         ...levelElements.position(),
         levelElements.prop.number("radius", { isGrid: true, min: 5 }),
-        levelElements.prop.select("move", ["path", "map edge", "horizontal"]),
+        levelElements.prop.select("move", ["path", "map edge", "horizontal"], { isShown: el => !levelElements.isConstrained(el) }),
         levelElements.prop.ref("path", ["path"], {
-            isShown: el => el.move === "path",
+            isShown: el => !levelElements.isConstrained(el) && el.move === "path",
             write(el, id) { //goes to the closest spot on the new path, so it's where it'll start
                 el.path = id
                 const { at } = levelElements.sawRoute(el, levelData.data)
@@ -1473,8 +1480,12 @@ levelElements.define("buzzsaw", { //level.buzzsaw
                 el.y = Math.round(at.y)
             },
         }),
-        levelElements.prop.bool("reverse", { isShown: el => el.move !== "path" }),
-        levelElements.prop.number("speed", { step: 1, min: 0 }),
+        levelElements.prop.bool("reverse", { isShown: el => !levelElements.isConstrained(el) && el.move !== "path" }),
+        levelElements.prop.number("speed", { step: 1, min: 0, isShown: el => !levelElements.isConstrained(el) }),
+        levelElements.prop.number("force", { step: 0.1, tip: "how hard it pushes each moment, 1 is as strong as gravity", isShown: el => levelElements.isConstrained(el) && el.hasForce }),
+        levelElements.prop.number("forceAngle", { step: 15, tip: "the way it pushes in degrees, 0 is right, 90 is up", isShown: el => levelElements.isConstrained(el) && el.hasForce }),
+        levelElements.prop.select("forceMode", ["steady", "wave"], { tip: "steady always pushes, wave pushes back and forth, on a constraint it swings", isShown: el => levelElements.isConstrained(el) && el.hasForce }),
+        levelElements.prop.number("forcePeriod", { step: 10, min: 2, tip: "frames for one push there and back, 60 is a second, on a constraint a period near how long it takes to swing builds up the biggest swing", isShown: el => levelElements.isConstrained(el) && el.hasForce && el.forceMode === "wave" }),
         levelElements.prop.number("damage", { step: 0.01, min: 0 }),
         levelElements.prop.number("spin", { step: 0.05 }),
         levelElements.prop.select("look", Object.keys(level.buzzsawLooks)),
@@ -1484,6 +1495,13 @@ levelElements.define("buzzsaw", { //level.buzzsaw
     handles: el => [{ id: "radius", x: el.x + el.radius, y: el.y }],
     dragHandle(el, id, point) { el.radius = Math.max(5, Math.round(Math.hypot(point.x - el.x, point.y - el.y))) },
     overlay(el) { //where it starts, it's moving along its route while editing, and a line to the path or map edge if it's been dragged off
+        if (levelElements.isConstrained(el)) {
+            ctx.beginPath()
+            ctx.arc(el.x, el.y, el.radius, 0, 2 * Math.PI)
+            ctx.stroke()
+            levelElements.drawForceArrow(el)
+            return
+        }
         const { follower, route } = levelElements.sawStart(el)
         const at = follower ? follower.position : route.at
         ctx.beginPath()
@@ -1497,13 +1515,23 @@ levelElements.define("buzzsaw", { //level.buzzsaw
         ctx.stroke()
     },
     build(el) {
-        const { follower, route } = levelElements.sawStart(el)
-        const saw = follower
-            ? level.buzzsaw(follower, el.radius, el.speed, el.damage, el.spin, false, 0, el.look)
-            : level.buzzsaw(route.points, el.radius, el.speed, el.damage, el.spin, route.isLoop, route.start, el.look)
+        let saw, push = null
+        if (levelElements.isConstrained(el)) {
+            saw = level.buzzsaw(level.bodyFollower(el.x, el.y, el.radius), el.radius, el.speed, el.damage, el.spin, false, 0, el.look)
+            if (el.hasForce) push = level.pushBody(saw.body, el.force, el.forceAngle * Math.PI / 180, el.forceMode === "wave" ? el.forcePeriod : 0)
+        } else {
+            const { follower, route } = levelElements.sawStart(el)
+            saw = follower
+                ? level.buzzsaw(follower, el.radius, el.speed, el.damage, el.spin, false, 0, el.look)
+                : level.buzzsaw(route.points, el.radius, el.speed, el.damage, el.spin, route.isLoop, route.start, el.look)
+        }
         return {
             containsPoint: point => Math.hypot(point.x - saw.position.x, point.y - saw.position.y) <= el.radius, //clicking the moving blade selects it
-            custom() { saw.query(levelData.linkOn(el) !== false) },
+            custom() {
+                const on = levelData.linkOn(el) !== false
+                saw.query(on)
+                if (push && on) push.do()
+            },
             top() { saw.draw() },
         }
     },
@@ -1511,21 +1539,36 @@ levelElements.define("buzzsaw", { //level.buzzsaw
         const link = context && context.link(el)
         const round = n => Math.round(n * 10) / 10
         const defaults = [40, 4, 0.1, 0.25, false, 0, "blade"]
+        const data = context ? context.data : levelData.data
+        const isConstrained = levelElements.isConstrained(el, data)
         let firstArg, args
-        if (el.move === "map edge" || el.move === "horizontal") {
+        if (isConstrained) {
+            const bodyArgs = el.radius === 40 ? [el.x, el.y] : [el.x, el.y, el.radius]
+            firstArg = `level.bodyFollower(${levelElements.args(...bodyArgs)})`
+            args = [el.radius, 4, el.damage, el.spin, false, 0, el.look || "blade"]
+        } else if (el.move === "map edge" || el.move === "horizontal") {
             const fn = el.move === "map edge" ? "level.mapEdgeFollower" : "level.mapHorizontalFollower"
             const followerArgs = el.reverse ? [el.x, el.y, -1] : [el.x, el.y]
             firstArg = `${fn}(${levelElements.args(...followerArgs)})`
             args = [el.radius, el.speed, el.damage, el.spin, false, 0, el.look || "blade"]
         } else {
-            const route = levelElements.sawRoute(el, context ? context.data : levelData.data)
+            const route = levelElements.sawRoute(el, data)
             firstArg = JSON.stringify(route.points.map(p => p.map(round)))
             args = [el.radius, el.speed, el.damage, el.spin, route.isLoop, round(route.start), el.look || "blade"]
         }
         while (args.length && args[args.length - 1] === defaults[args.length - 1]) args.pop() //leave out what's the default
+        const hasForce = isConstrained && el.hasForce
+        const forceName = `${name}Force`
+        const setup = [`const ${name} = level.buzzsaw(${firstArg}${args.length ? `, ${levelElements.args(...args)}` : ""});`]
+        if (hasForce) {
+            const period = el.forceMode === "wave" ? `, ${levelElements.args(el.forcePeriod)}` : ""
+            setup.push(`const ${forceName} = level.pushBody(${name}.body, ${levelElements.args(el.force)}, ${levelElements.args(el.forceAngle)} * Math.PI / 180${period});`)
+        }
+        const custom = [`${name}.query(${link ? link.on : ""});`]
+        if (hasForce) custom.push(link ? `if (${name}.isOn) ${forceName}.do();` : `${forceName}.do();`)
         return {
-            setup: [`const ${name} = level.buzzsaw(${firstArg}${args.length ? `, ${levelElements.args(...args)}` : ""});`],
-            custom: [`${name}.query(${link ? link.on : ""});`],
+            setup,
+            custom,
             top: [`${name}.draw();`],
         }
     },
@@ -1831,7 +1874,11 @@ levelElements.isCodeEditable = el => { //its code can be edited in the info box:
     const type = levelElements.types[el.type] //code naming other elements, like a door's button or a constraint's block, keeps up with their names, see levelData.editedRefs()
     return !!type && !!type.code && !type.codeAll && !type.isCode && !type.isSingleton && type.canEditCode !== false
 }
-levelElements.runsProp = () => levelElements.prop.select("runs", ["while on", "while off"], { isShown: el => !!(el.link || el.orLink) }) //what a linked element does with its link, only shown once it has one
+levelElements.isToggleLink = el => el.runs === "toggle" || (el.type === "map" && el.on === "toggle")
+levelElements.runsProp = (canToggle = true) => canToggle
+    ? levelElements.prop.select("runs", ["on", "off", "toggle"], { label: "triggered state", isShown: el => !!(el.link || el.orLink) }) //what a linked element does with its link, only shown once it has one
+    : levelElements.prop.select("runs", ["while on", "while off"], { isShown: el => !!(el.link || el.orLink) })
+levelElements.startsOnProp = () => levelElements.prop.bool("startsOn", { label: "starts on", isShown: el => !!(el.link || el.orLink) && el.runs === "toggle" })
 levelElements.keyColors = ["yellow", "pink", "teal"] //level.keyColors by name
 levelElements.keyColor = name => level.keyColors[Math.max(0, levelElements.keyColors.indexOf(name))]
 levelElements.drawLinks = (el, from) => { //a dashed line from a button or toggle to each element linked to it
@@ -2409,7 +2456,7 @@ levelElements.define("door", {
     group: "element",
     isLinkable: true,
     handlesLink: true, //opens instead of only running while it's on
-    defaults: () => ({ x: 0, y: -400, width: 25, height: 400, distance: 355, speed: 1.5, link: null, orLink: null, runs: "while on" }),
+    defaults: () => ({ x: 0, y: -400, width: 25, height: 400, distance: 355, speed: 1.5, link: null, orLink: null, runs: "on", startsOn: true }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("distance", { isGrid: true, min: 0 }), //how far up it slides
@@ -2417,6 +2464,7 @@ levelElements.define("door", {
         levelElements.prop.ref("link", levelElements.linkSources),
         levelElements.orLinkProp(),
         levelElements.runsProp(),
+        levelElements.startsOnProp(),
     ],
     overlay(el) { //where it slides to
         ctx.setLineDash([10, 8])
@@ -2475,12 +2523,12 @@ for (const name of ["mover", "transport", "elevator", "train", "vanish", "spinne
     }
 }
 
-levelElements.linkable = name => { //a link prop, so a button or toggle can turn it on and off, and runs, only shown once it's linked
+levelElements.linkable = (name, canToggle = true) => { //a link prop, so a button or toggle can turn it on and off, and triggered state, only shown once it's linked
     const type = levelElements.types[name]
     const defaults = type.defaults
     type.isLinkable = true
-    type.defaults = () => ({ ...defaults(), link: null, orLink: null, runs: "while on" })
-    type.props.push(levelElements.prop.ref("link", levelElements.linkSources), levelElements.orLinkProp(), levelElements.runsProp())
+    type.defaults = () => ({ ...defaults(), link: null, orLink: null, runs: canToggle ? "on" : "while on", ...(canToggle ? { startsOn: true } : {}) })
+    type.props.push(levelElements.prop.ref("link", levelElements.linkSources), levelElements.orLinkProp(), levelElements.runsProp(canToggle), ...(canToggle ? [levelElements.startsOnProp()] : []))
 }
 for (const name of ["boost", "mover", "transport", "elevator", "train", "laser", "buzzsaw", "wind", "slime", "heat", "fizzler", "spinner", "gravityZone", "dispenser"]) levelElements.linkable(name)
 for (const name of levelElements.linkSources) { //a link source linked to another is only on while both are, set with the other one's link button, the row only shows once it's set
@@ -3076,10 +3124,13 @@ levelElements.define("ellipse", { //a filled ellipse, angle turns it, degrees co
 // x, y is the point in the level, bx, by is where it holds the block, from the block's center
 //*********************************************************************
 levelElements.turned = (offset, angle) => ({ x: offset.x * Math.cos(angle) - offset.y * Math.sin(angle), y: offset.x * Math.sin(angle) + offset.y * Math.cos(angle) }) //an offset on a body turned with it, like Matter turns a constraint's points
-levelElements.constraintEnd = el => { //where it holds its body in the level, from the block's data, or its body while the level runs, turned with it
+levelElements.constraintBody = id => { //the physics body a constraint holds, from a block or a constrained buzzsaw
+    const runtime = levelData.runtimes.get(id)
+    return runtime && (runtime.bodies?.[0] || runtime.composite?.[0]) || null
+}
+levelElements.constraintEnd = el => { //where it holds its body in the level, from the target's data, or its body while the level runs, turned with it
     const target = levelData.data && levelData.find(levelData.data, el.body)
-    const runtime = target && levelData.runtimes.get(target.id)
-    const who = runtime && runtime.bodies && runtime.bodies[0]
+    const who = target && levelElements.constraintBody(target.id)
     if (who) {
         const offset = levelElements.turned({ x: el.bx, y: el.by }, who.angle)
         return { x: who.position.x + offset.x, y: who.position.y + offset.y }
@@ -3090,25 +3141,24 @@ levelElements.constraintEnd = el => { //where it holds its body in the level, fr
     }
     return null
 }
-levelElements.constraintStart = el => { //its other end, the point in the level, or on its anchor block, which it moves with while the level runs
+levelElements.constraintStart = el => { //its other end, the point in the level, or on its anchor body, which it moves with while the level runs
     const anchor = el.anchor && levelData.data && levelData.find(levelData.data, el.anchor)
-    const runtime = anchor && levelData.runtimes.get(anchor.id)
-    const who = runtime && runtime.bodies && runtime.bodies[0]
+    const who = anchor && levelElements.constraintBody(anchor.id)
     if (!who) return { x: el.x, y: el.y }
     const c = levelElements.center(anchor)
     const offset = levelElements.turned({ x: el.x - c.x, y: el.y - c.y }, who.angle)
     return { x: who.position.x + offset.x, y: who.position.y + offset.y }
 }
 levelElements.define("constraint", {
-    tip: "a Matter.js constraint from a point in the level to a block, pick another block as its anchor to tie two blocks together, like a chain or a pendulum",
+    tip: "a Matter.js constraint from a point in the level to a block or buzzsaw, pick another block or buzzsaw as its anchor to tie two together, like a chain or a pendulum",
     group: "constraint",
-    rebuildWithRefs: true, //its blocks are new bodies after they're rebuilt
-    defaults: () => ({ x: 0, y: -300, anchor: null, body: null, bx: 0, by: 0, stiffness: 1, damping: 0, length: 200 }),
+    rebuildWithRefs: true, //its bodies are new after they're rebuilt
+    defaults: () => ({ x: 0, y: -300, anchor: null, body: null, bx: 0, by: 0, stiffness: 1, damping: 0, length: 200, visible: true, color: "rgba(0,0,0,0.2)", lineWidth: 2 }),
     props: [
-        ...levelElements.position(), //pointA, in the level, on the anchor block if it has one
-        levelElements.prop.ref("anchor", ["block"], {
-            tip: "pick a block to tie this one to, its circle end goes to that block's center, null pins it to the level",
-            write(el, id) { //a new anchor moves the circle end to its center and the length to how far apart the ends are where the blocks start, so the level starts at rest, Matter's constraints shake when tied far from a block's center
+        ...levelElements.position(), //pointA, in the level, on the anchor body if it has one
+        levelElements.prop.ref("anchor", ["block", "buzzsaw"], {
+            tip: "pick a block or buzzsaw to tie this one to, its circle end goes to its center, null pins it to the level",
+            write(el, id) { //a new anchor moves the circle end to its center and the length to how far apart the ends are where the bodies start, so the level starts at rest, Matter's constraints shake when tied far from a block's center
                 const anchor = id && id !== el.anchor && levelData.find(levelData.data, id)
                 el.anchor = id
                 if (!anchor) return
@@ -3121,12 +3171,15 @@ levelElements.define("constraint", {
                 el.length = Math.round(Math.hypot(end.x + el.bx - c.x, end.y + el.by - c.y))
             },
         }), //bodyA
-        levelElements.prop.ref("body", ["block"]), //bodyB
+        levelElements.prop.ref("body", ["block", "buzzsaw"]), //bodyB
         levelElements.prop.number("bx", { isGrid: true }), //pointB, from the block's center
         levelElements.prop.number("by", { isGrid: true }),
         levelElements.prop.number("stiffness", { step: 0.05, min: 0 }), //1 is a rod, small is a spring
         levelElements.prop.number("damping", { step: 0.05, min: 0 }),
         levelElements.prop.number("length", { isGrid: true, min: 0 }),
+        levelElements.prop.bool("visible"),
+        levelElements.prop.color("color", { isShown: el => el.visible !== false }),
+        levelElements.prop.number("lineWidth", { step: 0.5, min: 0.5, isShown: el => el.visible !== false }),
     ],
     bounds: el => ({ x: el.x - 12, y: el.y - 12, width: 24, height: 24 }),
     contains(el, p) { //its point, or near the line to the block
@@ -3143,10 +3196,10 @@ levelElements.define("constraint", {
         const end = levelElements.constraintEnd(el)
         return end ? [{ id: "end", x: end.x, y: end.y }] : []
     },
-    dragHandle(el, id, point) { //moves where it holds the block, turned back by the block's angle, bx and by are on the unturned block
+    dragHandle(el, id, point) { //moves where it holds the body, turned back by the body's angle, bx and by are on the unturned body
         const center = levelElements.constraintEnd({ ...el, bx: 0, by: 0 })
         if (!center) return
-        const who = levelData.runtimes.get(el.body)?.bodies?.[0]
+        const who = levelElements.constraintBody(el.body)
         const offset = levelElements.turned({ x: point.x - center.x, y: point.y - center.y }, -(who ? who.angle : 0))
         el.bx = Math.round(offset.x * 1000) / 1000
         el.by = Math.round(offset.y * 1000) / 1000
@@ -3169,10 +3222,12 @@ levelElements.define("constraint", {
         ctx.fill()
         ctx.stroke()
         if (!end) return
+        if (el.visible === false) ctx.setLineDash([6, 6])
         ctx.beginPath()
         ctx.moveTo(start.x, start.y)
         ctx.lineTo(end.x, end.y)
         ctx.stroke()
+        ctx.setLineDash([])
         ctx.beginPath()
         ctx.arc(end.x, end.y, 4, 0, 2 * Math.PI)
         ctx.fillStyle = "rgba(0,0,0,0.6)"
@@ -3185,24 +3240,68 @@ levelElements.define("constraint", {
         return { x: Math.round((el.x - c.x) * 1000) / 1000, y: Math.round((el.y - c.y) * 1000) / 1000 }
     },
     build(el) {
-        const bodyOf = id => levelData.runtimes.get(id)?.bodies?.[0]
-        const who = bodyOf(el.body)
-        if (!who) throw levelElements.unfinished("needs a body, pick a block")
-        const anchor = el.anchor ? bodyOf(el.anchor) : null
-        if (el.anchor && !anchor) throw levelElements.unfinished("its anchor block is missing")
-        cons[cons.length] = Constraint.create({ ...(anchor ? { bodyA: anchor } : {}), pointA: levelElements.types.constraint.pointA(el, levelData.data), bodyB: who, pointB: { x: el.bx, y: el.by }, stiffness: el.stiffness, damping: el.damping, length: el.length })
-        Composite.add(engine.world, cons[cons.length - 1])
+        const who = levelElements.constraintBody(el.body)
+        if (!who) throw levelElements.unfinished("needs a body, pick a block or buzzsaw")
+        const anchor = el.anchor ? levelElements.constraintBody(el.anchor) : null
+        if (el.anchor && !anchor) throw levelElements.unfinished("its anchor is missing")
+        const c = cons[cons.length] = Constraint.create({ ...(anchor ? { bodyA: anchor } : {}), pointA: levelElements.types.constraint.pointA(el, levelData.data), bodyB: who, pointB: { x: el.bx, y: el.by }, stiffness: el.stiffness, damping: el.damping, length: el.length })
+        Composite.add(engine.world, c)
+        if (el.visible === false || levelElements.isNoColor(el.color) || !(el.lineWidth > 0)) return
+        const drawColor = el.color || "rgba(0,0,0,0.2)"
+        const lineWidth = el.lineWidth
+        const hasBody = b => body.includes(b) || composite.includes(b)
+        return {
+            custom() {
+                if (!cons.includes(c) || !hasBody(c.bodyB) || (c.bodyA && !hasBody(c.bodyA))) return
+                const oa = c.bodyA ? levelElements.turned(c.pointA, c.bodyA.angle) : null
+                const ax = c.bodyA ? c.bodyA.position.x + oa.x : c.pointA.x
+                const ay = c.bodyA ? c.bodyA.position.y + oa.y : c.pointA.y
+                const ob = levelElements.turned(c.pointB, c.bodyB.angle)
+                ctx.beginPath()
+                ctx.moveTo(ax, ay)
+                ctx.lineTo(c.bodyB.position.x + ob.x, c.bodyB.position.y + ob.y)
+                ctx.lineWidth = lineWidth
+                ctx.strokeStyle = drawColor
+                ctx.stroke()
+            },
+        }
     },
     code(el, name, context) {
-        const body = context && context.nameOf(el.body)
-        if (!body) return { setup: [`//${levelElements.summary(el)} has no block`] }
-        const anchor = el.anchor && context.nameOf(el.anchor)
+        const data = context && context.data || levelData.data
+        const bodyName = context && context.nameOf(el.body)
+        if (!bodyName) return { setup: [`//${levelElements.summary(el)} has no block or buzzsaw`] }
+        const targetEl = levelData.find(data, el.body)
+        const anchorEl = el.anchor && levelData.find(data, el.anchor)
+        const bodyExpr = targetEl && targetEl.type === "buzzsaw" ? `${bodyName}.body` : bodyName
+        const anchorName = el.anchor && context.nameOf(el.anchor)
+        const anchorExpr = anchorName && (anchorEl && anchorEl.type === "buzzsaw" ? `${anchorName}.body` : anchorName)
         const a = levelElements.args
-        const point = levelElements.types.constraint.pointA(el, context.data || levelData.data)
+        const point = levelElements.types.constraint.pointA(el, data)
+        const isDrawn = el.visible !== false && !levelElements.isNoColor(el.color) && el.lineWidth > 0
+        const setup = [
+            `${isDrawn ? `const ${name} = ` : ""}cons[cons.length] = Constraint.create({ ${anchorExpr ? `bodyA: ${anchorExpr}, ` : ""}pointA: { x: ${a(point.x)}, y: ${a(point.y)} }, bodyB: ${bodyExpr}, pointB: { x: ${a(el.bx)}, y: ${a(el.by)} }, stiffness: ${a(el.stiffness)}, damping: ${a(el.damping)}, length: ${a(el.length)} });`,
+            `Composite.add(engine.world, ${isDrawn ? name : "cons[cons.length - 1]"});`,
+        ]
+        if (!isDrawn) return { setup }
+        const start = anchorExpr
+            ? `Vector.add(${name}.bodyA.position, Vector.rotate(${name}.pointA, ${name}.bodyA.angle))`
+            : `${name}.pointA`
+        const end = `Vector.add(${name}.bodyB.position, Vector.rotate(${name}.pointB, ${name}.bodyB.angle))`
+        const drawColor = el.color || "rgba(0,0,0,0.2)"
+        const bodyList = targetEl && targetEl.type === "buzzsaw" ? "composite" : "body"
+        const anchorList = anchorEl && anchorEl.type === "buzzsaw" ? "composite" : "body"
         return {
-            setup: [
-                `cons[cons.length] = Constraint.create({ ${anchor ? `bodyA: ${anchor}, ` : ""}pointA: { x: ${a(point.x)}, y: ${a(point.y)} }, bodyB: ${body}, pointB: { x: ${a(el.bx)}, y: ${a(el.by)} }, stiffness: ${a(el.stiffness)}, damping: ${a(el.damping)}, length: ${a(el.length)} });`,
-                "Composite.add(engine.world, cons[cons.length - 1]);",
+            setup,
+            custom: [
+                `if (cons.includes(${name}) && ${bodyList}.includes(${name}.bodyB)${anchorExpr ? ` && ${anchorList}.includes(${name}.bodyA)` : ""}) {`,
+                `    const start = ${start}, end = ${end};`,
+                `    ctx.beginPath();`,
+                `    ctx.moveTo(start.x, start.y);`,
+                `    ctx.lineTo(end.x, end.y);`,
+                `    ctx.lineWidth = ${a(el.lineWidth)};`,
+                `    ctx.strokeStyle = ${a(drawColor)};`,
+                `    ctx.stroke();`,
+                `}`,
             ],
         }
     },
@@ -3378,7 +3477,7 @@ levelElements.bossType = (spawnName, label, radius, fill, fontSize) => ({ //a bo
 levelElements.define("boss", { ...levelElements.bossType("randomLevelBoss", "boss", 80, "rgba(200,0,60,0.35)"), tip: "the level's boss, picked by the run's tier, add spots in the inspector for other places it could spawn" })
 levelElements.define("secondaryBoss", { ...levelElements.bossType("secondaryBossChance", "2nd boss", 85, "rgba(160,0,100,0.3)", 27), tip: "a second boss, it only spawns with the 2 bosses difficulty option" })
 for (const name of ["mobSpot", "mob", "smallMobs", "mobGroup", "nest", "namedMob", "boss", "secondaryBoss"]) { //no link spawns when the level starts, linked it spawns once, the first time what it's linked to turns on
-    levelElements.linkable(name)
+    levelElements.linkable(name, false)
     const type = levelElements.types[name]
     type.handlesLink = true //it runs to watch its link, not only while it's on
     type.writesLink = true //its code() uses context.link
@@ -3518,7 +3617,8 @@ levelElements.tips = {
     collides: "what it bumps into, click a name to turn it off, crossed out names go through it",
     link: "the button, zone, logic, or other trigger that turns it on and off",
     orLink: "a second control, it's on while either one is",
-    runs: "while on runs it while its link is on, while off is the other way around",
+    runs: "on runs it while its link is on, off runs it while its link is off, toggle flips it on and off each time its link turns on",
+    startsOn: "with toggle, whether it starts on when the level loads",
     delay: "cycles it waits to follow its link, 60 is a second, it turns on that long after its link does and off that long after",
     density: "mass per area, 0.001 is a normal block, more is heavier and harder to push",
     mass: "density times area, change either one",
@@ -3560,7 +3660,7 @@ levelElements.tips = {
     y2: "the other end's y, game units",
 }
 levelElements.typeTips = {
-    map: { on: "what it does while its link is on" },
+    map: { on: "appears or disappears while its link is on, or toggle flips it on and off each time its link turns on" },
     button: { on: "when its links are on: while pressed (down), while not (up), or for good once pressed (stays down)" },
     keyhole: { on: "on while the key is in, or for good once it's been in", color: "the key of this color fits" },
     key: { color: "fits the keyhole of this color" },
@@ -3594,6 +3694,7 @@ levelElements.typeTips = {
         stiffness: "1 is a rigid rod, small numbers are a soft spring",
         damping: "0 bounces freely, more settles down faster",
         length: "its resting length, game units",
+        visible: "draws a line for the constraint in game, off hides it while playing",
     },
     powerUp: { name: "which power up", count: "how many" },
     debris: { count: "how many little blocks, about 15% are heal or ammo" },
@@ -3684,7 +3785,7 @@ for (const name of Object.keys(levelElements.types)) {
     if (levelElements.linkSources.includes(name) || !type.props.some(prop => prop.key === "link")) continue
     const defaults = type.defaults
     type.defaults = () => ({ ...defaults(), delay: 0 })
-    const after = Math.max(...["link", "orLink", "runs", "on"].map(key => type.props.findIndex(prop => prop.key === key)))
+    const after = Math.max(...["link", "orLink", "runs", "on", "startsOn"].map(key => type.props.findIndex(prop => prop.key === key)))
     type.props.splice(after + 1, 0, levelElements.prop.number("delay", { step: 10, min: 0, isShown: el => !!(el.link || el.orLink) }))
 }
 

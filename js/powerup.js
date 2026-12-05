@@ -293,7 +293,7 @@ const powerUps = {
                     }
                 }
                 if (techPool.length) {
-                    const pickName = seedRng.pick("bonusTech", techPool)
+                    const pickName = seedRng.pick("gunBonusTech", techPool)
                     simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")`, 360)
                     tech.giveTech(pickName)
                     simulation.boldActiveGunHUD();
@@ -328,7 +328,7 @@ const powerUps = {
                     }
                 }
                 if (pool.length) {
-                    const pickName = seedRng.pick("bonusTech", pool)
+                    const pickName = seedRng.pick("fieldBonusTech", pool)
                     simulation.inGameConsole(`<span class='color-var'>tech</span>.giveTech("<strong class='color-text'>${pickName}</strong>")`, 360)
                     tech.giveTech(pickName)
                 }
@@ -1174,10 +1174,10 @@ const powerUps = {
             if (gun.ammo === Infinity) return 0
             const isScarce = tech.isScarcity && gun.ammo === 0 //scarcity
             if (tech.ammoCap) { //cache
-                gun.ammo = Math.ceil(scale * gun.ammoPack * (tech.ammoCap + (isScarce ? 14 : 0)) * couplingExtraAmmo)
+                gun.ammo = Math.ceil(scale * gun.ammoPack * (tech.ammoCap + (isScarce ? 19 : 0)) * couplingExtraAmmo)
             } else {
-                if (isScarce) for (let j = 0; j < 14; j++) gun.ammo += Math.ceil((Math.random() + Math.random()) * gun.ammoPack * couplingExtraAmmo)
-                gun.ammo += Math.ceil(scale * (Math.random() + Math.random()) * gun.ammoPack * couplingExtraAmmo)
+                const count = isScarce ? 20 : 1
+                for (let j = 0; j < count; j++) gun.ammo += Math.ceil(scale * (Math.random() + Math.random()) * gun.ammoPack * couplingExtraAmmo)
             }
             if (isScarce) return 85
             return tech.ammoCap ? 40 + 10 * scale : 25 * scale
@@ -1380,23 +1380,7 @@ const powerUps = {
         for (let i = 0; i < canonicalTech.length; i++) {
             if (canonicalTech[i]._seedKey === undefined) canonicalTech[i]._seedKey = seedRng.hash(canonicalTech[i].name)
         }
-        const gunDeck = []
-        if (typeof b !== "undefined" && b.guns) {
-            for (let i = 0; i < b.guns.length; i++) gunDeck.push(i)
-            seededShuffle(gunDeck, seedRng.make(`${seedRng.seed}:deck:gun`))
-        }
-        const fieldDeck = []
-        if (typeof m !== "undefined" && m.fieldUpgrades) {
-            for (let i = 1; i < m.fieldUpgrades.length; i++) {
-                if (!m.fieldUpgrades[i].isLoreField) fieldDeck.push(i)
-            }
-            seededShuffle(fieldDeck, seedRng.make(`${seedRng.seed}:deck:field`))
-        }
-        const botDeck = canonicalTech.filter(t => t.isBotTech)
-        seededShuffle(botDeck, seedRng.make(`${seedRng.seed}:deck:bot`))
-        const junkDeck = canonicalTech.filter(t => t.isJunk)
-        seededShuffle(junkDeck, seedRng.make(`${seedRng.seed}:deck:junk`))
-        powerUps.decks = { gun: gunDeck, field: fieldDeck, bot: botDeck, junk: junkDeck }
+        powerUps.decks = seedRng.buildDecks(seedRng.seed)
     },
     deckState() {
         return { ...powerUps.deckCursors }
@@ -1480,6 +1464,13 @@ const powerUps = {
                 <div class="grid-title" style = "color: #ddd;font-weight: normal;">incoherent</div> <br> <br>
                 </div></div>`
     },
+    choiceCount(isTech, expanded = tech.isCancelTech && tech.cancelTechCount === 1) {
+        let totalChoices = (isTech ? 3 : 2) + tech.extraChoices + (tech.isInPilot ? 6 : 3) * (m.fieldMode === 8) - level.fewerChoices
+        if (expanded) totalChoices *= 3
+        if (tech.isFluorescence && tech.fluorescenceChoiceEnd > m.cycle) totalChoices += 10
+        if (tech.isDeterminism) totalChoices = 1
+        return totalChoices
+    },
     draftPool(type, expanded = tech.isCancelTech && tech.cancelTechCount === 1) {
         const isTech = type === "tech"
         const items = isTech ? tech.tech : type === "gun" ? b.guns : m.fieldUpgrades
@@ -1494,10 +1485,7 @@ const powerUps = {
                 options.push(i)
             }
         }
-        let totalChoices = (isTech ? 3 : 2) + tech.extraChoices + (tech.isInPilot ? 6 : 3) * (m.fieldMode === 8) - level.fewerChoices
-        if (expanded) totalChoices *= 3
-        if (tech.isFluorescence && tech.fluorescenceChoiceEnd > m.cycle) totalChoices += 10
-        if (tech.isDeterminism) totalChoices = 1
+        let totalChoices = powerUps.choiceCount(isTech, expanded)
         totalChoices = Math.max(1, Math.min(totalChoices, options.length))
         const unique = new Set(options)
         const resetBanish = isTech && tech.isBanish && unique.size <= totalChoices
@@ -1579,10 +1567,7 @@ const powerUps = {
             if (m.alive) {
                 const expanded = tech.isCancelTech && tech.cancelTechCount === 1
                 const isEligibleTech = t => t.count < t.maxCount && t.allowed() && !t.isBanished && t.frequency > 0
-                let totalChoices = 3 + tech.extraChoices + (tech.isInPilot ? 6 : 3) * (m.fieldMode === 8) - level.fewerChoices
-                if (expanded) totalChoices *= 3
-                if (tech.isFluorescence && tech.fluorescenceChoiceEnd > m.cycle) totalChoices += 10
-                if (tech.isDeterminism) totalChoices = 1
+                let totalChoices = powerUps.choiceCount(true, expanded)
 
                 const canonicalTech = tech.defaultOrder || tech.tech
                 const countEligible = () => {
@@ -1884,8 +1869,12 @@ const powerUps = {
             }
         }
     },
+    crystallographyScale: 5,
+    dropScale() { //crystallography multiplies mob power-up drop chances while no power ups are on the level
+        return tech.isCrystallography && powerUp.length === 0 ? powerUps.crystallographyScale : 1;
+    },
     spawnTechPowerUps(x, y, isRepeat = false) { //power up chances from tech after mobs die, double beta decay rolls them again with isRepeat
-        const dropScale = tech.isCrystallography && powerUp.length === 0 ? 3 : 1;
+        const dropScale = powerUps.dropScale();
         if (tech.coupling && Math.random() < tech.coupling * dropScale) {
             powerUps.spawn(x + 10, y - 1, "coupling");
         }
@@ -1902,7 +1891,7 @@ const powerUps = {
         if (isRepeat && tech.isBoostPowerUps && Math.random() < 0.14 * dropScale) powerUps.spawn(x, y, "boost"); //exciton's first roll is at the end of spawnRandomPowerUp
     },
     spawnRandomPowerUp(x, y, isAmmoHealAllowed = true) { //mostly used after mob dies, doesn't always return a power up; starting rewards can suppress only ammo/heal outcomes
-        const dropScale = tech.isCrystallography && powerUp.length === 0 ? 3 : 1;
+        const dropScale = powerUps.dropScale();
         powerUps.spawnTechPowerUps(x, y)
         if (!tech.isEnergyHealth && (Math.random() * Math.random() - 0.3 > Math.sqrt(m.health)) || Math.random() < 0.04 * dropScale) { //spawn heal chance is higher at low health
             if (isAmmoHealAllowed) powerUps.spawn(x, y, "heal");
@@ -1933,7 +1922,7 @@ const powerUps = {
     isFieldSpawned: false, //makes it so a field spawns once but not more times
     spawnBossPowerUp(x, y) { //boss spawns field and gun tech upgrades
         if (level.levels[level.onLevel] !== "final") {
-            const dropRand = () => (level.isBuildingLevel || level.isUsingLocalSeed) ? Math.random() : (typeof seedRng !== "undefined" ? seedRng.next("drops") : Math.random())
+            const dropRand = typeof seedRng !== "undefined" ? seedRng.source("drops") : Math.random
             if (!powerUps.isFieldSpawned && (level.levelsCleared >= 1 + powerUps.difficulty.equipmentDelay())) {
                 powerUps.isFieldSpawned = true
                 powerUps.spawn(x, y, "field")
@@ -1994,8 +1983,8 @@ const powerUps = {
                 if (!simulation.difficultyOptions.isLateEquipment || level.levelsCleared > 0) powerUps.spawn(x - 22, y - 50, "ammo", false); //some ammo
                 powerUps.spawn(x, y, "tech", false);
             } else if (b.inventory.length === 1 && level.levelsCleared >= powerUps.difficulty.equipmentDelay()) { //second gun or extra ammo
-                const dropRand = (level.isBuildingLevel || level.isUsingLocalSeed) ? Math.random() : (typeof seedRng !== "undefined" ? seedRng.next("drops") : Math.random())
-                if (dropRand < 0.4) {
+                const dropRand = typeof seedRng !== "undefined" ? seedRng.source("drops") : Math.random
+                if (dropRand() < 0.4) {
                     powerUps.spawn(x, y, "gun", false);
                 } else {
                     for (let i = 0; i < 5; i++) powerUps.spawn(x, y, "ammo", false);
@@ -2018,7 +2007,7 @@ const powerUps = {
                     if (source[i].count > 0 && !source[i].isInstant) have.push(source[i])
                 }
                 if (have.length) {
-                    const picked = seedRng.pick("bonusTech", have)
+                    const picked = seedRng.pick("ejectTech", have)
                     choose = tech.tech.indexOf(picked)
                     if (choose === -1) return false
                     simulation.inGameConsole(`<span class='color-var'>tech</span>.remove("<strong class='color-text'>${tech.tech[choose].name}</strong>")`)

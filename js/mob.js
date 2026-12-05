@@ -80,8 +80,13 @@ const mobs = {
     isTethered(who) { //true for mobs constrained to another non-shield mob, like boss limbs and segments (spiderBoss, hydraBoss, tendrilBoss) or node groups
         return typeof consBB !== "undefined" && consBB.some(c => (c.bodyA === who && !c.bodyB.shield) || (c.bodyB === who && !c.bodyA.shield));
     },
-    canIdleRoam(who) { //cached on the first asleep cycle, after spawning code has added any tethers
-        return who.isIdleRoamer ??= !who.isBoss && !who.isMobBullet && !who.shield && who.isDropPowerUp && !mobs.isTethered(who);
+    canIdleRoam(who) { //cached until consBB length changes, so a mob tethered later stops roaming
+        const tetherCount = typeof consBB !== "undefined" ? consBB.length : 0;
+        if (who.isIdleRoamer === undefined || who.idleRoamTetherCount !== tetherCount) {
+            who.idleRoamTetherCount = tetherCount;
+            who.isIdleRoamer = !who.isBoss && !who.isMobBullet && !who.shield && who.isDropPowerUp && !mobs.isTethered(who);
+        }
+        return who.isIdleRoamer;
     },
     rollIdleCap(flag, maxCount, chance) {
         let count = 0;
@@ -195,6 +200,7 @@ const mobs = {
         }
 
         function applySlow(whom) {
+            if (whom.shellCore && !whom.isShellArmored) return whom.shellCore.applyShellStatus(core => applySlow(core))
             if (!whom.shield && !whom.isShielded && !whom.isInvulnerable && whom.alive) {
                 if (tech.isIceMaxHealthLoss && whom.health > 0.66 && whom.damageReduction > 0) whom.health = 0.66
                 if (tech.isIceKill && whom.health < 0.34 && whom.damageReduction > 0 && whom.alive) {
@@ -290,6 +296,7 @@ const mobs = {
         return alerts
     },
     statusStun(who, cycles = 180) {
+        if (who.shellCore && !who.isShellArmored) return who.shellCore.applyShellStatus(core => mobs.statusStun(core, cycles))
         if (!who.shield && !who.isShielded && !who.isInvulnerable) {
             if (who.speed > 3) {
                 Matter.Body.setVelocity(who, {
@@ -350,6 +357,7 @@ const mobs = {
         }
     },
     statusDoT(who, tickDamage, cycles = 180, isBypassShield = false) {
+        if (who.shellCore && !who.isShellArmored) return who.shellCore.applyShellStatus(core => mobs.statusDoT(core, tickDamage, cycles, isBypassShield))
         if ((!who.isShielded || isBypassShield) && !who.isInvulnerable && who.alive && who.damageReduction > 0) {
             if (who.status.length >= 20) {
                 let dotCount = 0;
@@ -452,6 +460,7 @@ const mobs = {
             //inertia: Infinity, //prevents rotation
             mob: true,
             mobName: typeof spawnMaking === "undefined" ? undefined : spawnMaking[spawnMaking.length - 1], //the spawn function that made it, for the death summary, see spawnMaking in js/spawn.js, some unit tests load this file without it
+            madeBy: typeof m !== "undefined" && m.damageSource?.mob ? m.damageSource.madeBy || m.damageSource.mobName || m.damageSource.spawnName : undefined, //the mob that shot or spawned it, from inside its code or death, so the death summary names the shooter and not its bullet
             density: 0.001,
             //friction: 0,
             frictionAir: 0.005,
@@ -756,7 +765,7 @@ const mobs = {
                 if (!isFreqCycle && !(isInvestigating && !(simulation.cycle % 10))) return;
                 const target = isInvestigating || isBlockedByBody ? player.position : this.playerPosRandomY();
                 if (
-                    (this.seePlayer.recall || this.isLookingAtPlayer(Math.min(this.lookRange, Math.cos(Math.PI * this.lookRange)))) && //the whole drawn cone sees the player
+                    (this.seePlayer.recall || this.isLookingAtPlayer(Math.cos(Math.PI * this.lookRange))) && //matches the drawn look cone
                     this.distanceToPlayer2() < this.seeAtDistance2 &&
                     !m.isCloak &&
                     !Matter.Query.rayAny(map, this.position, target) &&
@@ -2480,7 +2489,7 @@ const mobs = {
                         }
                     }
                 }
-                if (tech.healSpawn && Math.random() < tech.healSpawn * (tech.isCrystallography && powerUp.length === 0 ? 3 : 1)) {
+                if (tech.healSpawn && Math.random() < tech.healSpawn * powerUps.dropScale()) {
                     powerUps.spawn(this.position.x + 20 * (Math.random() - 0.5), this.position.y + 20 * (Math.random() - 0.5), "heal");
                     simulation.drawList.push({
                         x: this.position.x,

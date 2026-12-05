@@ -29,10 +29,10 @@ const spawn = {
     tier5Color: "rgba(255,40,120,1)", //fill for every T5 mob and healthBar5
     bossTier: [
         [],//T0
-        ["snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "hydraBoss", "centipedeBoss", "roundwormBoss", "tubeWormBoss", "jellyBoss", "stentorBoss", "penroseBoss"],//T1
-        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2"],//T2
-        ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3"],//T3
-        ["stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4", "roundwormBoss4", "jellyBoss4", "penroseBoss4"] //T4
+        ["snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "hydraBoss", "centipedeBoss", "roundwormBoss", "tubeWormBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss"],//T1
+        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2"],//T2
+        ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3", "stingrayBoss3"],//T3
+        ["stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4", "roundwormBoss4", "jellyBoss4", "penroseBoss4", "zoomerBoss4"] //T4
         //finalBoss is T5
     ],
     // tier-n bosses: suckerBoss, laserBoss, tetherBoss, bounceBoss, sprayBoss, mineBoss, hopMotherBoss, trainBoss, trainBoss2    //these need a particular level to work so they scale with level.levelsCleared
@@ -46,9 +46,9 @@ const spawn = {
         // "snakeSpitBoss", "laserBombingBoss", "blockBoss", "revolutionBoss", "slashBoss", "shieldingBoss",
         // "timeSkipBoss", "dragonFlyBoss", "beetleBoss", "sneakBoss", "mantisBoss", "laserLayerBoss",
         // "snakeBoss", "conductorBoss", 
-        "snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "jellyBoss", "stentorBoss", "penroseBoss",
-        "powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "jellyBoss2", "floodFillBoss", "penroseBoss2",
-        "powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "stentorBoss3",
+        "snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss",
+        "powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2",
+        "powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "stentorBoss3", "stingrayBoss3",
         // "stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4"
     ],
     mobDmgDoneByTier: [0.35, 0.7, 2.1, 3.8, 4.5, 6.5],
@@ -289,7 +289,7 @@ const spawn = {
     },
     randomMobFromArray(veto = []) { //veto: mob names this level's spots won't spawn, the level's other mob types spawn instead, or others from its tier
         const pickList = spawn.allowedPickList(veto)
-        const random = (level.isBuildingLevel || level.isUsingLocalSeed) ? Math.random : (typeof seedRng !== "undefined" ? seedRng.stream("mobs") : undefined)
+        const random = typeof seedRng !== "undefined" ? seedRng.source("mobs") : undefined
         seededShuffle(spawn.randomMobPositions, random)
         const maxMobs = (simulation.difficultyMode === 1) ? 2 : Math.ceil(5 * Math.log(level.levelsCleared + 1))
         const mobsInLevel = mob.filter(who => who.alive && who.isDropPowerUp && !who.isBoss && !who.shield && !who.isMobBullet && who.collisionFilter.category !== cat.mobBullet).length
@@ -346,7 +346,7 @@ const spawn = {
         const isAllowed = name => !veto.includes(name)
         const allowedBosses = veto.length ? spawn.randomBossList.filter(isAllowed) : spawn.randomBossList
         const randomBossList = allowedBosses.length ? allowedBosses : spawn.randomBossList
-        const bossRand = () => (level.isBuildingLevel || level.isUsingLocalSeed) ? Math.random() : (typeof seedRng !== "undefined" ? seedRng.next("bosses") : Math.random())
+        const bossRand = typeof seedRng !== "undefined" ? seedRng.source("bosses") : Math.random
         if (spawn.usesFullMobPool()) {
             const list = spawn.randomBossList
             const index = spawn.randomBossIndex % list.length
@@ -398,7 +398,7 @@ const spawn = {
         if (!simulation.difficultyOptions.isNextTierMobs || spawn.isPacifistStarters()) return
         const levelTier = level.trainingMobTier ?? (level.levelsCleared > 13 ? 4 : spawn.mobTierSpawnOrder[level.levelsCleared]) //the newest mob type is always the level's highest tier, after 13 levels every tier can spawn
         const pickFrom = spawn.tier[Math.min(5, levelTier + 1)]
-        const rand = (level.isBuildingLevel || level.isUsingLocalSeed) ? Math.random() : (typeof seedRng !== "undefined" ? seedRng.next("mobs") : Math.random())
+        const rand = (typeof seedRng !== "undefined" ? seedRng.source("mobs") : Math.random)()
         return pickFrom[Math.floor(rand * pickFrom.length)]
     },
     higherTierMobAtLevelStart() { //runs after the level loads, the higher tier mob spawns where one of the regular mobs farther from the player spawned
@@ -1789,8 +1789,12 @@ const spawn = {
             for (let i = body.length - 1; i >= 0; i--) { //find blocks to turn into mobs
                 const block = body[i]
                 if (Vector.magnitude(Vector.sub(this.position, block.position)) < 700 && !block.isNotHoldable && !block.isInvulnerable && !block.isImmutable) {
-                    spawn.removeBlock(i)
                     this.target = null
+                    if (b.isMineBlock(block)) { //mines go off instead of becoming block mobs
+                        block.detonate()
+                        continue
+                    }
+                    spawn.removeBlock(i)
                     spawn.blockMob(block.position.x, block.position.y, block, 0, isIce);
                     addBeam()
                 }
@@ -2459,7 +2463,7 @@ const spawn = {
             maxGroupTiles: 96,
             edgeLen: 48,
             regenCycles: 180, //3 seconds at 60 cycles/sec
-            damageReduction: 0.15,
+            damageReduction: 0.105,
             healthBar: "healthBar2",
             thickFill: "rgb(60, 185, 225)",
             thinFill: "rgb(55, 95, 195)",
@@ -2477,7 +2481,7 @@ const spawn = {
             maxGroupTiles: 128,
             edgeLen: 40,
             regenCycles: 60, //1 second at 60 cycles/sec
-            damageReduction: 0.17,
+            damageReduction: 0.119,
             healthBar: "healthBar4",
             thickFill: "rgb(115, 55, 165)",
             thinFill: "rgb(195, 45, 105)",
@@ -2495,7 +2499,7 @@ const spawn = {
             maxGroupTiles: 32,
             edgeLen: 58,
             regenCycles: 240, //4 seconds at 60 cycles/sec
-            damageReduction: 0.19,
+            damageReduction: 0.133,
             healthBar: "healthBar1",
             thickFill: "rgb(235, 165, 50)",
             thinFill: "rgb(200, 95, 55)",
@@ -2506,10 +2510,10 @@ const spawn = {
             mobName: "penroseBoss",
         }, options);
 
-        // Install a single afterUpdate hook so every Penrose group snaps rigidly BEFORE mobs.draw() renders it
+        // Install a single afterUpdate hook per engine so every Penrose group snaps rigidly BEFORE mobs.draw() renders it
         if (!spawn.penroseGroups) spawn.penroseGroups = [];
-        if (!spawn.penroseSyncInstalled) {
-            spawn.penroseSyncInstalled = true;
+        if (spawn.penroseSyncEngine !== engine) {
+            spawn.penroseSyncEngine = engine;
             Matter.Events.on(engine, "afterUpdate", function () {
                 for (let i = spawn.penroseGroups.length - 1; i >= 0; i--) {
                     const g = spawn.penroseGroups[i];
@@ -2705,6 +2709,20 @@ const spawn = {
                     x: group.pos.x + slot.localCenter.x * cos - slot.localCenter.y * sin,
                     y: group.pos.y + slot.localCenter.x * sin + slot.localCenter.y * cos,
                 };
+            };
+
+            //a tile that regrows inside a wall gets its hull part shoved out the far side, which can carry the whole piece out of the map
+            group.slotHitsMap = function (slot) {
+                const wp = slotWorldPos(slot, group.angle);
+                const cos = Math.cos(group.angle);
+                const sin = Math.sin(group.angle);
+                const verts = slot.localVerts.map(v => ({ x: wp.x + 0.9 * (v.x * cos - v.y * sin), y: wp.y + 0.9 * (v.x * sin + v.y * cos) })); //a little smaller so touching a wall is fine
+                const walls = map.filter(w => !w.isSensor && (w.collisionFilter.mask & cat.mob));
+                if (Matter.Query.point(walls, wp).length) return true;
+                for (let i = 0; i < verts.length; i++) {
+                    if (Matter.Query.ray(walls, verts[i], verts[(i + 1) % verts.length], 1).length) return true;
+                }
+                return false;
             };
 
             group.destroyHull = function () {
@@ -3090,11 +3108,11 @@ const spawn = {
                         group.regenSlot = null;
                         group.regenTimer = 0;
                     }
-                    if (!group.regenSlot) {
+                    if (!group.regenSlot && simulation.cycle % 10 === 0) { //not every cycle, checking each open slot against the map isn't free
                         const adjEmpty = [];
                         for (let i = 0; i < group.slots.length; i++) {
                             const s = group.slots[i];
-                            if (s.mob === null && hasLivingNeighbor(s)) adjEmpty.push(s);
+                            if (s.mob === null && hasLivingNeighbor(s) && !group.slotHitsMap(s)) adjEmpty.push(s);
                         }
                         group.regenSlot = adjEmpty.length ? adjEmpty[Math.floor(Math.random() * adjEmpty.length)] : null;
                         group.regenTimer = 0;
@@ -3123,7 +3141,7 @@ const spawn = {
                         ctx.stroke();
 
                         if (group.regenTimer >= curRegenCycles) {
-                            if (hasLivingNeighbor(rs)) {
+                            if (hasLivingNeighbor(rs) && !group.slotHitsMap(rs)) { //it may have rotated into a wall while it grew
                                 group.spawnTile(rs, true);
                                 group.rebuildHull();
                             }
@@ -8334,32 +8352,37 @@ const spawn = {
         };
     },
     laserLayerBoss(x, y, radius = 65) {
-        mobs.spawn(x, y, 4, radius, "#f09");
-        let me = mob[mob.length - 1];
-        me.tier = 3
+        const partsSpec = [ //stretched diamond split into 4 quadrants: only 1 is vulnerable at a time, switching to a random other quadrant every 1/12th health
+            { verts: [{ x: 0, y: 0 }, { x: 2 * radius, y: 0 }, { x: 0, y: -radius }], isVulnerable: true },
+            { verts: [{ x: 0, y: 0 }, { x: 0, y: radius }, { x: 2 * radius, y: 0 }], isVulnerable: false },
+            { verts: [{ x: 0, y: 0 }, { x: -2 * radius, y: 0 }, { x: 0, y: radius }], isVulnerable: false },
+            { verts: [{ x: 0, y: 0 }, { x: 0, y: -radius }, { x: -2 * radius, y: 0 }], isVulnerable: false },
+        ]
+        const me = spawn.rigidShell(x, y, partsSpec, {
+            tier: 3,
+            fill: "#f09",
+            stroke: "#000",
+            density: 0.03, //extra dense, matches original total mass across the 4 quadrants
+            frictionAir: 0.01,
+            angle: Math.random() * Math.PI * 2,
+        })
         me.memory = 240
-        me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
-        for (let i = 0; i < 4; i += 2) {
-            let spike = Vector.mult(Vector.normalise(Vector.sub(me.vertices[i], me.position)), radius * 2)
-            me.vertices[i].x = me.position.x + spike.x
-            me.vertices[i].y = me.position.y + spike.y
-        }
-        Matter.Body.rotate(me, Math.random() * Math.PI * 2);
         me.accelMag = 0.0001 * simulation.accelScale * spawn.fasterBoss(1.3);
         me.cycleSpeed = spawn.fasterBoss(1.5) //how fast it places lasers and fades them in
         me.isBoss = true;
         me.onDeath = function () {
-            powerUps.spawnBossPowerUp(this.position.x, this.position.y)
+            powerUps.spawnBossPowerUp(this.shellCenter.x, this.shellCenter.y)
+            this.killShell()
         };
-        Matter.Body.setDensity(me, 0.03); //extra dense //normal is 0.001 //makes effective life much larger
-        me.damageReduction = 0.36
-        me.nextHealthThreshold = 0.75
+        me.damageReduction = 0.18 //each quadrant is 1/4 the full diamond's area (0.5x sqrt(mass)), so 0.5x of the original 0.36 keeps the same effective health
+        me.nextHealthThreshold = 11 / 12
         me.onDamage = function () {
-            if (this.health < this.nextHealthThreshold) {
-                this.health = this.nextHealthThreshold - 0.01
-                this.nextHealthThreshold = Math.floor(this.health * 4) / 4 //0.75,0.5,0.25
-                mobs.statusInvincible(this, 90)
-                this.laserDelay = 130
+            if (this.health <= this.nextHealthThreshold && this.alive && this.nextHealthThreshold > 0) {
+                this.health = this.nextHealthThreshold //cap each hit at the next 1/12th threshold (even Infinity damage), so it takes at least 12 hits
+                this.nextHealthThreshold = Math.max(0, Math.round(this.nextHealthThreshold * 12 - 1) / 12)
+                const others = this.shellParts.filter(p => !p.isShellVulnerable)
+                const next = others[Math.floor(Math.random() * others.length)]
+                for (const part of this.shellParts) this.setPartVulnerable(part, part === next)
             }
         };
         me.laserArray = [] //keeps track of static laser beams
@@ -8395,17 +8418,17 @@ const spawn = {
                     }
                     this.laserArray.push({ a: { x: best1.x, y: best1.y }, b: { x: best2.x, y: best2.y }, fade: 0 })
                 }
-                // add(m.pos, m.angle)
-                add(m.pos, this.angle + Math.PI / 4 + Math.PI / 2)
-                add(this.position, this.angle + Math.PI / 4)
+                add(m.pos, this.facing + Math.PI / 2)
+                add(this.shellCenter, this.facing)
                 //friction to animate the mob dropping something
-                Matter.Body.setVelocity(this, Vector.mult(this.velocity, 0.05));
-                Matter.Body.setAngularVelocity(this, this.angularVelocity * 0.05)
-                if (!this.seePlayer.recall && (Vector.magnitude(Vector.sub(this.position, this.driftGoal)) < 200 || 0.3 > Math.random())) {
+                this.shellVel.x *= 0.05
+                this.shellVel.y *= 0.05
+                this.spin *= 0.05
+                if (!this.seePlayer.recall && (Vector.magnitude(Vector.sub(this.shellCenter, this.driftGoal)) < 200 || 0.3 > Math.random())) {
                     //used in drift when can't find player
-                    const radius = Math.random() * 1000;
+                    const r = Math.random() * 1000;
                     const angle = Math.random() * 2 * Math.PI;
-                    this.driftGoal = Vector.add(this.driftCenter, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
+                    this.driftGoal = Vector.add(this.driftCenter, { x: r * Math.cos(angle), y: r * Math.sin(angle) })
                 }
             }
         }
@@ -8418,7 +8441,6 @@ const spawn = {
                         m.immuneCycle = m.cycle + m.collisionImmuneCycles; //player is immune to damage after getting hit
                         const dmg = 0.03 * this.damageScale();
                         m.takeDamage(dmg);
-                        // this.blind()
                         simulation.drawList.push({
                             x: best.x,
                             y: best.y,
@@ -8428,11 +8450,11 @@ const spawn = {
                         });
                         this.laserArray.splice(i, 1) //remove this laser node
                         i--
-                        if (this.distanceToPlayer() < 1000) {                         //mob jumps away from player
-                            const forceMag = 0.03 * this.mass;
-                            const angle = Math.atan2(this.seePlayer.position.y - this.position.y, this.seePlayer.position.x - this.position.x);
-                            this.force.x -= 2 * forceMag * Math.cos(angle);
-                            this.force.y -= 2 * forceMag * Math.sin(angle); // - 0.0007 * this.mass; //antigravity
+                        if (Vector.magnitude(Vector.sub(this.shellCenter, m.pos)) < 1000) { //mob jumps away from player
+                            const push = 0.06 * simulation.delta * simulation.delta
+                            const angle = Math.atan2(this.seePlayer.position.y - this.shellCenter.y, this.seePlayer.position.x - this.shellCenter.x);
+                            this.shellVel.x -= push * Math.cos(angle);
+                            this.shellVel.y -= push * Math.sin(angle);
                         }
                     } else if (best.who && (best.who.classType === "body" || best.who.isRay)) { //hitting block or tech: ray's line
                         ctx.beginPath();
@@ -8469,33 +8491,41 @@ const spawn = {
                 }
             }
         }
-        me.driftCenter = { ...me.position }; //copy position with out reference so it doesn't change as mob moves
+        me.driftCenter = { x, y };
         const r = Math.random() * 100;
         const a = Math.random() * 2 * Math.PI;
         me.driftGoal = Vector.add(me.driftCenter, { x: r * Math.cos(a), y: r * Math.sin(a) }) //updated in addLaser()
         me.drift = function () {
-            //accelerate towards the player
-            if (this.seePlayer.recall) {
-                const force = Vector.mult(Vector.normalise(Vector.sub(this.seePlayer.position, this.position)), this.accelMag * this.mass)
-                this.force.x += force.x;
-                this.force.y += force.y;
+            const delta2 = simulation.delta * simulation.delta
+            if (this.seePlayer.recall) { //accelerate towards the player
+                const dir = Vector.normalise(Vector.sub(this.seePlayer.position, this.shellCenter))
+                const push = this.accelMag * delta2 * (this.isSlowed ? 0.5 : 1)
+                this.shellVel.x += dir.x * push
+                this.shellVel.y += dir.y * push
             } else { //drift
-                const force = Vector.mult(Vector.normalise(Vector.sub(this.driftGoal, this.position)), 0.00001 * this.mass)
-                this.force.x += force.x;
-                this.force.y += force.y;
+                const dir = Vector.normalise(Vector.sub(this.driftGoal, this.shellCenter))
+                const push = 0.00001 * delta2
+                this.shellVel.x += dir.x * push
+                this.shellVel.y += dir.y * push
             }
-            this.torque = this.lookTorque * this.inertia * 0.9;
+            this.spin += this.lookTorque * 0.9 * delta2
         }
         me.do = function () {
-            if (this.seePlayer.recall) this.healthBar3()
+            this.stepShell()
+            if (this.seePlayer.recall) this.healthBar3.call({ position: this.shellCenter, radius: radius * 1.1, health: this.health })
             this.cycle += this.cycleSpeed
             this.seePlayerCheck();
-            this.checkStatus();
-            this.drift();
-            //add new laser to lasers array
-            this.addLaser()
+            if (!this.isStunned) {
+                this.drift();
+                this.addLaser()
+            }
+            if (this.isSlowed) {
+                this.shellVel.x *= 0.94
+                this.shellVel.y *= 0.94
+                this.spin *= 0.9
+            }
             this.fireLaser()
-
+            this.placeParts()
         };
     },
     laser(x, y, radius = 30) {
@@ -11668,6 +11698,672 @@ const spawn = {
             }
         };
     },
+    zoomerBoss2(x, y, radius = 90) { //floats in place, turning, and fires zoomBullets straight out of its two noses, they zoom along the map after they hit it
+        spawn.zoomerBossSetup(x, y, radius, { tier: 2, color: "rgb(255, 165, 50)", healthBar: "healthBar2", density: 0.004, damageReduction: 0.08, fireFreq: 0.011, fireRate: 0.49 })
+    },
+    zoomerBoss4(x, y, radius = 100) { //fires more often, and its tier 4 bullets fly and zoom faster and last longer
+        spawn.zoomerBossSetup(x, y, radius, { tier: 4, color: "rgb(45, 10, 35)", healthBar: "healthBar4", density: 0.004, damageReduction: 0.3, fireFreq: 0.015, fireRate: 0.7 })
+    },
+    zoomerBossSetup(x, y, radius, o) { //shared by zoomerBoss2 and zoomerBoss4, a diamond that grows noses on two points, then fires a zoomBullet out of each
+        mobs.spawn(x, y, 4, radius, o.color);
+        const me = mob[mob.length - 1];
+        me.tier = o.tier
+        me.isBoss = true;
+        Matter.Body.setVertices(me, Matter.Vertices.rotate(me.vertices, Math.PI / 4, me.position)) //points left, right, up, and down, vertices[3] is the right nose and vertices[1] the left
+        me.isVerticesChange = true
+        Matter.Body.setDensity(me, o.density); //normal is 0.001
+        me.damageReduction = o.damageReduction
+        me.startingDamageReduction = me.damageReduction
+        me.isInvulnerable = false
+        me.nextHealthThreshold = 0.75
+        me.invulnerableCount = 0
+        spawn.fixInPlace(me, 0.00004, 0.2, 120) //after a delay in case the level gets flipped left right
+        me.memory = 240;
+        me.frictionAir = 0.05;
+        me.fireFreq = o.fireRate * (o.fireFreq + 0.0004 * Math.min(40, simulation.difficulty)) / spawn.fasterBoss(0.6); //bigger number means more shots per second
+        me.zoomSpeed = spawn.zoomBulletTier(o.tier).zoomSpeed //how fast its bullets zoom along the map, starts at its tier's and gets faster each phase
+        me.noseLength = 0;
+        me.spinDirection = Math.random() < 0.5 ? 1 : -1 //which way it slowly turns while it can't see the player
+        me.onDamage = function () {
+            if (this.health < this.nextHealthThreshold && this.alive) {
+                this.health = this.nextHealthThreshold - 0.01
+                this.nextHealthThreshold = Math.floor(this.health * 4) / 4
+                this.isInvulnerable = true
+                this.damageReduction = 0
+                this.invulnerableCount = 60
+                this.zoomSpeed *= 1.3
+                this.fireFreq *= 1.15
+            }
+        };
+        me.onDeath = function () {
+            powerUps.spawnBossPowerUp(this.position.x, this.position.y)
+        };
+        me.setNoses = function () {
+            const mag = radius * (1 + this.noseLength)
+            const cos = Math.cos(this.angle)
+            const sin = Math.sin(this.angle)
+            this.vertices[3].x = this.position.x + cos * mag
+            this.vertices[3].y = this.position.y + sin * mag
+            this.vertices[1].x = this.position.x - cos * mag
+            this.vertices[1].y = this.position.y - sin * mag
+        }
+        me.fireNoses = function () { //one bullet straight out of each nose tip, directly away from its center
+            for (const tip of [this.vertices[3], this.vertices[1]]) {
+                const dir = Vector.normalise(Vector.sub(tip, this.position))
+                spawn.zoomBullet(tip.x, tip.y, this.tier, dir.x < 0 ? -1 : 1, this.zoomSpeed)
+                Matter.Body.setVelocity(mob[mob.length - 1], Vector.mult(dir, spawn.zoomBulletTier(this.tier).speed));
+            }
+        }
+        me.nearestNose = function () { //1 for the nose at vertices[3], -1 for the one at vertices[1]
+            return Vector.magnitudeSquared(Vector.sub(this.vertices[3], player.position)) < Vector.magnitudeSquared(Vector.sub(this.vertices[1], player.position)) ? 1 : -1
+        }
+        me.turn = function () { //torque only, so anything that hits it knocks its turning around, frictionAir slows its spin too
+            if (this.isStunned) return
+            if (this.seePlayer.yes) { //turn the nearest nose toward the player
+                const nose = Vector.sub(this.nearestNose() === 1 ? this.vertices[3] : this.vertices[1], this.position)
+                const toPlayer = Vector.sub(player.position, this.position)
+                const sinOff = Vector.cross(nose, toPlayer) / (Vector.magnitude(nose) * Vector.magnitude(toPlayer) || 1) //the nearest nose is never more than 90 degrees off
+                this.torque += (0.00001 * sinOff - 0.00012 * this.angularVelocity) * this.inertia //the extra drag on spinning stops it overshooting
+            } else { //spin slowly, about one turn every 27 seconds, where the torque and frictionAir balance out
+                const spinSpeed = 2 * Math.PI / 1620 //radians per cycle
+                this.torque += this.spinDirection * spinSpeed * this.frictionAir / (simulation.delta * simulation.delta) * this.inertia
+            }
+        }
+        me.fireRing = function () { //when a phase ends, a burst of zoomBullets in every direction
+            const count = 10
+            const turn = Math.random()
+            for (let i = 0; i < count; i++) {
+                const angle = 2 * Math.PI * (i + turn) / count
+                const dir = { x: Math.cos(angle), y: Math.sin(angle) }
+                const side = dir.x === 0 ? 1 : Math.sign(dir.x) //which way it zooms after landing
+                spawn.zoomBullet(this.position.x + dir.x * (radius + 20), this.position.y + dir.y * (radius + 20), this.tier, side, this.zoomSpeed)
+                Matter.Body.setVelocity(mob[mob.length - 1], Vector.mult(dir, spawn.zoomBulletTier(this.tier).speed));
+            }
+        }
+        me.do = function () {
+            if (this.seePlayer.recall) this[o.healthBar]()
+            this.seePlayerCheck(); //plain line of sight at any range, no turning or vision cone, it fires on its own anyway
+            this.checkStatus();
+            if (this.isPhaseInvulnerable) {
+                this.invulnerableCount--
+                if (this.invulnerableCount < 0) {
+                    this.isInvulnerable = false
+                    this.damageReduction = this.startingDamageReduction
+                    this.fireRing()
+                }
+                this.drawPhaseOutline()
+            }
+            this.turn()
+            if (this.noseLength < 1.2) { //fires whether or not it sees the player
+                if (!this.isStunned) this.noseLength += this.fireFreq
+            } else {
+                this.fireNoses()
+                this.noseLength = 0
+            }
+            this.setNoses()
+        };
+    },
+    rigidShell(x, y, partsSpec, o = {}) { //glues several convex polygon mobs into one rigid body: 1+ vulnerable segments sharing health on the returned core, plus invulnerable armored segments with the white outline (and optional white fill)
+        //partsSpec: [{ verts: [{x, y}, ...], isVulnerable: true/false, fill?, stroke? }, ...]
+        //returns the primary vulnerable core with: shellParts, shellVulnerable, shellArmor, shellCenter, shellVel, facing, spin, coreHits, armorHits, stepShell(), placeParts(), layOut(), killShell()
+        if (spawn.rigidShellGlueEngine !== engine) { //right after each physics step, so the shell is drawn whole even when a hit pushed one part
+            spawn.rigidShellGlueEngine = engine
+            Matter.Events.on(engine, "afterUpdate", () => {
+                if (m.isTimeDilated) return
+                for (let i = 0; i < mob.length; i++) {
+                    if (mob[i].shellParts && mob[i].isShellLaidOut && mob[i].alive) {
+                        mob[i].poolMotion(true)
+                        mob[i].placeParts()
+                        mob[i].shellPooledCycle = simulation.cycle
+                    }
+                }
+            })
+        }
+        const angle0 = o.angle || 0
+        const density = o.density ?? 0.003
+        const frictionAir = o.frictionAir ?? 0.01
+        const armorFill = o.armorFill ?? "#fff"
+        const armorStroke = o.armorStroke ?? "transparent"
+        const armorOutlineWidth = o.armorOutlineWidth ?? 13
+        const vulnFill = o.fill ?? "rgb(255, 70, 100)"
+        const vulnStroke = o.stroke ?? "transparent"
+        const mask = o.mask ?? (cat.player | cat.bullet | cat.body | cat.map | cat.mob)
+        const shellGroup = Matter.Body.nextGroup(true) //negative group so shell parts ignore each other while colliding with everything else
+        const parts = partsSpec.map((spec) => {
+            const verts = Matter.Vertices.clockwiseSort(spec.verts)
+            const center = Matter.Vertices.centre(verts)
+            const rotCenter = angle0 ? Vector.rotate(center, angle0) : center
+            const rotVerts = angle0 ? verts.map(v => Vector.rotate(v, angle0)) : verts
+            const fill = spec.fill ?? (spec.isVulnerable ? vulnFill : armorFill)
+            mobs.spawn(x + rotCenter.x, y + rotCenter.y, 3, 20, fill)
+            const part = mob[mob.length - 1]
+            Matter.Body.setVertices(part, rotVerts)
+            Matter.Body.setDensity(part, density)
+            part.angle = part.anglePrev = angle0
+            part.shellShape = verts.map(v => ({ x: v.x - center.x, y: v.y - center.y })) //local outline around its own center at angle 0
+            part.shellRest = center //where its center sits in the shell at angle 0
+            part.shellVulnFill = spec.isVulnerable && spec.fill ? spec.fill : vulnFill
+            part.shellVulnStroke = spec.isVulnerable && spec.stroke ? spec.stroke : vulnStroke
+            part.shellArmorFill = !spec.isVulnerable && spec.fill ? spec.fill : armorFill
+            part.shellArmorStroke = !spec.isVulnerable && spec.stroke ? spec.stroke : armorStroke
+            part.isShellVulnerable = Boolean(spec.isVulnerable)
+            part.isShellArmored = !part.isShellVulnerable
+            part.flashCount = 0
+            part.radius = 0.75 * Math.max(...part.shellShape.map(v => Math.hypot(v.x, v.y)))
+            part.tier = o.tier ?? 1
+            part.stroke = spec.stroke ?? (spec.isVulnerable ? vulnStroke : armorStroke)
+            part.frictionAir = frictionAir
+            part.passesSlowBlocks = true //loose blocks (including any that spawn inside the shell) pass through without wedging in internal seams; fast thrown blocks still hit
+            part.collisionFilter.group = shellGroup
+            part.collisionFilter.mask = mask
+            return part
+        })
+        const me = parts.find(p => p.isShellVulnerable) || parts[0]
+        me.shellParts = parts
+        me.shellVulnerable = parts.filter(p => p.isShellVulnerable)
+        me.shellArmor = parts.filter(p => p.isShellArmored)
+        me.shellCenter = { x, y }
+        me.shellVel = { x: 0, y: 0 }
+        me.facing = angle0
+        me.spin = 0
+        me.isShellLaidOut = false
+        me.coreHits = 0 //hits on vulnerable segments since last do()
+        me.armorHits = 0 //hits on armored segments since last do()
+        me.isCheckingOwnStatus = false
+        const drawArmorOverlay = function () {
+            this.drawPhaseOutline(armorOutlineWidth) //the standard white outline that shows a part can't be hurt
+            if (this.flashCount > 0) { //a quick light outline shows the hit did nothing
+                this.flashCount--
+                ctx.beginPath()
+                ctx.moveTo(this.vertices[0].x, this.vertices[0].y)
+                for (let j = 1; j < this.vertices.length; j++) ctx.lineTo(this.vertices[j].x, this.vertices[j].y)
+                ctx.closePath()
+                ctx.lineWidth = 5
+                ctx.strokeStyle = "rgba(255,255,255,0.7)"
+                ctx.stroke()
+            }
+        }
+        const shellDeflectBullet = function (shot) { //bounce it off the face it came through, called from collisionChecks() in engine.js
+            const from = shot.positionPrev //where it was before this step, outside the armor
+            let face = null, faceDist = -Infinity
+            for (let j = 0; j < this.vertices.length; j++) {
+                const start = this.vertices[j]
+                const end = this.vertices[(j + 1) % this.vertices.length]
+                const along = Vector.normalise(Vector.sub(end, start))
+                let normal = { x: along.y, y: -along.x }
+                if (Vector.dot(normal, Vector.sub(this.position, start)) > 0) normal = Vector.neg(normal) //point it out of the part
+                const dist = Vector.dot(normal, Vector.sub(from, start))
+                if (dist > faceDist) {
+                    faceDist = dist
+                    face = normal
+                }
+            }
+            if (shot.isDrone) {
+                Matter.Body.setPosition(shot, from)
+                b.droneFlank(shot, face)
+            } else {
+                const vel = { x: shot.velocity.x, y: shot.velocity.y }
+                const into = Vector.dot(vel, face)
+                if (into < 0) {
+                    const bounce = Vector.mult(Vector.sub(vel, Vector.mult(face, 2 * into)), 0.7)
+                    Matter.Body.setPosition(shot, from)
+                    Matter.Body.setVelocity(shot, bounce)
+                    Matter.Body.setAngle(shot, Math.atan2(bounce.y, bounce.x))
+                }
+            }
+            me.armorHits++
+            this.flashCount = 6
+        }
+        const rawDamage = me.damage
+        me.applyShellStatus = function (fn) { //run a status applicator on me even while quadrant 0 is armored, still honoring temporary status immunity
+            const wasArmored = this.isPhaseInvulnerable
+            this.isPhaseInvulnerable = false
+            try {
+                return fn(this)
+            } finally {
+                this.isPhaseInvulnerable = wasArmored
+            }
+        }
+        me.applyShellDamage = function (dmg, isBypassShield, where, isCollision) {
+            return this.applyShellStatus(core => rawDamage.call(core, dmg, isBypassShield, where, isCollision))
+        }
+        me.damage = function (dmg, isBypassShield, where, isCollision) {
+            if (this.isShellArmored && !this.isCheckingOwnStatus) {
+                this.armorHits++
+                this.flashCount = 6
+                return
+            }
+            return this.applyShellDamage(dmg, isBypassShield, where, isCollision)
+        }
+        me.setPartVulnerable = function (part, isVulnerable) { //can toggle any part between vulnerable and armored at runtime
+            part.isShellVulnerable = Boolean(isVulnerable)
+            part.isShellArmored = !part.isShellVulnerable
+            part.isBadTarget = part.isShellArmored
+            part.fill = part.isShellVulnerable ? part.shellVulnFill : part.shellArmorFill
+            part.stroke = part.isShellVulnerable ? part.shellVulnStroke : part.shellArmorStroke
+            part.deflectBullet = part.isShellArmored ? shellDeflectBullet : undefined
+            if (part === this) part.isInvulnerable = part.isShellArmored
+            this.shellVulnerable = this.shellParts.filter(p => p.isShellVulnerable)
+            this.shellArmor = this.shellParts.filter(p => p.isShellArmored)
+        }
+        for (const part of parts) {
+            if (part !== me) {
+                part.shellCore = me
+                part.isDropPowerUp = false
+                part.leaveBody = false
+                part.damageScale = () => me.damageScale()
+                Object.defineProperties(part, {
+                    health: {
+                        configurable: true,
+                        enumerable: true,
+                        get() { return me.health },
+                        set(value) { if (!this.isShellArmored) me.health = value },
+                    },
+                    damageReduction: {
+                        configurable: true,
+                        enumerable: true,
+                        get() { return this.isShellArmored ? 0 : me.damageReduction },
+                        set() { },
+                    },
+                    isInvulnerable: {
+                        configurable: true,
+                        enumerable: true,
+                        get() { return this.isShellArmored || simulation.cycle < me.statusImmuneUntilCycle },
+                        set(value) { this.isPhaseInvulnerable = value },
+                    },
+                })
+                part.damage = function (dmg, isBypassShield, where, isCollision) {
+                    if (this.isShellArmored) {
+                        me.armorHits++
+                        this.flashCount = 6
+                        return
+                    }
+                    return me.applyShellDamage(dmg, isBypassShield, where, isCollision)
+                }
+                part.do = function () {
+                    this.checkStatus()
+                    if (this.isShellArmored) {
+                        drawArmorOverlay.call(this)
+                    } else if (simulation.cycle < me.statusImmuneUntilCycle) {
+                        this.drawPhaseOutline(armorOutlineWidth)
+                    }
+                }
+            }
+            me.setPartVulnerable(part, part.isShellVulnerable)
+        }
+        me.poolMotion = function (isMeasuringTurn) { //treat the living parts as one rigid body: center of mass, velocity, angle, and spin
+            const alive = this.shellParts.filter(p => p.alive)
+            let mass = 0, restX = 0, restY = 0, cx = 0, cy = 0, vx = 0, vy = 0
+            for (const p of alive) {
+                mass += p.mass
+                restX += p.mass * p.shellRest.x
+                restY += p.mass * p.shellRest.y
+                cx += p.mass * p.position.x
+                cy += p.mass * p.position.y
+                vx += p.mass * (p.position.x - p.positionPrev.x) //the real velocity, collisions change positionPrev but not .velocity
+                vy += p.mass * (p.position.y - p.positionPrev.y)
+            }
+            const rest = { x: restX / mass, y: restY / mass }
+            this.shellAlive = alive
+            this.shellRestCenter = rest
+            this.shellCom = { x: cx / mass, y: cy / mass }
+            this.shellVel = { x: vx / mass, y: vy / mass }
+            const offset = (p, cos, sin) => { //where a part's center sits from the center of mass
+                const lx = p.shellRest.x - rest.x
+                const ly = p.shellRest.y - rest.y
+                return { x: lx * cos - ly * sin, y: lx * sin + ly * cos }
+            }
+            if (isMeasuringTurn) {
+                let cos = Math.cos(this.facing), sin = Math.sin(this.facing), dot = 0, cross = 0
+                for (const p of alive) { //how far the parts turned from where they were put last cycle
+                    const q = offset(p, cos, sin)
+                    const dx = p.position.x - this.shellCom.x
+                    const dy = p.position.y - this.shellCom.y
+                    dot += p.mass * (q.x * dx + q.y * dy)
+                    cross += p.mass * (q.x * dy - q.y * dx)
+                }
+                this.facing += Math.atan2(cross, dot)
+                cos = Math.cos(this.facing)
+                sin = Math.sin(this.facing)
+                let momentum = 0, inertia = 0
+                for (const p of alive) { //spin is angular momentum over moment of inertia, so an off center hit turns it
+                    const r = offset(p, cos, sin)
+                    const pvx = p.position.x - p.positionPrev.x - this.shellVel.x
+                    const pvy = p.position.y - p.positionPrev.y - this.shellVel.y
+                    const ownInertia = Number.isFinite(p.inertia) ? p.inertia : 0
+                    momentum += p.mass * (r.x * pvy - r.y * pvx) + ownInertia * (p.angle - p.anglePrev)
+                    inertia += p.mass * (r.x * r.x + r.y * r.y) + ownInertia
+                }
+                this.spin = momentum / inertia
+            }
+            const cos = Math.cos(this.facing), sin = Math.sin(this.facing)
+            this.shellCenter = { x: this.shellCom.x - (rest.x * cos - rest.y * sin), y: this.shellCom.y - (rest.x * sin + rest.y * cos) }
+        }
+        me.placeParts = function () { //put every part back in the rigid shell, moving and spinning together
+            const cos = Math.cos(this.facing), sin = Math.sin(this.facing)
+            const rest = this.shellRestCenter
+            for (const p of this.shellAlive) {
+                const lx = p.shellRest.x - rest.x
+                const ly = p.shellRest.y - rest.y
+                const rx = lx * cos - ly * sin
+                const ry = lx * sin + ly * cos
+                Matter.Body.setPosition(p, { x: this.shellCom.x + rx, y: this.shellCom.y + ry })
+                Matter.Body.setAngle(p, this.facing)
+                Matter.Body.setVelocity(p, { x: this.shellVel.x - this.spin * ry, y: this.shellVel.y + this.spin * rx })
+                Matter.Body.setAngularVelocity(p, this.spin)
+            }
+            if (this.onPlaceParts) this.onPlaceParts(cos, sin)
+        }
+        me.layOut = function () { //on its first cycle, after a level flip might have mirrored it, rebuild the shell at its current orientation
+            const ref = this.shellParts.find(p => p !== this)
+            if (ref) {
+                const restAngle = Math.atan2(ref.shellRest.y - this.shellRest.y, ref.shellRest.x - this.shellRest.x)
+                const nowAngle = Math.atan2(ref.position.y - this.position.y, ref.position.x - this.position.x)
+                this.facing = nowAngle - restAngle
+            }
+            for (const p of this.shellParts) {
+                Matter.Body.setVertices(p, p.shellShape.map(v => Vector.rotate(v, this.facing)))
+                p.angle = p.anglePrev = this.facing
+            }
+            this.poolMotion(false)
+            this.spin = 0
+            this.placeParts()
+            if (this.onLayOut) this.onLayOut(Math.cos(this.facing), Math.sin(this.facing))
+            this.isShellLaidOut = true
+        }
+        me.stepShell = function () { //call at the start of me.do()
+            if (!this.isShellLaidOut) this.layOut()
+            this.isCheckingOwnStatus = true
+            this.checkStatus()
+            this.isCheckingOwnStatus = false
+            if (this.isShellArmored) drawArmorOverlay.call(this)
+            if (this.shellPooledCycle !== simulation.cycle) this.poolMotion(true)
+        }
+        me.killShell = function () { //call from me.onDeath() to clean up every other part of the shell
+            for (const part of this.shellParts) if (part !== this && part.alive) part.death()
+        }
+        return me
+    },
+    stingrayBoss(x, y, radius = 70) { //a 7-sided shell of 7 triangles with a whipping tail, only the back one can be hurt, it drifts fast toward you with low friction, and turns its back away after a hit
+        spawn.stingrayBossSetup(x, y, radius, { tier: 1, coreColor: "rgb(255, 70, 100)", healthBar: "healthBar1", density: 0.003, damageReduction: 0.051, turnCycles: 83, accel: 0.07, tailCols: 5 })
+    },
+    stingrayBoss3(x, y, radius = 80) { //turns faster, accelerates faster, and has a double-length tail
+        spawn.stingrayBossSetup(x, y, radius, { tier: 3, coreColor: "rgb(215, 95, 215)", healthBar: "healthBar3", density: 0.003, damageReduction: 0.09, turnCycles: 32, accel: 0.08, tailCols: 10 })
+    },
+    stingrayBossSetup(x, y, s, o) { //shared by stingrayBoss and stingrayBoss3, s sets the overall scale
+        const R = 1.25 * s //outer radius, keeps roughly the same exterior size as before
+        const coreHalfAngle = Math.PI / 4 //90 degree vulnerable wedge at the back (-x)
+        const armorCount = 6 //6 invulnerable facets + 1 vulnerable facet = 7 outer sides, all meeting at the center
+        const armorStep = (2 * Math.PI - 2 * coreHalfAngle) / armorCount
+        const pointAt = (r, angle) => ({ x: r * Math.cos(angle), y: r * Math.sin(angle) })
+        const partsSpec = [ //outlines around the center when it faces angle 0, the armored prow points at +x and the core sits flush at the back
+            { verts: [{ x: 0, y: 0 }, pointAt(R, Math.PI - coreHalfAngle), pointAt(R, Math.PI + coreHalfAngle)], isVulnerable: true },
+        ]
+        for (let i = 0; i < armorCount; i++) {
+            const a0 = -Math.PI + coreHalfAngle + i * armorStep
+            const a1 = a0 + armorStep
+            partsSpec.push({ verts: [{ x: 0, y: 0 }, pointAt(R, a0), pointAt(R, a1)], isVulnerable: false })
+        }
+        const me = spawn.rigidShell(x, y, partsSpec, { tier: o.tier, fill: o.coreColor, density: o.density, frictionAir: 0.003 })
+        me.isBoss = true
+        me.damageReduction = o.damageReduction
+        me.memory = 240
+        me.flipTarget = null //the angle it's turning to after a hit on its core
+        me.flipEndCycle = 0
+        const accel = o.accel * spawn.fasterBoss(1.2)
+        const turnRate = 1.25 * Math.PI / o.turnCycles //top spin, with speeding up and easing in, a half turn takes about turnCycles
+        const turnAccel = turnRate / (0.08 * o.turnCycles)
+        const turnEase = 2 * turnRate //spin per radian left to turn, so it eases in over the last half radian
+        const passiveSpin = (2 * Math.PI) / 480 //gentle constant torque, ~1 full rotation every 8 seconds when undisturbed
+        //double-wide cross-braced invulnerable tail attached to two wide points on the armored prow, resists bending and whips around when the boss spins 180 degrees
+        const tailCols = o.tailCols
+        const tailRows = 2
+        const tailSpacing = 0.55 * s
+        const anchorY = 0.85 * tailSpacing //wide offset on the two front prow faces so the base acts like a braced truss instead of a hinge
+        const anchorX = R - anchorY * (Math.SQRT2 - 1) //exact point on the 45-degree prow edge
+        const tail = []
+        for (let row = 0; row < tailRows; row++) {
+            const ly = (row - 0.5) * tailSpacing
+            for (let col = 0; col < tailCols; col++) {
+                const r = (0.23 - 0.08 * (col / (tailCols - 1))) * s
+                const lx = R + (col + 0.45) * tailSpacing
+                mobs.spawn(x + lx, y + ly, 6, r, "#fff")
+                const seg = mob[mob.length - 1]
+                Matter.Body.setDensity(seg, 0.0003)
+                seg.tier = o.tier
+                seg.isInvulnerable = true
+                seg.damageReduction = 0
+                seg.isBadTarget = true
+                seg.isDropPowerUp = false
+                seg.leaveBody = false
+                seg.stroke = "transparent"
+                seg.frictionAir = 0.02
+                seg.passesSlowBlocks = true //loose blocks don't snag the tail, fast thrown blocks still hit
+                seg.collisionFilter.group = me.collisionFilter.group //avoid internal tail-vs-shell seam collisions that can torque the boss; onPlaceParts() keeps the tail outside the shell
+                seg.collisionFilter.mask = cat.player | cat.bullet | cat.body | cat.mob | cat.map
+                seg.damageScale = () => 0.4 * me.damageScale()
+                seg.tailLx = lx
+                seg.tailLy = ly
+                seg.do = function () {
+                    this.checkStatus()
+                    this.drawPhaseOutline(7)
+                }
+                tail.push(seg)
+            }
+        }
+        const linkTail = (a, b, stiffness) => {
+            consBB[consBB.length] = Constraint.create({ bodyA: tail[a], bodyB: tail[b], stiffness, damping: 0.03 })
+            Composite.add(engine.world, consBB[consBB.length - 1])
+        }
+        for (let row = 0; row < tailRows; row++) {
+            for (let col = 0; col < tailCols; col++) {
+                const i = row * tailCols + col
+                const stiff = 1.9 - 0.8 * (col / (tailCols - 1)) //stiffer near the thicker base, more flexible toward the tip
+                if (col < tailCols - 1) linkTail(i, i + 1, 0.25 * stiff)
+                if (row < tailRows - 1) linkTail(i, i + tailCols, 0.25 * stiff)
+                if (row < tailRows - 1 && col < tailCols - 1) linkTail(i, i + tailCols + 1, 0.08 * stiff)
+                if (row < tailRows - 1 && col > 0) linkTail(i, i + tailCols - 1, 0.08 * stiff)
+                if (col < tailCols - 2) linkTail(i, i + 2, 0.12 * stiff)
+            }
+        }
+        me.tailAnchors = []
+        const addTailAnchor = (lx, ly, bodyB, stiffness) => {
+            const length = Math.hypot(bodyB.tailLx - lx, bodyB.tailLy - ly)
+            const c = Constraint.create({ pointA: { x: x + lx, y: y + ly }, bodyB, stiffness, damping: 0.05, length })
+            cons[cons.length] = c
+            Composite.add(engine.world, c)
+            me.tailAnchors.push({ c, lx, ly })
+        }
+        const topRoot = tail[0], botRoot = tail[tailCols]
+        addTailAnchor(anchorX, -anchorY, topRoot, 0.6)
+        addTailAnchor(anchorX, anchorY, botRoot, 0.6)
+        addTailAnchor(anchorX, -anchorY, botRoot, 0.26)
+        addTailAnchor(anchorX, anchorY, topRoot, 0.26)
+        addTailAnchor(anchorX, -anchorY, tail[1], 0.22)
+        addTailAnchor(anchorX, anchorY, tail[tailCols + 1], 0.22)
+        me.stingrayTail = tail
+        me.onPlaceParts = function (cos, sin) {
+            for (const a of this.tailAnchors) {
+                a.c.pointA.x = this.shellCenter.x + a.lx * cos - a.ly * sin
+                a.c.pointA.y = this.shellCenter.y + a.lx * sin + a.ly * cos
+            }
+            //keep every tail segment outside the shell radius so a wall pinch can never trap the tail inside
+            const cx = this.shellCenter.x, cy = this.shellCenter.y
+            for (const seg of this.stingrayTail) {
+                if (!seg.alive) continue
+                const dx = seg.position.x - cx
+                const dy = seg.position.y - cy
+                const dist = Math.hypot(dx, dy)
+                const minDist = R + seg.radius + 2
+                if (dist < minDist) {
+                    const nx = dist > 1 ? dx / dist : cos
+                    const ny = dist > 1 ? dy / dist : sin
+                    Matter.Body.setPosition(seg, { x: cx + nx * minDist, y: cy + ny * minDist })
+                    const inward = seg.velocity.x * nx + seg.velocity.y * ny
+                    if (inward < 0) Matter.Body.setVelocity(seg, { x: seg.velocity.x - inward * nx, y: seg.velocity.y - inward * ny })
+                }
+            }
+        }
+        me.onLayOut = function (cos, sin) {
+            for (const seg of this.stingrayTail) {
+                Matter.Body.setPosition(seg, { x: this.shellCenter.x + seg.tailLx * cos - seg.tailLy * sin, y: this.shellCenter.y + seg.tailLx * sin + seg.tailLy * cos })
+                Matter.Body.setVelocity(seg, { x: 0, y: 0 })
+            }
+        }
+        me.onDamage = function () {
+            if (!this.isCheckingOwnStatus) this.coreHits++ //damage over time from its own status effects has no direction
+        };
+        me.onDeath = function () {
+            powerUps.spawnBossPowerUp(this.shellCenter.x, this.shellCenter.y)
+            this.killShell()
+            for (const seg of this.stingrayTail) if (seg.alive) seg.death()
+            for (const a of this.tailAnchors) {
+                Composite.remove(engine.world, a.c)
+                const idx = cons.indexOf(a.c)
+                if (idx !== -1) cons.splice(idx, 1)
+            }
+        };
+        me.do = function () {
+            this.stepShell()
+            this.seePlayerByHistory(60);
+            if (this.seePlayer.recall) this[o.healthBar].call({ position: this.shellCenter, radius: 0.9 * R, health: this.health })
+            //a hit on the core alone came from one direction, so it turns its back away, explosions and other area damage hit the armor too
+            if (this.coreHits && !this.armorHits && this.flipTarget === null) {
+                this.flipTarget = this.facing + (this.spin < 0 ? -Math.PI : Math.PI) //keeps turning the way it already spins
+                this.flipEndCycle = simulation.cycle + 2 * o.turnCycles
+            }
+            this.coreHits = 0
+            this.armorHits = 0
+
+            const vel = this.shellVel
+            let turnBy = null //how far to turn, null lets its spin die down
+            if (this.flipTarget !== null) {
+                turnBy = this.flipTarget - this.facing
+                if ((Math.abs(turnBy) < 0.05 && Math.abs(this.spin) < 0.01) || simulation.cycle > this.flipEndCycle) this.flipTarget = null
+            }
+            if (this.isStunned) {
+                turnBy = null
+            } else if (this.seePlayer.recall) { //constant attraction with low air friction, so it builds speed and overshoots in wide arcs
+                const dir = Vector.normalise(Vector.sub(this.seePlayer.position, this.shellCenter))
+                const push = accel * (this.isSlowed ? 0.5 : 1)
+                vel.x += dir.x * push
+                vel.y += dir.y * push
+            }
+            if (this.isSlowed) {
+                vel.x *= 0.94
+                vel.y *= 0.94
+            }
+            if (turnBy === null) {
+                this.spin = this.spin * 0.96 + (this.isStunned ? 0 : 0.04 * passiveSpin) //gentle passive torque while damping out knocked spins
+            } else { //torque toward the angle it wants, limited, so hits still knock it around
+                const want = Math.max(-turnRate, Math.min(turnRate, turnBy * turnEase))
+                this.spin += Math.max(-turnAccel, Math.min(turnAccel, want - this.spin))
+            }
+            if (this.isSlowed) this.spin *= 0.9
+            this.placeParts()
+        };
+    },
+    zoomBulletTiers: [ //everything about a zoomBullet comes from its tier, so anything can fire them, speed is how fast to fire it, zoomSpeed is how fast it zooms along the map, and it zooms for a random time between minLife and maxLife cycles
+        null, //tier 0 uses tier 1
+        { color: "rgb(255, 160, 60)", radius: 11, speed: 13, zoomSpeed: 2, minLife: 300, maxLife: 900 }, //5 to 15 seconds
+        { color: "rgb(255, 110, 0)", radius: 12, speed: 15, zoomSpeed: 3, minLife: 600, maxLife: 1500 }, //10 to 25 seconds
+        { color: "rgb(230, 30, 60)", radius: 12, speed: 17, zoomSpeed: 5, minLife: 1080, maxLife: 1680 }, //18 to 28 seconds
+        { color: "rgb(255, 0, 90)", radius: 13, speed: 19, zoomSpeed: 6, minLife: 1500, maxLife: 1800 }, //25 to 30 seconds
+        { color: "rgba(255,40,120,1)", radius: 14, speed: 21, zoomSpeed: 7, minLife: 1800, maxLife: 2100 }, //30 to 35 seconds, the T5 color
+    ],
+    zoomBulletTier(tier) { //the zoomBulletTiers entry for a tier, clamped to 1 through 5
+        return spawn.zoomBulletTiers[Math.min(5, Math.max(1, Math.round(tier) || 1))]
+    },
+    zoomBullet(x, y, tier = 1, side = 1, zoomSpeed = spawn.zoomBulletTier(tier).zoomSpeed) { //a mob bullet that flies nearly straight until it touches the map, then zooms along the map's edge like a zoomer, the way it was going, side is 1 for right and -1 for left, its look, zoom speed, and lifespan come from its tier, pass zoomSpeed to change it, set its velocity after spawning, spawn.zoomBulletTier(tier).speed is the usual
+        const t = spawn.zoomBulletTier(tier)
+        const sides = 6
+        mobs.spawn(x, y, sides, t.radius, t.color);
+        const me = mob[mob.length - 1];
+        me.tier = tier
+        me.stroke = "transparent";
+        me.onHit = function () {
+            this.explode(this.mass * 15);
+        };
+        Matter.Body.setDensity(me, 0.00004); //normal is 0.001
+        me.timeLeft = 400;
+        me.g = 0.0004; //a quarter of what it was, so it flies nearly straight but even zoomerBoss4's straight up shots come back down before timeLeft runs out
+        me.frictionAir = 0;
+        me.restitution = 0;
+        me.leaveBody = false;
+        me.isDropPowerUp = false;
+        me.isBadTarget = true;
+        me.isMobBullet = true;
+        me.collisionFilter.category = cat.mobBullet;
+        me.collisionFilter.mask = cat.player | cat.map | cat.bullet;
+        me.surfaceOffset = t.radius * Math.cos(Math.PI / sides);
+        me.lastVelocity = { x: 0, y: 0 } //from the cycle before it lands, before the map changes it
+        me.zoomSide = side //1 to zoom right after landing, -1 for left
+        me.smoothNormal = { x: 0, y: -1 };
+        me.follower = null;
+        me.fall = function () {
+            this.timeLimit();
+            if (!this.alive) return
+            this.checkStatus();
+            this.gravity();
+            if (this.velocity.y > 25) Matter.Body.setVelocity(this, { x: this.velocity.x, y: 25 }) //top falling speed, so long falls can't pass through thin platforms
+            if (Matter.Query.collides(this, map).length > 0) {
+                const follower = level.mapEdgeFollower(this.position.x, this.position.y, 1)
+                if (follower.body) {
+                    //step along the edge to see which way the follower goes, and turn it around if that's against the way the bullet was going
+                    const start = { x: follower.position.x, y: follower.position.y }
+                    follower.travel(2)
+                    if ((this.lastVelocity.x + 0.1 * this.zoomSide) * (follower.position.x - start.x) + this.lastVelocity.y * (follower.position.y - start.y) < 0) {
+                        follower.reverse()
+                        follower.travel(2)
+                    }
+                    this.follower = follower
+                    this.smoothNormal.x = follower.normal.x
+                    this.smoothNormal.y = follower.normal.y
+                    this.collisionFilter.mask &= ~cat.map
+                    this.timeLeft = Math.floor(t.minLife + (t.maxLife - t.minLife) * Math.random()) //a random lifespan, so they don't all vanish at once
+                    this.do = this.zoom
+                    return
+                }
+            }
+            this.lastVelocity.x = this.velocity.x
+            this.lastVelocity.y = this.velocity.y
+        };
+        me.zoom = function () {
+            this.timeLimit();
+            if (!this.alive) return
+            this.checkStatus();
+            if (!this.follower.body || !map.includes(this.follower.body)) { //the map piece it was on is gone
+                this.collisionFilter.mask |= cat.map
+                this.follower = null
+                this.do = this.fall
+                return
+            }
+            const speedScale = this.isStunned ? 0 : (this.isSlowed ? 0.4 : 1);
+            if (speedScale === 0) {
+                Matter.Body.setVelocity(this, { x: 0, y: 0 });
+                return
+            }
+            const step = zoomSpeed * spawn.fasterMobs(1.2) * speedScale //like zoomers, so the faster mobs option works the same whatever fired it
+            this.follower.travel(step);
+            const blend = 0.35;
+            const nx = this.smoothNormal.x + (this.follower.normal.x - this.smoothNormal.x) * blend;
+            const ny = this.smoothNormal.y + (this.follower.normal.y - this.smoothNormal.y) * blend;
+            const nlen = Math.hypot(nx, ny);
+            if (nlen > 0.01) {
+                this.smoothNormal.x = nx / nlen;
+                this.smoothNormal.y = ny / nlen;
+            } else {
+                this.smoothNormal.x = this.follower.normal.x;
+                this.smoothNormal.y = this.follower.normal.y;
+            }
+            const targetX = this.follower.position.x + this.smoothNormal.x * this.surfaceOffset;
+            const targetY = this.follower.position.y + this.smoothNormal.y * this.surfaceOffset;
+            Matter.Body.setVelocity(this, { x: targetX - this.position.x, y: targetY - this.position.y });
+            Matter.Body.setPosition(this, { x: targetX, y: targetY });
+            Matter.Body.setAngle(this, this.angle + (step * this.follower.direction) / this.surfaceOffset);
+        };
+        me.do = me.fall;
+    },
     bullet(x, y, tier, radius = 9, sides = 0) {
         //bullets
         mobs.spawn(x, y, sides, radius, "rgb(255,0,0)");
@@ -14676,9 +15372,20 @@ for (const name of new Set([...spawn.fullPickList, ...spawn.tier.flat()])) {
 }
 //each mob remembers the spawn function that made it, the innermost one when a spawn function calls another, so the death summary can name what killed the player, see mobs.spawn() and m.death()
 const spawnMaking = [] //the names of the spawn functions running right now
+const spawnNonMobHelpers = new Set([ //geometry, constraint, scaling, and internal setup helpers that shouldn't be wrapped or overwrite a boss's name
+    "dmgToPlayerByLevelsCleared", "mobDmgTakenByLevelsCleared", "setMobTypeSpawnOrder", "fasterMobs", "fasterBoss",
+    "tier5Mob", "usesFullMobPool", "levelMobPool", "groupTier", "setSpawnList", "isPacifistStarters", "randomizeSpawnList",
+    "afterDelay", "springLegs", "fixInPlace", "removeBlock", "iceZone", "spawnChance", "allowedPickList", "nextAllowedBoss",
+    "higherTierMobPick", "winRun", "blockBossSetup", "connectSoftGrid", "softBossGrid", "softSegmentAwareness", "wormSetup",
+    "softSegmentDeath", "setupZoomer", "spiderLegSync", "tendrilSetup", "hydraSetup", "snakeSetup", "zoomerBossSetup",
+    "rigidShell", "stingrayBossSetup", "zoomBulletTier", "shieldCycleSetup", "constrainAllMobCombos", "constrain2AdjacentMobs",
+    "constraintPB", "constraintBB", "wireHead", "wireKnee", "wireKneeLeft", "wireFoot", "wireFootLeft", "boost", "blockDoor",
+    "debris", "bodyRect", "bodyVertex", "mapRect", "mapVertex", "bodyRectCornerVector", "bodyRectCorner", "mapRectNow",
+    "mapVertexNow", "spawnBuilding", "spawnStairs",
+])
 for (const name of Object.keys(spawn)) {
     const make = spawn[name]
-    if (typeof make !== "function") continue
+    if (typeof make !== "function" || spawnNonMobHelpers.has(name)) continue
     spawn[name] = function () {
         spawnMaking.push(name)
         try {

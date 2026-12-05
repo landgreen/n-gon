@@ -156,7 +156,7 @@ const saveGame = {
     // taking a save
     // ****************************************************************************************************
     runtimeState() { //saved in full: these objects are rebuilt, not reset from the plain-data baseline
-        const held = m.holdingTarget
+        const held = m.holdingConstraint ? null : m.holdingTarget
         return {
             playerScale: tech.isScaleInvariance ? player.scale : null,
             pendingActions: saveGame.copy(simulation.pendingActions || []),
@@ -228,7 +228,7 @@ const saveGame = {
             powerUps: saveGame.nestedProps(powerUps, ["orb", "difficulty", "decks", "deckCursors"]), //difficulty values are recalculated from the options; decks/cursors live in save.rng
             mobs: saveGame.props(mobs),
             level: saveGame.props(level, ["defaultConstraints", "isUsingLocalSeed", "isBuildingLevel"]),
-            spawn: saveGame.props(spawn, ["defaultLists"]),
+            spawn: saveGame.props(spawn, ["defaultLists", "penroseSyncInstalled", "penroseGroups", "penroseSyncEngine", "isRigidShellGlueOn", "rigidShellGlueEngine"]),
             lore: saveGame.props(lore),
             runtime: saveGame.runtimeState(),
         }
@@ -409,18 +409,19 @@ const saveGame = {
         const applyByName = (list, group, exclude = []) => { for (const item of list) { saveGame.assign(item, base[group][item.name], exclude); saveGame.assign(item, state[group][item.name], exclude) } }
         apply(tech, "tech", ["wire"])
         applyByName(tech.tech, "techEntries", ["keyListener"]) //keep rebuilt event listeners, including when older saves contain null
-        apply(m, "m", ["eigen", "plasmaBall", "holdingTarget", "fieldEvent"]) //keep the key listener setField just added, so the next setField can remove it
+        apply(m, "m", ["eigen", "plasmaBall", "holdingTarget", "holdingConstraint", "fieldEvent"]) //keep the key listener setField just added, so the next setField can remove it
         applyByName(m.fieldUpgrades, "fields", ["collider"]) //keep the physics body rebuilt by setField, including when older saves contain collider: null
         applyByName(b.guns, "guns")
         apply(b, "b")
         apply(powerUps, "powerUps")
         apply(mobs, "mobs")
-        apply(spawn, "spawn")
+        apply(spawn, "spawn", ["penroseSyncInstalled", "penroseGroups", "penroseSyncEngine", "isRigidShellGlueOn", "rigidShellGlueEngine"]) //keep live engine listeners and active groups, including when older saves contain them
         apply(level, "level")
         apply(lore, "lore")
         //rebuilding tech can fire shots, like booby trap's mine; discard them before clearMap can refund ammo
         b.clearProjectiles()
         //rebuilding tech like eigenstate can hand the player a block; only the saved held block comes back, in clearMap
+        m.releaseHoldingConstraint?.()
         m.isHolding = false
         m.holdingTarget = null
         m.definePlayerMass()

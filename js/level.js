@@ -3,7 +3,7 @@ let body = []; //non static bodies
 let map = []; //all static bodies
 let cons = []; //all constraints between a point and a body
 let consBB = []; //all constraints between two bodies
-let composite = [] //rotors and other map elements that don't fit 
+let composite = [] //rotors and other map elements that don't fit
 const moreLevels = {} //populated on demand by level2.js
 const level = {
     fallMode: "",
@@ -42,7 +42,7 @@ const level = {
                 // tech.duplicateChance += 1
                 // powerUps.setPowerUpMode(); //needed after adjusting duplication chance
                 // simulation.isHorizontalFlipped = false
-                // level.levelsCleared = 13
+                level.levelsCleared = 6
                 // level.updateDifficulty()
                 // simulation.isCheating = true
                 // tech.giveTech("performance")
@@ -50,7 +50,7 @@ const level = {
                 powerUps.research.changeRerolls(100000)
                 // tech.addJunkTechToPool(0.5)
                 // m.couplingChange(100)
-                //1 standing wave  2 perfect diamagnetism  3 negative mass  4 molecular assembler  5 plasma torch 
+                //1 standing wave  2 perfect diamagnetism  3 negative mass  4 molecular assembler  5 plasma torch
                 // 6 time dilation  7 metamaterial cloaking  8 pilot wave  9 wormhole 10 grappling hook 11 portal
                 m.setField(0)
                 // m.setField(2)
@@ -65,71 +65,25 @@ const level = {
 
                 // 0 nail gun  1 shotgun  2 super balls 3 wave 4 missiles 5 grenades  6 spores
                 // 7 drones  8 foam  9 harpoon  10 mine  11 laser 12 sword
-                // b.giveGuns(0)
                 b.giveGuns(0)
-                // b.giveGuns(11)
-                // b.giveGuns(1)
-                // b.giveGuns(8)
+                b.guns[b.inventory[0]].ammo = 1000000 //test the autopilot's block throws
+
                 // tech.giveTech("aerosol")
-                // b.guns[b.inventory[0]].ammo = 0 //test the autopilot's block throws
+                tech.giveTech("needle gun")
                 // tech.addJunkTechToPool(0.5)
-                // tech.giveTech("laminar flow")
-                // tech.giveTech("ray")
-                // tech.giveTech("electric potential")
-                // tech.giveTech("eddy current")
-                // tech.giveTech("flanking")
-                // tech.giveTech("autopilot")
-                // tech.giveTech("recursion")
-                // tech.giveTech("instanton")
-                // for (let i = 0; i < 3; i++) tech.giveTech("anti-shear topology")
-                // for (let i = 0; i < 3; i++) tech.giveTech("plasma jet")
-                // for (let i = 0; i < 1; i++) tech.giveTech("Maxwells demon")
-                // for (let i = 0; i < 1; i++) tech.giveTech("plasma ball")
-                // tech.giveTech("plasma ring")
+                tech.giveTech("stress concentration")
                 // for (let i = 0; i < 3; i++) tech.giveTech("nail-bot")
                 // level.constraint.find(c => c.description === "slow bots").effect()
                 // for (let i = 0; i < 1; ++i) tech.giveTech("optical resonator")
-                // for (let i = 0; i < 3; ++i) tech.giveTech("Meissner effect")
-                // for (let i = 0; i < 1; ++i) tech.giveTech("ray")
-                // for (let i = 0; i < 1; ++i) tech.giveTech("Hall effect")
-                // for (let i = 0; i < 1; ++i) tech.giveTech("Hawking radiation")
-                // for (let i = 0; i < 9; ++i) tech.giveTech("impulse")
-                // for (let i = 0; i < 1; ++i) tech.giveTech("fatigue")
-                // for (let i = 0; i < 1; ++i) tech.giveTech("pulse")
-                // for (let i = 0; i < 1; i++) tech.giveTech("photonic crystal")
-                // for (let i = 0; i < 1; i++) tech.giveTech("needle gun")
                 // tech.giveTech("delamination")
-                // tech.giveTech("electromagnetic induction")
-                // tech.giveTech("primary cell")
-                // tech.giveTech("specular reflection")
-                // tech.giveTech("optical cavity")
-                // for (let i = 0; i < 1; i++) tech.giveTech("siphonaptera")
-                // for (let i = 0; i < 1; i++) tech.giveTech("nematodes")
-                // for (let i = 0; i < 1; i++) tech.giveTech("shotgun shell") //swap between fleas and worms when paused
-                // tech.giveTech("beam splitter")
-                // tech.giveTech("Einstein-Rosen bridge")
-                // tech.giveTech("quantum foam")
-                // tech.giveTech("nitinol")
-                // tech.giveTech("optimization") //swap skins when paused
-                // tech.giveTech("outlier")
-                // tech.giveTech("maul")
-                // tech.giveTech("alternator")
-                // for (let i = 0; i < 3; i++) tech.giveTech("smelting")
-                // tech.giveTech("many-worlds") //alternate reality at the start of each level
-                // tech.giveTech("localization") //choose what doesn't change in an alternate reality when paused
                 // tech.giveTech("quantum immortality")
                 // tech.giveTech("self-locating uncertainty") //dying rewinds to the checkpoint, so clear the first level before testing it
-                // for (let i = 0; i < 1; ++i) tech.giveTech("incendiary ammunition")
-                // for (let i = 0; i < 2; i++) tech.giveTech("foam-bot")
-                // for (let i = 0; i < 1; i++) tech.giveTech("uncertainty principle")
-                // spawn.bodyRect(575, -700, 150, 150);  //block mob line of site on testing
-                // level.levelsCleared = 2
+
                 // simulation.isHorizontalFlipped = true
                 // localSettings.levelsClearedLastGame = 5 //triggers tech to spawn on initial level
-                // level.load("diamagnetism")
-                // level.load("vault")
                 // level.load("initial")
                 level.maps.testing()
+
                 // spawn.starter(870, -60, 42)
 
                 // powerUps.spawn(-115, -433, "difficulty", false);
@@ -138,38 +92,12 @@ const level = {
                 // spawn.nodeGroup(1300, -200, 'starter');
                 // for (let i = 0; i < 1; i++) spawn.mantisBoss(1300 + 10 * i, -400)
                 // for (let i = 0; i < 1; i++) spawn.roundwormBoss(1300 + 200 * i, -200, 100)
-                // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
-                // spawn.jellyBoss4(1300, -500)
-                // spawn.spinner5(1500, -300)
-                // spawn.focuser5(1800, -400)
-                // spawn.pulsar5(2100, -400)
-                // spawn.slicer5(2400, -400)
-                // spawn.jellyBoss4(1300, -500)
-                // spawn.floodFillBoss(3300, -700)
-                // spawn.jellyBoss(1300, -500)
-                // spawn.stentorBoss(3300, -500)
-                // spawn.penroseBoss(1300, -500)
-                // spawn.penroseBoss2(1300, -500)
-                // spawn.penroseBoss4(1300, -500)
-                // spawn.stentorBoss3(3300, -500)
-                spawn.zoomer(1300, -2000)
-                // spawn.zoomer3(1600, -400)
+                for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
 
-                // Isolated showcase #11: commotion glance (alertNearByMobs) & checking your last spot (lostPlayer)
-                // spawn.mapRect(5950, -320, 40, 320) //peek over to wake #1, then duck back behind cover
-                // spawn.shooter(5700, -240) //#1: wake it (or one-shot snipe it)
-                // spawn.shooter(5300, -240) //#2 (400px away, inner ring): glances at #1 while counting down to wake
-                // spawn.shooter(4850, -240) //#3 (850px away, outer ring): glances at commotion without auto-aggroing
-                // for (let i = 0; i < 1; i++) spawn.shieldingBoss(2300 + 200 * i, -200)
-                // Matter.Body.setPosition(player, { x: -27000, y: -400 });
-                // m.storeTech() //sets entanglement
-                // for (let i = 0; i < 10; ++i) powerUps.directSpawn(m.pos.x + 3000 * Math.random(), m.pos.y + 50 * Math.random(), "ammo");
-                // for (let i = 0; i < 30; ++i) powerUps.directSpawn(m.pos.x + 450 + 150 * Math.random(), m.pos.y + 150 * Math.random(), "coupling");
-                // for (let i = 0; i < 100; i++) powerUps.spawn(player.position.x + Math.random() * 50, player.position.y - Math.random() * 50, "coupling", false);
-                // level.constraint[0].effect()  // turn this off first ->  seededShuffle(level.constraint)
-                // level.constraint.find(c => c.description === "mobs reproduce").effect()
+                // spawn.laserLayerBoss(2300, -500)
+                // spawn.stingrayBoss(1300, -500)
+                // spawn.stingrayBoss3(1300, -500)
                 // level.constraint.find(c => c.description === "mobs regenerate").effect()
-
                 // level.defaultZoom = 600 //zoom in close
                 // simulation.zoomTransition(level.defaultZoom)
 
@@ -545,17 +473,25 @@ const level = {
             level.isBuildingLevel = wasBuilding
         }
     },
-    withSeed(seedText, build) { //run build() with seedRng, Math.seed, and Math.random seeded by seedText so training maps match seedRng.inspect()
+    withSeed(seedText, build, { restore = false } = {}) { //run build() with seedRng, Math.seed, and Math.random seeded by seedText; training/editor maps keep the new seedRng state for drafts unless restore: true is passed (mid-run levels use withLevelSeed())
         const isSeeded = typeof seedText === "string" && seedText !== ""
         if (!isSeeded) return build(false)
         const random = Math.random
         const savedSeed = Math.seed
         const savedInitialSeed = Math.initialSeed
+        const savedRng = restore && typeof seedRng !== "undefined" ? seedRng.state() : null
+        const savedSpawn = restore ? {
+            tier: spawn.tier.map(list => list.slice()),
+            bossTier: spawn.bossTier.map(list => list.slice()),
+            bossTierIndex: spawn.bossTierIndex.slice(),
+            pickList: spawn.pickList.slice(),
+            fullPickList: spawn.fullPickList.slice(),
+        } : null
         const keepInitialSeed = typeof levelEditor !== "undefined" && levelEditor.isActive
         const wasLocalSeed = level.isUsingLocalSeed
         if (typeof seedRng !== "undefined") {
             seedRng.init(seedText)
-            if (keepInitialSeed) Math.initialSeed = savedInitialSeed
+            if (keepInitialSeed || restore) Math.initialSeed = savedInitialSeed
             if (typeof b !== "undefined" && b.guns) for (let i = 0; i < b.guns.length; i++) b.guns[i].isRecentlyShown = false
             if (typeof m !== "undefined" && m.fieldUpgrades) for (let i = 0; i < m.fieldUpgrades.length; i++) m.fieldUpgrades[i].isRecentlyShown = false
             if (typeof tech !== "undefined" && tech.tech) for (let i = 0; i < tech.tech.length; i++) tech.tech[i].isRecentlyShown = false
@@ -582,6 +518,14 @@ const level = {
             Math.random = random
             Math.seed = savedSeed
             level.isUsingLocalSeed = wasLocalSeed
+            if (savedRng) seedRng.restore(savedRng)
+            if (savedSpawn) {
+                savedSpawn.tier.forEach((list, i) => spawn.tier[i].splice(0, Infinity, ...list))
+                savedSpawn.bossTier.forEach((list, i) => spawn.bossTier[i].splice(0, Infinity, ...list))
+                spawn.bossTierIndex = savedSpawn.bossTierIndex
+                spawn.pickList = savedSpawn.pickList
+                spawn.fullPickList = savedSpawn.fullPickList
+            }
         }
     },
     communityTrainingLoadout(name, random = null) { //each community training level starts fresh: its own loadout, or a random gun with 3x ammo, random picks it for a seeded map
@@ -902,7 +846,7 @@ const level = {
                         ctx.beginPath()
                         const a = this.count > 280 ? Math.min((300 - this.count) * 0.05, 1) : Math.min(this.count / 20, 1)
                         // ctx.strokeStyle = "#444"
-                        // ctx.lineWidth = 6 
+                        // ctx.lineWidth = 6
                         // ctx.stroke(simulation.draw.font.word)
                         ctx.strokeStyle = `rgba(255, 83, 177,${a})`
                         ctx.lineWidth = 3  //Math.min(3, (360 - this.count) * 0.01)  //Math.floor(4 + 2 * Math.sin(simulation.cycle * 0.13));
@@ -1004,6 +948,10 @@ const level = {
                         }
                         for (let i = body.length - 1; i >= 0; i--) {
                             const block = body[i];
+                            if (b.isMineBlock(block)) { //mines go off instead of turning on you
+                                block.detonate();
+                                continue;
+                            }
                             if (block.isNotHoldable || block.isInvulnerable || block.isImmutable || block.isStatic || attached.has(block)) continue;
                             if (block === m.holdingTarget) m.drop();
                             Matter.Composite.remove(engine.world, block);
@@ -2700,9 +2648,9 @@ const level = {
             if (waitForObjectives || level.exitCount < this.chargeThreshold) return;
             level.exitCount = 0;
 
-            // First-run players without a weapon get the tutorial choice; otherwise advance.
+            // First-run players without a weapon (at base difficulty or below) get the tutorial choice; otherwise advance.
             const isGunsNext = localSettings.isTrainingBasicsDone && !localSettings.isTrainingGunsAttempted //finished the tutorial's basics, so training continues at the guns
-            if (simulation.isChoosing || !m.alive || simulation.isTraining || simulation.isCheating || b.inventory.length !== 0 || level.levelsCleared !== 0 || !(localSettings.isTrainingNotAttempted || isGunsNext)) {
+            if (simulation.isChoosing || !m.alive || simulation.isTraining || simulation.isCheating || b.inventory.length !== 0 || level.levelsCleared !== 0 || simulation.difficultyMode > 2 || !(localSettings.isTrainingNotAttempted || isGunsNext)) {
                 level.nextLevel();
                 return;
             }
@@ -2730,7 +2678,7 @@ const level = {
                             <div class="choose-grid-module" id = "choose-unPause" style = "font-size: 1em; padding:10px;color:#333;">
                                 <h2 style="text-align: center; letter-spacing: 7px;">play</h2>
                                 Begin the <strong>standard game</strong> where
-                                <br>you progress through <strong>13</strong> random 
+                                <br>you progress through <strong>13</strong> random
                                 <br>levels and beat the final boss.
                             </div>`
             //show level info
@@ -2929,7 +2877,7 @@ const level = {
                         m.hardLandCD = 0 // disable hard landing
                     }
 
-                    //draw 
+                    //draw
                     const v1 = this.vertices[0]
                     const v2 = this.vertices[1]
                     let unit = Vector.rotate({ x: 60, y: 0 }, angle)
@@ -3004,7 +2952,7 @@ const level = {
                         }
                     }
 
-                    //draw 
+                    //draw
                     ctx.fillStyle = "rgba(200,0,255,0.15)";
                     ctx.fillRect(this.boostBounds.min.x, this.boostBounds.min.y - 10, 100, 30);
                     ctx.fillStyle = "rgba(200,0,255,0.05)";
@@ -3520,6 +3468,18 @@ const level = {
                 }
                 while (this.changes.length > 1 && this.changes[1][0] <= now - cycles) this.changes.shift()
                 return this.changes[0][0] <= now - cycles ? this.changes[0][1] : this.initial
+            },
+        }
+    },
+    latch(isOn = true) { //toggles between on and off each time its link turns on, call state(isOn) every cycle
+        return {
+            isOn: !!isOn,
+            wasOn: null,
+            state(input) {
+                input = !!input
+                if (this.wasOn === false && input) this.isOn = !this.isOn
+                this.wasOn = input
+                return this.isOn
             },
         }
     },
@@ -4922,6 +4882,7 @@ const level = {
                     for (let i = 0; i < hits.length; i++) {
                         const other = (hits[i].bodyA === who || hits[i].bodyA.parent === who ? hits[i].bodyB : hits[i].bodyA).parent
                         if (other === who || other.isStatic || other.isMover || other === m.holdingTarget) continue
+                        if (!Matter.Detector.canCollide(who.collisionFilter, other.collisionFilter)) continue
                         Matter.Body.setVelocity(other, {
                             x: who.velocity.x + (other.velocity.x - who.velocity.x) * 0.78,
                             y: who.velocity.y + (other.velocity.y - who.velocity.y) * 0.88,
@@ -5023,9 +4984,11 @@ const level = {
             if (i >= reflections || !isMirror(best.who)) return { path, best }
             const nx = best.v2.y - best.v1.y //the edge's normal, mirror the beam across it
             const ny = best.v1.x - best.v2.x
+            const n2 = nx * nx + ny * ny
+            if (!n2) return { path, best }
             const dx = hit.x - from.x
             const dy = hit.y - from.y
-            const k = 2 * (dx * nx + dy * ny) / (nx * nx + ny * ny)
+            const k = 2 * (dx * nx + dy * ny) / n2
             const rx = dx - k * nx
             const ry = dy - k * ny
             const r = Math.hypot(rx, ry) || 1
@@ -5188,11 +5151,12 @@ const level = {
             breaks(body) { //body is one who breaks it
                 if (body === playerBody || body === playerHead) return this.who.includes("player")
                 if (body.classType === "body") return this.who.includes("body")
-                return !!body.alive && this.who.includes("mob")
+                return !!body.alive && !body.shield && !body.isMobBullet && body.collisionFilter.category !== cat.mobBullet && body.collisionFilter.mask !== 0 && this.who.includes("mob")
             },
             query() {
                 if (!m.isTimeDilated && !(this.isStaysOn && this.isOn)) {
-                    const { path, best } = level.traceBeam(this.position, this.look, m.isCloak ? [map, body, mob] : [map, body, mob, [playerBody, playerHead]], this.reflections, body => map.includes(body), this.reflectLength)
+                    const solidMobs = mob.filter(who => who.alive && !who.shield && !who.isMobBullet && who.collisionFilter.category !== cat.mobBullet && who.collisionFilter.mask !== 0)
+                    const { path, best } = level.traceBeam(this.position, this.look, m.isCloak ? [map, body, solidMobs] : [map, body, solidMobs, [playerBody, playerHead]], this.reflections, body => map.includes(body), this.reflectLength)
                     this.path = path
                     this.isOn = !!best.who && this.breaks(best.who)
                 }
@@ -5960,12 +5924,37 @@ const level = {
         if (typeof map !== "undefined" && map.length) follower.snap(x, y)
         return follower
     },
-    buzzsaw(points, radius = 40, speed = 4, damage = 0.1, spin = 0.25, isLoop = false, start = 0, look = "blade") { //a spinning blade that rides back and forth along points, [[x, y], ...], or around and around with isLoop, or follows a follower like level.mapEdgeFollower / level.mapHorizontalFollower, one point stays put, start is how far along it starts, look is one of level.buzzsawLooks, run query() in level.custom and draw() in level.customTopLayer, the map draws over it so it can come out of a wall
+    bodyFollower(x, y, radius = 40) { //a bouncy physics circle for a buzzsaw held by a constraint
+        const who = composite[composite.length] = Bodies.circle(x, y, radius, {
+            collisionFilter: {
+                category: cat.body,
+                mask: cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet
+            },
+            inertia: Infinity, //spin is visual, and constraints don't shake it
+            isNotHoldable: true,
+            isImmutable: true,
+            friction: 0.01,
+            frictionStatic: 0,
+            frictionAir: 0.002,
+            restitution: 0.9,
+        })
+        Composite.add(engine.world, who)
+        return {
+            body: who,
+            position: who.position,
+            direction: 1,
+            travel() {
+                if (!m.isTimeDilated) who.force.y += who.mass * simulation.g
+            },
+        }
+    },
+    buzzsaw(points, radius = 40, speed = 4, damage = 0.1, spin = 0.25, isLoop = false, start = 0, look = "blade") { //a spinning blade that rides back and forth along points, [[x, y], ...], or around and around with isLoop, or follows a follower like level.mapEdgeFollower / level.mapHorizontalFollower / level.bodyFollower, one point stays put, start is how far along it starts, look is one of level.buzzsawLooks, run query() in level.custom and draw() in level.customTopLayer, the map draws over it so it can come out of a wall
         const follower = !Array.isArray(points) && points && typeof points.travel === "function" ? points : level.pathFollower(points, isLoop, start)
         const shapes = {} //Path2Ds its look made, made the first time it's drawn
         const drawLook = level.buzzsawLooks[look] || level.buzzsawLooks.blade
         const saw = {
             position: follower.position,
+            body: follower.body || null,
             radius,
             isOn: true,
             angle: 0,
@@ -5991,9 +5980,11 @@ const level = {
             },
             query(isOn = true) { //isOn false stops it where it is and it doesn't hurt, for a button or toggle
                 this.isOn = isOn
-                if (!isOn || m.isTimeDilated) return
+                if (m.isTimeDilated) return
+                if (this.body) this.travel()
+                if (!isOn) return
                 this.angle += spin * this.direction
-                this.travel()
+                if (!this.body) this.travel()
                 if (m.immuneCycle < m.cycle && this.hitsPlayer()) {
                     m.immuneCycle = m.cycle + m.collisionImmuneCycles + 60; //player is immune to damage for an extra second, to get out of its way
                     const dmg = damage * spawn.dmgToPlayerByLevelsCleared();
@@ -6599,6 +6590,7 @@ const level = {
                 }
                 if (m.isTimeDilated) { //stopped time stops its clock and damage
                     if (this.isBurning) hazard.heatWarning(0.6)
+                    else if (this.countdown < this.warning && this.countdown >= 0) hazard.heatWarning(0.3 * (1 - this.countdown / this.warning))
                     return
                 }
                 if (this.isBurning) {
@@ -6744,7 +6736,7 @@ const level = {
                         this.pushForce = Math.abs(this.pushForce)
                         this.isMoving = false
                         this.isSensing = false
-                        if (this.isPlayerOn()) player.force.x += this.trainKickPlayer * player.mass * (this.VxGoal > 0 ? 1 : -1)//give player a kick so they don't fall off                        
+                        if (this.isPlayerOn()) player.force.x += this.trainKickPlayer * player.mass * (this.VxGoal > 0 ? 1 : -1)//give player a kick so they don't fall off
                     } else if (this.position.x > this.stops.right) {//stop
                         this.VxGoal = -this.trainSpeed
                         this.pushForce = -Math.abs(this.pushForce)
@@ -6896,7 +6888,7 @@ const level = {
             spawn.mapRect(-100, 0, 1000, 100);
             // powerUps.spawnStartingPowerUps(1475, -1175);
             // spawn.debris(750, -2200, 3700, 16); //16 debris per level
-            // spawn.bodyRect(1540, -1110, 300, 25, 0.9); 
+            // spawn.bodyRect(1540, -1110, 300, 25, 0.9);
             // spawn.randomSmallMob(1300, -70);
             // spawn.randomMob(2650, -975, 0.8);
             // spawn.randomGroup(1700, -900, 0.4);
@@ -6906,9 +6898,9 @@ const level = {
         },
         testing() {
             // simulation.enableConstructMode() //tech.giveTech('motion sickness')  //used to build maps in testing mode
-            level.setPosToSpawn(6172, -230); //near exit spawn
+            // level.setPosToSpawn(6172, -230); //near exit spawn
             // spawn.mapRect(6100, -205, 300, 200); //something to stand on to get to exit fast
-            // level.setPosToSpawn(150, -450); //original spawn
+            level.setPosToSpawn(150, -450); //original spawn
             level.exit.x = 6507
             level.exit.y = -220
 
@@ -7480,7 +7472,7 @@ const level = {
             spawn.mapRect(2150, -3, 25, 15); //lip on power up chamber
 
             // spawn.mapRect(-250, -2800, 3600, 1800); //roof
-            spawn.mapRect(-250, -2800, 2300, 1800); //split roof        
+            spawn.mapRect(-250, -2800, 2300, 1800); //split roof
             map[map.length - 1].friction = 0
             map[map.length - 1].frictionStatic = 0
             spawn.mapRect(2150, -2800, 1200, 1800); //split roof
@@ -7827,8 +7819,8 @@ const level = {
                         }
                     }
                 }
-                const stations = [ //update totalNumberOfStations as you add more stations 
-                    () => { //empty starting station   
+                const stations = [ //update totalNumberOfStations as you add more stations
+                    () => { //empty starting station
                         // console.log(stationNumber)
                         if (Math.abs(stationNumber) > 2) isExitOpen = true
                         // console.log(stationNumber, stationsCleared, stationsCleared[Math.abs(stationNumber)])
@@ -7839,7 +7831,7 @@ const level = {
                             gateButton = level.button(x - 62, -736, 125, false) //x, y, width = 126, isSpawnBase = true
                             gateButton.isUp = true
                             if (stationNumber > 0) {
-                                gateR = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                                gateR = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                             } else {
                                 gateL = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                             }
@@ -7847,7 +7839,7 @@ const level = {
                             gateButton = level.button(x - 62, -237, 125, false) //x, y, width = 126, isSpawnBase = true
                             gateButton.isUp = true
                             if (stationNumber === 0 && gatesOpenRight === -1 && gatesOpenLeft === -1) {
-                                gateR = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                                gateR = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                                 gateL = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                                 for (let i = 0; i < 10; ++i) powerUps.chooseRandomPowerUp(x + 800 * (Math.random() - 0.5), -300 - 100 * Math.random())//only spawn heal or ammo once at the first station
                             }
@@ -7868,7 +7860,7 @@ const level = {
                     },
                     () => { //portal maze
                         // const buttonsCoords = [{ x: x + 50, y: -1595 }, { x: x + 637, y: -2195 }, { x: x - 1487, y: -2145 }]
-                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array 
+                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array
                         // if (isExitOpen) {
                         //     level.exit.x = buttonsCoords[buttonsCoordsIndex].x;
                         //     level.exit.y = buttonsCoords[buttonsCoordsIndex].y - 25;
@@ -7876,7 +7868,7 @@ const level = {
                         //     gateButton = level.button(buttonsCoords[buttonsCoordsIndex].x, buttonsCoords[buttonsCoordsIndex].y, 126, false) //x, y, width = 126, isSpawnBase = true
                         //     gateButton.isUp = true
                         //     if (stationNumber > gatesOpenRight) {
-                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     } else if (stationNumber < gatesOpenLeft) {
                         //         var gate = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     }
@@ -7885,7 +7877,7 @@ const level = {
 
 
                         // if (stationsCleared[stationNumber] ) {
-                        //     var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                        //     var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     var gate = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         // }
 
@@ -7984,7 +7976,7 @@ const level = {
                     },
                     () => { //opening and closing doors
                         // const buttonsCoords = [{ x: x - 800, y: -2245 }, { x: x + 250, y: -870 }, { x: x + 1075, y: -1720 }, { x: x - 1600, y: -1995 }]
-                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array 
+                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array
                         // if (isExitOpen) {
                         //     level.exit.x = buttonsCoords[buttonsCoordsIndex].x;
                         //     level.exit.y = buttonsCoords[buttonsCoordsIndex].y - 25;
@@ -7992,7 +7984,7 @@ const level = {
                         //     gateButton = level.button(buttonsCoords[buttonsCoordsIndex].x, buttonsCoords[buttonsCoordsIndex].y, 126, false) //x, y, width = 126, isSpawnBase = true
                         //     gateButton.isUp = true
                         //     if (stationNumber > gatesOpenRight) {
-                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     } else if (stationNumber < gatesOpenLeft) {
                         //         var gate = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     }
@@ -8104,7 +8096,7 @@ const level = {
                     },
                     () => { //slime
                         // const buttonsCoords = [{ x: x - 675, y: -895 }, { x: x - 750, y: -70 }, { x: x + 75, y: -570 },]
-                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array 
+                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array
                         // if (isExitOpen) {
                         //     level.exit.x = buttonsCoords[buttonsCoordsIndex].x;
                         //     level.exit.y = buttonsCoords[buttonsCoordsIndex].y - 25;
@@ -8112,7 +8104,7 @@ const level = {
                         //     gateButton = level.button(buttonsCoords[buttonsCoordsIndex].x, buttonsCoords[buttonsCoordsIndex].y, 126, false) //x, y, width = 126, isSpawnBase = true
                         //     gateButton.isUp = true
                         //     if (stationNumber > gatesOpenRight) {
-                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     } else if (stationNumber < gatesOpenLeft) {
                         //         var gate = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     }
@@ -8217,7 +8209,7 @@ const level = {
                     },
                     () => { //portal fling
                         // const buttonsCoords = [{ x: x + 775, y: -1695 }, { x: x - 775, y: -800 }, { x: x - 375, y: -2080 },]
-                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array 
+                        // const buttonsCoordsIndex = Math.floor(Math.random() * buttonsCoords.length) //pick a random element from the array
                         // if (isExitOpen) {
                         //     level.exit.x = buttonsCoords[buttonsCoordsIndex].x;
                         //     level.exit.y = buttonsCoords[buttonsCoordsIndex].y - 25;
@@ -8225,7 +8217,7 @@ const level = {
                         //     gateButton = level.button(buttonsCoords[buttonsCoordsIndex].x, buttonsCoords[buttonsCoordsIndex].y, 126, false) //x, y, width = 126, isSpawnBase = true
                         //     gateButton.isUp = true
                         //     if (stationNumber > gatesOpenRight) {
-                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     } else if (stationNumber < gatesOpenLeft) {
                         //         var gate = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     }
@@ -8640,7 +8632,7 @@ const level = {
                         //     gateButton = level.button(buttonsCoords[buttonsCoordsIndex].x, buttonsCoords[buttonsCoordsIndex].y, 126, false) //x, y, width = 126, isSpawnBase = true
                         //     gateButton.isUp = true
                         //     if (stationNumber > gatesOpenRight) {
-                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     } else if (stationNumber < gatesOpenLeft) {
                         //         var gate = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     }
@@ -8693,7 +8685,7 @@ const level = {
                         //     gateButton = level.button(buttonsCoords[buttonsCoordsIndex].x, buttonsCoords[buttonsCoordsIndex].y, 126, false) //x, y, width = 126, isSpawnBase = true
                         //     gateButton.isUp = true
                         //     if (stationNumber > gatesOpenRight) {
-                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20                        
+                        //         var gate = level.doorMap(x + 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     } else if (stationNumber < gatesOpenLeft) {
                         //         var gate = level.doorMap(x - 1375, -525, 50, 375, 300, 20, false) //x, y, width, height, distance, speed = 20
                         //     }
@@ -8851,7 +8843,7 @@ const level = {
                 const size = 18 + Math.random() * 25;
                 const wide = 6400
                 if (isInProgress) {
-                    //adds new map elements to the level while the level is already running 
+                    //adds new map elements to the level while the level is already running
                     for (let i = 0; i < map.length; ++i) {
                         map[i].collisionFilter.category = cat.map;
                         map[i].collisionFilter.mask = cat.player | cat.map | cat.body | cat.bullet | cat.powerUp | cat.mob | cat.mobBullet;
@@ -11604,7 +11596,7 @@ const level = {
                         spawn.mapRect(x + 2000 - 540 - 95, y + -460, 95, 15); //bottom that opens and closes
                         const bulletDoor = map[map.length - 1] //keep track of this body so it can be make non-collide later
                         for (let i = 0; i < 6; i++) spawn.bodyRect(x + 2000 - 60 - 555 + Math.floor(Math.random() * 10), y + -520 - 50 * i, 50, 50); //bullets for gun
-                        spawn.bodyRect(x + 2000 - 250 - 40, y + -700, 40, 50); //extra bullets 
+                        spawn.bodyRect(x + 2000 - 250 - 40, y + -700, 40, 50); //extra bullets
                         spawn.bodyRect(x + 2000 - 350 - 30, y + -700, 30, 35);
                         spawn.bodyRect(x + 2000 - 425 - 40, y + -700, 40, 70);
                         const button = level.button(x + 2000 - 280 - 140, y - 200) //trigger for gun
@@ -11673,7 +11665,7 @@ const level = {
                         spawn.mapRect(x + 540, y + -460, 95, 15); //bottom that opens and closes
                         const bulletDoor = map[map.length - 1] //keep track of this body so it can be make non-collide later
                         for (let i = 0; i < 6; i++) spawn.bodyRect(x + 555 + Math.floor(Math.random() * 10), y + -520 - 50 * i, 50, 50); //bullets for gun
-                        spawn.bodyRect(x + 250, y + -700, 40, 50); //extra bullets 
+                        spawn.bodyRect(x + 250, y + -700, 40, 50); //extra bullets
                         spawn.bodyRect(x + 350, y + -700, 30, 35);
                         spawn.bodyRect(x + 425, y + -700, 40, 70);
                         const button = level.button(x + 280, y - 200) //trigger for gun
@@ -11743,13 +11735,13 @@ const level = {
                     let chamberY = -650
                     if (Math.random() > 0.5) { //upper chamber
                         chamberY = -650 - 640
-                        spawn.mapRect(x + 550, y + -10 - 640, 900, 25); //raised floor 
+                        spawn.mapRect(x + 550, y + -10 - 640, 900, 25); //raised floor
                         spawn.mapRect(x + 450, y + -20 - 640, 1100, 25);
                         spawn.mapRect(x + 450, y + -675 - 640, 1100, 25); //chamber ceiling
                         powerUps.spawn(x + 998, y - 333 - 640, "tech", false);
                         spawn.mapVertex(x + 1000, y + -0, "575 0  -575 0  -450 -100  450 -100"); //base
                     } else { //lower chamber
-                        spawn.mapRect(x + 400, y + -10, 1200, 50); //raised floor 
+                        spawn.mapRect(x + 400, y + -10, 1200, 50); //raised floor
                         spawn.mapRect(x + 450, y + -20, 1100, 50);
                         spawn.mapRect(x + 450, y + -675, 1100, 25); //chamber ceiling
                         spawn.mapRect(x + 550, y + -685, 900, 25);
@@ -11764,7 +11756,7 @@ const level = {
                             ctx.fillRect(x + 450, y + chamberY, 1100, 650); //chamber background
                             // if (!isInRoom && m.pos.x > x - 100 && m.pos.x < x + 2000 && m.pos.y > y - 1300 && m.pos.y < y) { //is player inside this room?
                             //     isInRoom = true
-                            // } else 
+                            // } else
                             if (powerUp1 && powerUp1.velocity.y !== 0) { //don't run this code if power up is gone //hack:  powerUp1.velocity.y !== 0 seems to only be true if the power up doesn't exist and is no longer being affected by gravity
                                 ctx.strokeStyle = "#f0f"
                                 ctx.lineWidth = 2;
@@ -12794,7 +12786,7 @@ const level = {
                                     Matter.Body.setVelocity(elevator, { x: 0, y: 0 });
                                 }
                             }
-                            //vertical position limits 
+                            //vertical position limits
                             if (this.position.y > -elevator.maxHeight) {
                                 Matter.Body.setPosition(elevator, { x: elevator.holdX, y: -elevator.maxHeight });
                             } else if (this.position.y < -elevator.minHeight) {
@@ -12819,7 +12811,7 @@ const level = {
                                     Matter.Body.setVelocity(elevator, { x: 0, y: 0 });
                                 }
                             }
-                            //vertical position limits 
+                            //vertical position limits
                             if (this.position.y < elevator.maxHeight) {
                                 Matter.Body.setPosition(elevator, { x: elevator.holdX, y: elevator.maxHeight });
                             } else if (this.position.y > elevator.minHeight) {
@@ -12841,7 +12833,7 @@ const level = {
                 spawn.mapRect(-4000, 2000, 8000, 3000); //floor
             }
             let buildNormalMap = function () {
-                //flip button 
+                //flip button
                 buttons.push(level.button(-1895, -1600, 126, true, false, "hsl(330, 100%, 50%)"))
                 buttons[buttons.length - 1].isUp = false
                 spawn.mapRect(-1675, -2025, 50, 250);
@@ -14651,7 +14643,7 @@ const level = {
                 for (let i = 0; i < keys.length; i++) keys[i].draw()
 
                 for (let i = 0; i < keyButtons.length; i++) {
-                    // if (keyButtons[i].isUp) 
+                    // if (keyButtons[i].isUp)
                     keyButtons[i].query()
                     keyButtons[i].buttonStatus()
                     keyButtons[i].draw()
@@ -16087,7 +16079,7 @@ const level = {
 
             //spawn.mapRect(-700, 0, 6250, 100); //ground
             spawn.mapRect(3400, 0, 2150, 100); //ground
-            // spawn.mapRect(-700, -2000, 2125, 100); 
+            // spawn.mapRect(-700, -2000, 2125, 100);
             spawn.mapRect(-850, -2000, 2275, 100);//Top left ledge
             spawn.bodyRect(1300, -2125, 50, 125, 0.8);
             spawn.bodyRect(1307, -2225, 50, 100, 0.8);
@@ -16898,7 +16890,7 @@ const level = {
 
             const elevator2 = level.elevator(-3630, -970, 180, 25, -1740, 0.004) //x, y, width, height, maxHeight, force = 0.003, friction = { up: 0.01, down: 0.2 }) {
             elevator2.addConstraint();
-            // const button2 = level.button(-3100, -1330) 
+            // const button2 = level.button(-3100, -1330)
             const toggle2 = level.toggle(-3100, -1330) //(x,y,isOn, isLockOn = true/false)
 
 
@@ -16948,7 +16940,7 @@ const level = {
                     elevator2.isOn = true
                     elevator2.isUp = false
                     elevator2.removeConstraint();
-                    elevator2.frictionAir = 0.2 //elevator.isUp ? 0.01 : 0.2                    
+                    elevator2.frictionAir = 0.2 //elevator.isUp ? 0.01 : 0.2
                 }
 
                 if (elevator2.isOn) {
@@ -17152,7 +17144,7 @@ const level = {
                         elevator2.isOn = true
                         elevator2.isUp = false
                         elevator2.removeConstraint();
-                        elevator2.frictionAir = 0.2 //elevator.isUp ? 0.01 : 0.2                    
+                        elevator2.frictionAir = 0.2 //elevator.isUp ? 0.01 : 0.2
                     }
 
                     if (elevator2.isOn) {
@@ -17614,7 +17606,7 @@ const level = {
             spawn.bodyRect(-298, -1580, 40, 40); //center block under wall
             spawn.bodyRect(1500, -1540, 30, 30); //left of entrance
             spawn.mapRect(1550, -2000, 50, 550); //right wall
-            // spawn.mapRect(1350, -2000 + 505, 50, 1295); 
+            // spawn.mapRect(1350, -2000 + 505, 50, 1295);
             spawn.mapRect(1350, -1500, 50, 1125); //right wall
             spawn.mapRect(-600, -2000 + 250, 2000 - 700, 50); //roof left
             spawn.mapRect(-600 + 1300, -2000, 50, 300); //right roof wall

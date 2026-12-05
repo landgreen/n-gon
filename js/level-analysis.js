@@ -259,19 +259,24 @@ const levelAnalysis = {
             } else if (el.type === "transport") { //all the way it slides
                 if (!along([{ x: el.x, y: el.y }, { x: el.x + el.width + el.distance, y: el.y }])) return null
             } else if (el.type === "train") { //anywhere along its path
-                const path = el.path ? levelData.find(data, el.path) : null
-                const route = path && path.type === "path" ? levelElements.pathOutline(path) : [{ x: el.x, y: el.y }]
-                const stops = [route[0]] //every 100 along it, so the player can get on and off anywhere
-                for (let i = 1; i < route.length; i++) {
-                    const p = route[i - 1]
-                    const q = route[i]
-                    const count = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 100))
+                const { points, isLoop, at } = levelElements.sawRoute(el, data)
+                if (el.speed === 0 || points.length === 1) {
+                    const y = at.y - el.height / 2
+                    if (!along([{ x: at.x - el.width / 2, y }, { x: at.x + el.width / 2, y }])) return null
+                    continue
+                }
+                if (isLoop && points.length > 2) points.push(points[0])
+                const stops = [points[0]] //every 100 along it, so the player can get on and off anywhere
+                for (let i = 1; i < points.length; i++) {
+                    const [x, y] = points[i - 1]
+                    const [nextX, nextY] = points[i]
+                    const count = Math.max(1, Math.ceil(Math.hypot(nextX - x, nextY - y) / 100))
                     sampled += count
                     if (sampled > most) return null
-                    for (let j = 1; j <= count; j++) stops.push({ x: p.x + (q.x - p.x) * j / count, y: p.y + (q.y - p.y) * j / count })
+                    for (let j = 1; j <= count; j++) stops.push([x + (nextX - x) * j / count, y + (nextY - y) * j / count])
                 }
                 if (++sampled > most) return null
-                const riding = stops.map(p => spot(p.x, p.y - el.height / 2))
+                const riding = stops.map(([x, y]) => spot(x, y - el.height / 2))
                 for (let i = 1; i < riding.length; i++) links.push([riding[0], riding[i]], [riding[i], riding[0]])
             } else {
                 for (const edge of tops(outlineOf(el))) if (!along(edge)) return null
@@ -625,8 +630,8 @@ levelAnalysis.check("layout", c => {
     const isSource = id => c.data.elements.some(el => el.id === id && levelElements.isLinkSource(el))
     const shut = c.of("door").filter(el => !isSource(el.link))
     if (shut.length) lines.push(line("note", "doors", shut.length, `${levelElements.summary(shut[0])} has no button or toggle, it stays shut`, shut))
-    const loose = c.of("constraint").filter(el => !c.of("block").some(block => block.id === el.body))
-    if (loose.length) lines.push(levelAnalysis.repair(line("warn", "constraints", loose.length, `${levelElements.summary(loose[0])} has no block`, loose), "delete"))
+    const loose = c.of("constraint").filter(el => !c.of("block").some(b => b.id === el.body) && !c.of("buzzsaw").some(s => s.id === el.body))
+    if (loose.length) lines.push(levelAnalysis.repair(line("warn", "constraints", loose.length, `${levelElements.summary(loose[0])} has no block or buzzsaw`, loose), "delete"))
     const tiny = maps.concat(blocks).filter(el => levelAnalysis.area(levelElements.points(el)) < c.norms.tinyArea)
     if (tiny.length) lines.push(levelAnalysis.repair(line("warn", "tiny shapes", tiny.length, `${levelElements.summary(tiny[0])}, almost no area, usually a misclick`, tiny), "delete"))
     if (c.spawn) {

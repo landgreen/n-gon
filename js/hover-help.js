@@ -33,7 +33,7 @@ wormhole: +3 energy after eating a block<br>
 grappling hook: ammo power ups give 5% more ammo<br>
 portal: +1 energy after going through a portal
 <br><br>// <em>in physics, coupled systems interact so a change in one can influence the other</em>`
-    const dropScale = () => tech.isCrystallography && powerUp.length === 0 ? 3 : 1
+    const dropScale = () => powerUps.dropScale()
     const dropPercent = chance => `${Number((100 * Math.min(1, Math.max(0, chance || 0))).toFixed(2))}%`
     const spawnLine = (chance, qualifier = "") => `<br><br>// ${dropPercent(chance)} chance per mob to spawn${qualifier}`
     const definitions = {

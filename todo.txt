@@ -1,68 +1,48 @@
-boss: penroseBoss (tiers 1, 2, 4) - a rotating Penrose tiling whose tiles regenerate
-  until every tile is destroyed
-mob: zoomer / zoomer3 - falls to the ground and races along map edges, reversing if lost
-
-seeds
-  independent randomness for levels, mobs, bosses, and gun, field, and tech choices
-    each level builds from its own seed, and drafts stay similar even when builds diverge
-  one-click replay for the previous seed, seed inspector in settings, and copy seed in pause
-  alternate realities branch deterministically from the run's seed
-
-mines are blocks that charge up like thrown blocks when fired, and can be picked up
-tech: optical cavity - laser reflections increase damage by 1.5x after each reflection
-JUNK tech: primary cell - increase max energy and energy to 5000, no energy regen
-tech: electromagnetic induction - nails, needles, and rivets curve towards nearby mobs
-tech: delamination - after a needle hits a mob it splits into 5 needles at ±10°, ±20°
-tech: aerosol - foam hangs in the air with 1.5x size and 4x duration, but slows you
-tech: fluorescence - after picking up ammo 4x fire rate for 12s
-  after picking up research +10 choices for 12s
-tech: phosphorescence - after using heals 0.1x damage taken for 12s
-  after picking up tech, gun, or field +50% duplication for 12s
-tech: parallel transport - far from your wormhole, up to 2x damage and 5% max energy per second
-tech: holonomy - far from your wormhole, down to 0.1x damage taken
-
-training
-  a new player's tutorial ends before the nail gun, with a choice to play or keep training
-    after that, the initial level's training choice continues at the nail gun
-  tutorial button on the title page, until you finish the tutorial or win a run
-    also hidden once you unlock testing, rebind a key, or build a map in the level editor
-  new tutorial level after the nail gun: choose tech, read it in the pause menu, and research
-  miriam and anand voice the tutorial instructions
-death summary in the console: levels cleared and what killed you
-
+initial level skips the training pop-up when difficulty is above base
+testing mode key list uses rounded gray key caps on a single line
+holding a constrained block lets you hang and swing from it, and throwing flings you
+tech: stress concentration - kills leave a cracked mob afterimage that fades out
+tech: pixelated - JUNK, you are drawn as a pixelated version of the base player
+tech: vulnerability - JUNK, you are no longer invulnerable after taking damage
+tech: swarf - grappling hook sets off mines it hits, instead of shredding them
+tech: restitution - no longer unlocked by mine
+tech: scarcity - increased bonus ammo at 0 ammo from 15x to 20x
+tech: crystallography - increased small power up spawn chance from 3x to 5x
+mine
+  mines and laser mines are 33% bigger
+  trajectory prediction always shows max throw speed
+boss
+  zoomerBoss2, zoomerBoss4 - lob short arcs of bullets left and right
+    that zoom along the ground after they land
+  stingrayBoss, stingrayBoss3 - a 7-sided shell of triangles with a short invulnerable tail,
+    only the back takes damage; drifts fast with wide turns and whips its tail as it spins away
+  laserLayerBoss - split into 4 quadrants; only 1 is vulnerable at a time, switching every 1/12th health
 level editor
-  map and block pieces have slippery and sticky surface presets
-  buzzsaws can trace along the map edge or walk horizontally between walls and edges
-  fizzlers have a width setting for how wide a line deletes blocks
-  mob tier is in the level settings, and seed inspector is beside test in the simulation menu
-
-mobs
-  hopMother flashes a circle when it lays an egg
-  anticipation visuals before striker, launcher, and bomberBoss attacks
-  asleep mobs look at moving blocks/shots/commotions and rarely carry power ups or poke
-    loose blocks; suckers swirl debris, stabbers/slicers perch on walls, and
-    flutter/ghoster/dodger/striker rarely gather power ups into a stash
+  ruler button stays lit while drawn; click it again or press esc to clear
+  linked elements and maps have a triggered state toggle option with starts on
+  constraints draw as a line in game with visible, color, and lineWidth options
+  V starts and stops the simulation test
+  buzzsaws can attach to constraints and use force to swing or bounce around
 
 bug fixes
-  NFT shows the current seed and collected seeds as plain text
-  same seed gives the same constraints, 10th level, mobs, bosses, and choices across runs
-  clearing the seed box after a run picks a new seed instead of reusing the same one
-  seeds with < or > in them show as plain text in the console
-  winning in training keeps your saved run and difficulty record
-  changing difficulty in training keeps your usual settings and next run's bonus tech
-  training maps leave your saved entanglement for a progression run
-  choosing another training map at the exit starts fresh, even after a mob's delayed attack
-  lasers and tripwires can hit the exact corner of a block or wall
-  level editor loadouts remember which bullets the molecular assembler prints
-  training loadouts with mass-energy equivalence keep the health bar hidden
-  skins with extra legs change stride at the same rate as the default skin
-  dying in training no longer deletes your saved run or resets next run's bonus tech
-  chains no longer crash the game when a heat zone turns on around them
-  keyholes have a flat bottom, no more gap under the cradle
-  entering training from the initial level's exit resets difficulty options and equipment
-  feet stay flat against very steep walls and blocks instead of angling into them
-  resizing a chain in the level editor lowers its damping so long chains don't explode
-  transports and movers respect their collision mask when pushing blocks, chains, and riders
+  level editor reach checks follow the closing stretch of looped train tracks
+  level editor reach checks use a parked train as a platform where it starts
+  mines go off instead of turning into block mobs from blocks attack or block boss
+  m.killedBy names the mob that shot the bullet that killed you, not just the bullet
+  penroseBoss tiles don't regrow inside walls, which could push pieces out of the map
+  penroseBoss tiles stay synced after reloading and continuing from a checkpoint
+  mines don't spawn inside walls when fired right next to one
+  sticky surfaces no longer slow blocks that are set to pass through them
+  mobs with vision cones only spot you inside the cone they draw
+  seed inspector recognizes custom boss lists passed as variables, like on ngon
+  interrupted tutorial voice lines can't cancel the next line's fallback timer
+  molecular machine prints spores at low energy too, and doesn't pick full needles
+  heat zones keep showing their red warning glow while time is stopped
+  tripwires ignore mob bullets, shields, and non-colliding mobs
+  fixed a crash when starting a run on older browsers without popover support
+  logistics now doubles the bonus ammo from scarcity
+  damage numbers is on by default for new players
+
 
 
 
@@ -71,6 +51,21 @@ bug fixes
 
 
 *********************************************************** TODO *****************************************************
+
+
+new boss made of 4 triangles that form a square,  3 outer triangles are immune to harm so it only be attacked from a narrow direction
+  start with a T1 and T3 version
+  maybe vulnerable triangle is also a bit smaller so it's harder to hit (so not a perfect square)
+  boss moves slow, but if it can target player for a few seconds to charges towards the player in
+    then the charge goes on a 5 sec cooldown
+    it can't steer when charging player and it will often go past the play if the player dodges
+    (and that will often leave it's vulnerable back side facing the player)
+  after taking collision damage the boss rotates 180 degrees to protect the vulnerable side
+    don't rotate for explosions or AoE
+    use torque 
+    rotation should take about T1 3s, T3 1s 
+    is there a simple way to rotate after laster or other direction dmg that isn't a body collision?
+      maybe make the boss made of several mobs glued together and rotate when one of them takes damage but not the others to detect direction damage
 
 new map vault - 
   color keys and keyButtons and doors

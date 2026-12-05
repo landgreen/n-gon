@@ -201,6 +201,11 @@ function collisionChecks(event) {
             pair.isSensor = true //Matter only sets isSensor when a pair is made, so it stays a sensor until they separate
             continue
         }
+        //armor that bullets bounce off, like stingrayBoss's, fast thin bullets pass through mobs and only do damage on first touch, so they'd slip through armor to what's behind it
+        if (who.deflectBullet && obj.classType === "bullet" && !obj.botType) {
+            who.deflectBullet(obj)
+            continue
+        }
 
         collideMob(who, obj, pair)
     }
@@ -352,7 +357,7 @@ function collisionChecks(event) {
 
                     if (tech.isBlockPowerUps && !who.alive && who.isDropPowerUp) {
                         for (let i = 0, len = tech.isMobDeathRepeat ? 2 : 1; i < len; i++) { //double beta decay rolls buckling twice
-                            if (Math.random() < 0.5 * (tech.isCrystallography && powerUp.length === 0 ? 3 : 1)) {
+                            if (Math.random() < 0.5 * powerUps.dropScale()) {
                                 options = ["coupling", "boost", "heal", "research", "ammo"]
                                 powerUps.spawn(who.position.x, who.position.y, options[Math.floor(Math.random() * options.length)]);
                             }
@@ -418,6 +423,7 @@ Events.on(engine, "beforeUpdate", function () {
     playerSweep.body = player
     if (player) {
         m.numTouching = 0 //collisionStart and collisionActive both count support before collisionEnd
+        if (m.holdingConstraint && m.isHoldingConstraintBroken()) m.drop() //before the step, so a teleport doesn't let the constraint yank the player back
         playerSweep.x = player.position.x
         playerSweep.y = player.position.y
     }

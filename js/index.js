@@ -1,7 +1,7 @@
 "use strict";
 
 //seedRng, Math.hash, Math.seededRandom, and seededShuffle live in js/seed.js
-document.getElementById("seed").placeholder = Math.initialSeed = String(Math.floor(Date.now() % 100000));
+document.getElementById("seed").placeholder = Math.initialSeed = seedRng.generateSeed();
 seedRng.init(Math.initialSeed);
 function vertexCollision(v1, v1End, domains, minHitDistance2 = 0) {  //= [map, body, [playerBody, playerHead]]     //m.isCloak ? [map, body] : [map, body, [playerBody, playerHead]]
     let best = { x: null, y: null, dist2: Infinity, who: null, v1: null, v2: null };
@@ -351,7 +351,7 @@ ${fullscreenRow}
             <br>
             <br> ${level.levelAnnounce()}
             <span style="float: right;">position (${player.position.x.toFixed(0)}, ${player.position.y.toFixed(0)})</span>
-            <br>seed ${seedRng.escape(Math.initialSeed)}${seedRng.worldCount ? ` #${seedRng.worldCount}` : ""} <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.copySeed(Math.initialSeed, this)" title="copy seed">copy</button>
+            <br>seed ${seedRng.escape(Math.initialSeed)}${seedRng.worldCount ? ` #${seedRng.worldCount}` : ""}
             <span style="float: right;">mouse (${simulation.mouseInGame.x.toFixed(0)}, ${simulation.mouseInGame.y.toFixed(0)})</span>
             <br>cycles ${m.cycle - 600}
             <span style="float: right;">velocity (${player.velocity.x.toFixed(2)}, ${player.velocity.y.toFixed(2)})</span>
@@ -1366,64 +1366,28 @@ window.addEventListener("keydown", function (event) {
                     if (simulation.isConstructionMode) {
                         document.getElementById("construct").style.display = 'inline'
                     } else {
+                        const key = label => `<strong class="key-input-train">${label}</strong>`;
+                        const testingKey = input.key.testing.replace('Key', '').replace('Digit', '');
+                        const rows = [
+                            [key(testingKey), "<strong>toggle testing</strong>"],
+                            [key("R"), "teleport to mouse"],
+                            [key("F"), "cycle field"],
+                            [key("G"), "all guns"],
+                            [key("H"), "+100% defense"],
+                            [key("B"), "damage, research"],
+                            [key("N"), "fill health, energy"],
+                            [key("Y"), "experiment menu"],
+                            [key("U"), "next level"],
+                            [key("J"), "clear mobs"],
+                            [`${key("–")}<span class="key-sep">/</span>${key("+")}`, "zoom out / in"],
+                            [key("9"), "level warp"],
+                            [`${key("1")}<span class="key-sep">-</span>${key("8")}`, "spawn things"],
+                            [`${key("⇧")}<span class="key-sep"></span>${key("X")}`, "restart"],
+                        ];
                         simulation.inGameConsole(
-                            `<table class="pause-table">
-                <tr>
-                    <td class='key-input-pause'>T</td>
-                    <td class='key-used'><strong>toggle testing</strong></td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>R</td>
-                    <td class='key-used'>teleport to mouse</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>F</td>
-                    <td class='key-used'>cycle field</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>G</td>
-                    <td class='key-used'>all guns</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>H</td>
-                    <td class='key-used'>+100% defense</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>B</td>
-                    <td class='key-used'>damage, research</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>N</td>
-                    <td class='key-used'>fill health, energy</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>Y</td>
-                    <td class='key-used'>experiment menu</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>U</td>
-                    <td class='key-used'>next level</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>J</td>
-                    <td class='key-used'>clear mobs</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>–/+</td>
-                    <td class='key-used'>zoom out / in</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>9</td>
-                    <td class='key-used'>level warp</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>1-8</td>
-                    <td class='key-used'>spawn things</td>
-                </tr>
-                <tr>
-                    <td class='key-input-pause'>⇧X</td>
-                    <td class='key-used'>restart</td>
-                </tr></table>`, Infinity);
+                            `<table class="pause-table">${rows.map(([keys, label]) => `<tr><td class="key-input-pause">${keys}</td><td class="key-used">${label}</td></tr>`).join("")}</table>`,
+                            Infinity
+                        );
                     }
                 }
             }
@@ -1911,7 +1875,7 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         isHuman: false,
         key: undefined,
         isHideHUD: false,
-        showDmgNumbers: false,
+        showDmgNumbers: true,
         isLineOfSight: false,
         isAutoFullscreen: false,
         musicService: "youtube",
@@ -1922,6 +1886,7 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
     if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     simulation.isCommunityMaps = localSettings.isCommunityMaps
     document.getElementById("fps-select").value = localSettings.fpsCapDefault
+    document.getElementById("show-num").checked = localSettings.showDmgNumbers
     document.getElementById("auto-fullscreen").checked = localSettings.isAutoFullscreen
 }
 simulation.difficultyOptions = localSettings.difficultyOptions ? powerUps.difficulty.normalize(localSettings.difficultyOptions) : powerUps.difficulty.fromLegacy(localSettings.difficultyMode);
@@ -2012,7 +1977,7 @@ const levelPoolMenu = {
     tabs(isProgression, isOpening = false) {
         return `<div class="level-menu-tabs" role="group" aria-label="level menus">
             <button type="button" class="level-menu-tab" data-training-tab${isProgression ? "" : ' aria-current="true"'}>Training</button>
-            <button type="button" class="level-menu-tab" ${isProgression ? `aria-current="true"${isOpening ? " autofocus" : ""}` : 'popovertarget="level-pool" popovertargetaction="show"'}>Progression</button>
+            <button type="button" class="level-menu-tab" ${isProgression ? `aria-current="true"${isOpening ? " autofocus" : ""}` : 'onclick="levelPoolMenu.open()"'}>Progression</button>
         </div>`
     },
     toolbar(isProgression, actions, isOpening = false) {
@@ -2157,14 +2122,42 @@ const levelPoolMenu = {
     clearTargets() {
         for (const el of document.querySelectorAll("#level-pool .level-pool-target")) el.classList.remove("level-pool-target")
     },
+    isOpen() {
+        const menu = document.getElementById("level-pool")
+        if (!menu) return false
+        return typeof menu.showPopover === "function" ? menu.matches(":popover-open") : menu.classList.contains("level-pool-open")
+    },
+    prepareOpen(menu) {
+        levelPoolMenu.localThumbnails = {}
+        levelPoolMenu.render(true) //local levels can change in the level editor
+        menu.scrollTop = 0
+    },
+    open() {
+        const menu = document.getElementById("level-pool")
+        if (!menu) return
+        if (typeof menu.showPopover === "function") {
+            if (!menu.matches(":popover-open")) menu.showPopover()
+        } else {
+            levelPoolMenu.prepareOpen(menu)
+            menu.classList.add("level-pool-open")
+            document.body.classList.add("level-pool-open")
+            menu.querySelector("[autofocus]")?.focus({ preventScroll: true })
+        }
+    },
     close() {
         const menu = document.getElementById("level-pool")
-        if (menu.matches(":popover-open")) menu.hidePopover()
+        if (!menu) return
+        if (typeof menu.hidePopover === "function") {
+            if (menu.matches(":popover-open")) menu.hidePopover()
+        } else {
+            menu.classList.remove("level-pool-open")
+            document.body.classList.remove("level-pool-open")
+        }
     },
     showProgression() { //the settings shortcut opens the same picker with progression selected
         seedRng.closeInspector()
         if (!level.isTrainingMenuOpen()) level.chooseCommunityTraining()
-        document.getElementById("level-pool").showPopover()
+        levelPoolMenu.open()
     },
     showTraining() {
         levelPoolMenu.close()
@@ -2174,17 +2167,13 @@ const levelPoolMenu = {
 {
     const menu = document.getElementById("level-pool")
     menu.addEventListener("beforetoggle", (event) => {
-        if (event.newState === "open") {
-            levelPoolMenu.localThumbnails = {}
-            levelPoolMenu.render(true) //local levels can change in the level editor
-            menu.scrollTop = 0
-        }
+        if (event.newState === "open") levelPoolMenu.prepareOpen(menu)
     })
     //a manual pop up, clicking outside it doesn't close it because a click on the title art starts a run
     window.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return
         if (seedRng.isInspectorOpen()) seedRng.closeInspector()
-        else if (menu.matches(":popover-open")) levelPoolMenu.showTraining()
+        else if (levelPoolMenu.isOpen()) levelPoolMenu.showTraining()
         else if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
     })
     for (const details of document.querySelectorAll('details[name="front-page-group"]')) { //one title page menu at a time, opening one closes the training menu, see level.chooseCommunityTraining()

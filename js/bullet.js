@@ -264,12 +264,15 @@ const b = {
         const gun = b.guns[b.activeGun]
         const isFree = b.isFreeShot()
         if (tech.crouchAmmoCount && m.crouch) tech.crouchAmmoCount++ //makes the no ammo toggle off and on
-        if (isFree) return
-        gun.ammo--;
-        if (level.is2xAmmo && gun.ammo > 0 && (gun.name !== "harpoon" || gun.mode === "railgun")) {
+        const before = gun.ammo
+        if (!isFree) {
             gun.ammo--;
-            if (simulation.difficultyOptions.isStrongerConstraints && gun.ammo > 0) gun.ammo--;
+            if (level.is2xAmmo && gun.ammo > 0 && (gun.name !== "harpoon" || gun.mode === "railgun")) {
+                gun.ammo--;
+                if (simulation.difficultyOptions.isStrongerConstraints && gun.ammo > 0) gun.ammo--;
+            }
         }
+        if (gun.name === "mine" && gun.charge > 0) gun.chargeAmmo = Number.isFinite(before) ? before - gun.ammo : 0
     },
     fireWithAmmo() { //triggers after firing when you have ammo
         m.lastFireFieldCycle = m.cycle //automatic guns fire without the fire key
@@ -448,7 +451,7 @@ const b = {
             }
             if (options.length === 0) return
             //randomly pick from list of possible guns
-            const rand = random || ((typeof level !== "undefined" && (level.isBuildingLevel || level.isUsingLocalSeed)) ? Math.random : (typeof seedRng !== "undefined" ? seedRng.stream("bonusTech") : Math.random))
+            const rand = random || (typeof seedRng !== "undefined" ? seedRng.source("randomGun") : Math.random)
             gun = options[Math.floor(rand() * options.length)]
         }
         if (gun === "all") {
@@ -666,7 +669,7 @@ const b = {
                 const isFlashing = isScanning && who.lookFrequency > 0 && (simulation.cycle % who.lookFrequency) < 8;
                 if (isAutofiring || isFlashing) {
                     ctx.beginPath();
-                    ctx.arc(who.position.x, who.position.y, 3, 0, 2 * Math.PI);
+                    ctx.arc(who.position.x, who.position.y, 4, 0, 2 * Math.PI);
                     ctx.fillStyle = "#e22";
                     ctx.fill();
                 }
@@ -2006,9 +2009,15 @@ const b = {
                                 if (blocks[i].bodyA.classType === "body" && !blocks[i].bodyA.isNotHoldable && blocks[i].bodyA.mass < 40) {
                                     this.retract()
                                     if (tech.hookNails && !blocks[i].bodyA.isInvulnerable && !blocks[i].bodyA.isImmutable) {
+                                        if (b.isMineBlock(blocks[i].bodyA)) { //mines fire their payload instead of being shredded
+                                            blocks[i].bodyA.detonate()
+                                            break
+                                        }
                                         b.targetedNail(this.position, 3 * tech.hookNails)
-                                        const ANGLE = 2 * Math.PI * Math.random() //make a few random ones
-                                        for (let i = 0; i < 13; i++) b.nail(this.position, { x: 10.5 * Math.cos(ANGLE), y: 10.5 * Math.sin(ANGLE) }, 1.2)
+                                        for (let j = 0; j < 13; j++) { //make a few random ones
+                                            const ANGLE = 2 * Math.PI * Math.random()
+                                            b.nail(this.position, { x: 10.5 * Math.cos(ANGLE), y: 10.5 * Math.sin(ANGLE) }, 1.2)
+                                        }
 
                                         const blockVertices = blocks[i].bodyA.vertices
                                         Composite.remove(engine.world, blocks[i].bodyA)
@@ -4531,7 +4540,7 @@ const b = {
         y: -8
     }) {
         const me = body.length;
-        body[me] = Bodies.polygon(position.x, position.y, 3, 25, {
+        body[me] = Bodies.polygon(position.x, position.y, 3, 33, {
             bulletType: "laser mine",
             angle: m.angle,
             friction: 0,
@@ -4549,6 +4558,13 @@ const b = {
                 mask: cat.map | cat.body | cat.mob | cat.mobBullet | cat.mobShield
             },
             onEnd() { },
+            detonate() { //start spinning lasers, also used when a block boss or blocks attack would take this mine
+                if (this.isDetonated) return
+                this.do = this.laserSpin
+                if (this.angularSpeed < 0.5) this.torque += this.inertia * this.torqueMagnitude * 200 //spin
+                this.endCycle = simulation.cycle + 360 + 120
+                this.isDetonated = true
+            },
             do() {
                 if (m.holdingTarget !== this && !this.isStatic) this.force.y -= this.mass * simulation.g; //float like a zero-g laser mine
                 if (!(simulation.cycle % this.lookFrequency) && m.energy > this.drain) { //find mob targets
@@ -4561,11 +4577,7 @@ const b = {
                             !Matter.Query.rayAny(blocks, this.position, mob[i].position)
                         ) {
                             if (tech.isStun) b.AoEStunEffect(this.position, 1300); //AoEStunEffect(where, range, cycles = 90 + 60 * Math.random()) {
-                            this.do = this.laserSpin
-                            if (this.angularSpeed < 0.5) this.torque += this.inertia * this.torqueMagnitude * 200 //spin
-                            this.endCycle = simulation.cycle + 360 + 120
-                            // if (this.angularSpeed < 0.01) this.torque += this.inertia * this.torqueMagnitude * 5 //spin
-                            this.isDetonated = true
+                            this.detonate()
                             break
                         }
                     }
@@ -4606,9 +4618,9 @@ const b = {
     },
     mine(where, velocity, angle = 0) {
         const bIndex = body.length;
-        const mine = body[bIndex] = Bodies.rectangle(where.x, where.y, 45, 16, {
+        const mine = body[bIndex] = Bodies.rectangle(where.x, where.y, 60, 64 / 3, {
             angle: angle,
-            density: 0.003, //3x default density (mass 2.16) so tap vs hold charge is controllable
+            density: 0.003, //3x default density (mass 3.84) so tap vs hold charge is controllable
             friction: 1,
             frictionStatic: 1,
             frictionAir: 0,
@@ -4661,8 +4673,13 @@ const b = {
                 if (!tech.isBlockRestitution) this.canStick = true
                 this.stillCount = 0
             },
+            detonate() { //fire this mine's normal payload now, used when a block boss or blocks attack would take this mine
+                this.isArmed = true
+                this.isForcedDetonation = true //sentry mines fire their burst too
+                this.endCycle = 0
+            },
             onEnd() {
-                if (this.isArmed && !tech.isMineSentry) {
+                if (this.isArmed && (!tech.isMineSentry || this.isForcedDetonation)) {
                     if (tech.isFoamMine) {
                         if (b.shotCount() > 399) return //too much foam already, don't fire nails instead
                         //send 14 in random directions slowly
@@ -4769,7 +4786,7 @@ const b = {
                     if (simulation.cycle > this.lookFrequency) {
                         this.isArmed = true
                         this.lookFrequency = 55 + Math.floor(22 * Math.random())
-                        simulation.drawList.push({ x: this.position.x, y: this.position.y, radius: 10, color: "#f00", time: 4 });
+                        simulation.drawList.push({ x: this.position.x, y: this.position.y, radius: 13, color: "#f00", time: 4 });
                         this.do = function () { //overwrite the do method for this mine
                             if (this.canStick) this.tryStick()
                             if (!(simulation.cycle % this.lookFrequency)) { //find mob targets
@@ -4807,7 +4824,7 @@ const b = {
                                                     }
                                                     if (this.shots < 0) this.endCycle = 0
                                                     if (!(simulation.cycle % (this.lookFrequency * 6))) {
-                                                        simulation.drawList.push({ x: this.position.x, y: this.position.y, radius: 8, color: "#fe0", time: 4 });
+                                                        simulation.drawList.push({ x: this.position.x, y: this.position.y, radius: 11, color: "#fe0", time: 4 });
                                                     }
                                                 }
                                             }
@@ -5557,6 +5574,20 @@ const b = {
             }
         }
     },
+    droneFlank(drone, face) { //bounce a drone outward and sideways along an invulnerable armor face, then swoop around it briefly
+        const tan = { x: -face.y, y: face.x }
+        let side = Math.random() < 0.5 ? 1 : -1
+        let toTarget = null
+        if (drone.lockedOn) {
+            toTarget = Vector.sub(drone.lockedOn.position, drone.position)
+            const along = Vector.dot(tan, toTarget)
+            if (Math.abs(along) > 10) side = along > 0 ? 1 : -1
+        }
+        const tangent = { x: tan.x * side, y: tan.y * side }
+        Matter.Body.setVelocity(drone, { x: face.x * 6 + tangent.x * 10, y: face.y * 6 + tangent.y * 10 })
+        drone.flankSign = toTarget ? ((toTarget.x * tangent.y - toTarget.y * tangent.x) >= 0 ? 1 : -1) : side
+        drone.flankUntil = simulation.cycle + 30
+    },
     droneSkipsPowerUp(who) { //drones leave power ups you don't need
         return !powerUps.canCollect(who) || (m.health > 0.94 * m.maxHealth && !tech.isOverHeal && !tech.isDroneGrab && who.name === "heal") ||
             (tech.isSuperDeterminism && who.name === "field") ||
@@ -5705,10 +5736,8 @@ const b = {
             scale: 1,
             beforeDmg(who) {
                 if (who.isInvulnerable) {
-                    //move away from target after hitting
-                    const unit = Vector.mult(Vector.normalise(Vector.sub(this.position, who.position)), -20)
-                    Matter.Body.setVelocity(this, { x: unit.x, y: unit.y });
-                    this.lockedOn = null
+                    const face = Vector.normalise(Vector.sub(this.position, who.position))
+                    b.droneFlank(this, face)
                 } else {
                     //move away from target after hitting
                     const unit = Vector.mult(Vector.normalise(Vector.sub(this.position, who.position)), -20)
@@ -5801,8 +5830,10 @@ const b = {
                     }
                     b.droneSeekPowerUps(this)
                 }
-                if (this.lockedOn) { //accelerate towards mobs
-                    this.force = Vector.mult(Vector.normalise(Vector.sub(this.position, this.lockedOn.position)), -this.mass * THRUST)
+                if (this.lockedOn) { //accelerate towards mobs, or swoop sideways around invulnerable armor after a bounce
+                    let dir = Vector.normalise(Vector.sub(this.lockedOn.position, this.position))
+                    if (simulation.cycle < this.flankUntil) dir = Vector.rotate(dir, this.flankSign * 1.3)
+                    this.force = Vector.mult(dir, this.mass * THRUST)
                 } else { //accelerate towards mouse
                     this.force = Vector.mult(Vector.normalise(Vector.sub(this.position, simulation.mouseInGame)), -this.mass * THRUST)
                 }
@@ -5914,8 +5945,10 @@ const b = {
                         b.droneLockOnMob(this)
                         b.droneSeekPowerUps(this, true)
                     }
-                    if (this.lockedOn) { //accelerate towards mobs
-                        this.force = Vector.mult(Vector.normalise(Vector.sub(this.position, this.lockedOn.position)), -this.mass * THRUST)
+                    if (this.lockedOn) { //accelerate towards mobs, or swoop sideways around invulnerable armor after a bounce
+                        let dir = Vector.normalise(Vector.sub(this.lockedOn.position, this.position))
+                        if (simulation.cycle < this.flankUntil) dir = Vector.rotate(dir, this.flankSign * 1.3)
+                        this.force = Vector.mult(dir, this.mass * THRUST)
                     } else { //accelerate towards mouse
                         this.force = Vector.mult(Vector.normalise(Vector.sub(this.position, simulation.mouseInGame)), -this.mass * THRUST)
                     }
@@ -6974,37 +7007,118 @@ const b = {
     crit(mob, bullet) {
         if (!mob.shield && Vector.dot(Vector.normalise(Vector.sub(mob.position, bullet.position)), Vector.normalise(bullet.velocity)) > 0.999 - 1 / mob.radius) {
             if (mob.isFinalBoss && !(Vector.dot(Vector.normalise(Vector.sub(mob.position, bullet.position)), Vector.normalise(bullet.velocity)) > 0.999999)) return
+            const angle = Math.atan2(bullet.velocity.y, bullet.velocity.x);
             let cycle = () => { //makes this run after damage
                 if (mob.health < 0.5 && mob.damageReduction > 0 && mob.alive) {
-                    // mob.death();
-                    // mob.damage(this.health * Math.sqrt(this.mass) / this.damageReduction);
+                    const vertices = mob.vertices.map(v => ({ x: v.x, y: v.y }));
+                    const pos = { x: mob.position.x, y: mob.position.y };
+                    const radius = mob.radius;
+                    const stroke = mob.stroke && mob.stroke !== "transparent" ? mob.stroke : "#000";
                     mob.damage(Infinity);
+                    if (mob.alive) return;
 
-                    const color = 'rgb(255,255,255)'
-                    simulation.drawList.push({
-                        x: mob.position.x,
-                        y: mob.position.y,
-                        radius: mob.radius * 1.2,
-                        color: color, //"rgba(0,0,0,0.6)",
-                        time: 8
+                    const dir = { x: Math.cos(angle), y: Math.sin(angle) };
+                    const perp = { x: -dir.y, y: dir.x };
+                    const sides = vertices.map(v => {
+                        const s = (v.x - pos.x) * perp.x + (v.y - pos.y) * perp.y;
+                        return s === 0 ? 1e-6 : s;
                     });
-                    simulation.drawList.push({
-                        x: mob.position.x,
-                        y: mob.position.y,
-                        radius: mob.radius * 0.75,
-                        color: color, //"rgba(0,0,0,0.85)",
-                        time: 15
-                    });
-                    simulation.drawList.push({
-                        x: mob.position.x,
-                        y: mob.position.y,
-                        radius: mob.radius * 0.4,
-                        color: color, //"rgb(0,0,0)",
-                        time: 20
+                    let pLR = null;
+                    let pRL = null;
+                    let crossings = 0;
+                    for (let i = 0; i < vertices.length; i++) {
+                        const j = (i + 1) % vertices.length;
+                        const sa = sides[i];
+                        const sb = sides[j];
+                        if ((sa > 0 && sb < 0) || (sa < 0 && sb > 0)) {
+                            const t = sa / (sa - sb);
+                            const p = {
+                                x: vertices[i].x + t * (vertices[j].x - vertices[i].x),
+                                y: vertices[i].y + t * (vertices[j].y - vertices[i].y)
+                            };
+                            if (sa > 0) pLR = p;
+                            else pRL = p;
+                            crossings++;
+                        }
+                    }
+
+                    let leftPoly = null;
+                    let rightPoly = null;
+                    if (crossings === 2) {
+                        leftPoly = [];
+                        rightPoly = [];
+                        for (let i = 0; i < vertices.length; i++) {
+                            const j = (i + 1) % vertices.length;
+                            const sa = sides[i];
+                            const sb = sides[j];
+                            if (sa > 0) {
+                                leftPoly.push(vertices[i]);
+                                if (sb < 0) {
+                                    leftPoly.push(pLR);
+                                    rightPoly.push(pLR);
+                                }
+                            } else {
+                                rightPoly.push(vertices[i]);
+                                if (sb > 0) {
+                                    rightPoly.push(pRL);
+                                    leftPoly.push(pRL);
+                                }
+                            }
+                        }
+                    }
+
+                    const gap = Math.min(5, Math.max(2, radius * 0.12));
+                    simulation.ephemera.push({
+                        name: "stress concentration",
+                        startCycle: simulation.cycle,
+                        duration: 90,
+                        onLevel: level.onLevel,
+                        do() {
+                            const age = simulation.cycle - this.startCycle;
+                            if (age > this.duration || !m.alive || level.onLevel !== this.onLevel) {
+                                simulation.removeEphemera(this);
+                                return;
+                            }
+                            if (simulation.isTimeSkipping) return;
+                            const alpha = Math.pow(1 - age / this.duration, 1.4);
+
+                            ctx.save();
+                            ctx.lineJoin = "miter";
+                            ctx.lineWidth = 1.25;
+                            ctx.globalAlpha = alpha * 0.85;
+                            ctx.strokeStyle = stroke;
+                            const drawPoly = (poly, ox, oy) => {
+                                ctx.beginPath();
+                                ctx.moveTo(poly[0].x + ox, poly[0].y + oy);
+                                for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x + ox, poly[i].y + oy);
+                                ctx.closePath();
+                                ctx.stroke();
+                            };
+
+                            if (leftPoly && rightPoly) {
+                                drawPoly(leftPoly, perp.x * gap, perp.y * gap);
+                                drawPoly(rightPoly, -perp.x * gap, -perp.y * gap);
+                            } else if (vertices.length >= 3) {
+                                drawPoly(vertices, 0, 0);
+                                ctx.beginPath();
+                                ctx.moveTo(pos.x - dir.x * radius, pos.y - dir.y * radius);
+                                ctx.lineTo(pos.x + dir.x * radius, pos.y + dir.y * radius);
+                                ctx.stroke();
+                            }
+                            ctx.restore();
+                        }
                     });
                 }
             }
-            requestAnimationFrame(cycle);
+            const onLevel = level.onLevel;
+            simulation.ephemera.push({
+                name: "stress concentration check",
+                onLevel,
+                do() {
+                    simulation.removeEphemera(this);
+                    if (level.onLevel === this.onLevel) cycle();
+                }
+            });
         }
     },
     incendiaryFlea(flea, radius) { //fleas explode on their last hit, when they have less than 15% of their life left
@@ -10381,38 +10495,46 @@ const b = {
             charge: 0,
             chargeStartCycle: 0,
             chargeAngle: 0,
-            mass: 2.16, //45 * 16 * 0.003, matching b.mine()
+            chargeAmmo: 0,
+            mass: 3.84, //60 * 21.33 * 0.003, matching b.mine()
             onAmmoReset() {
                 this.charge = 0
                 this.chargeAngle = 0
             },
             launch(chargeRaw = this.charge) {
                 this.charge = 0
+                const cos = Math.cos(m.angle)
+                const sin = Math.sin(m.angle)
                 const r = 30 + 40 * player.scale //same hold distance as m.holding()
-                let pos = {
-                    x: m.pos.x + r * Math.cos(m.angle),
-                    y: m.pos.y + r * Math.sin(m.angle)
+                const probe = Bodies.rectangle(0, 0, 60, 64 / 3, { angle: this.chargeAngle })
+                const isBlocked = (p) => {
+                    if (Matter.Query.rayAny(map, m.pos, p)) return true
+                    Matter.Body.setPosition(probe, p)
+                    return Matter.Query.collides(probe, map).length > 0
                 }
                 const charge = Math.min(chargeRaw / 5, 1)
                 const speed = m.throwSpeed(charge, this.mass)
-                let velocity
-                if (Matter.Query.point(map, pos).length > 0 || Matter.Query.rayAny(map, m.pos, pos)) {
-                    pos = {
-                        x: m.pos.x + 30 * Math.cos(m.angle),
-                        y: m.pos.y + 30 * Math.sin(m.angle)
-                    }
-                    if (Matter.Query.point(map, pos).length > 0 || Matter.Query.rayAny(map, m.pos, pos)) {
-                        velocity = { x: -2 * Math.cos(m.angle), y: -2 * Math.sin(m.angle) } //don't launch if mine will spawn inside map
-                    } else {
-                        velocity = {
-                            x: player.velocity.x * 0.5 + speed * Math.cos(m.angle),
-                            y: player.velocity.y * 0.5 + speed * Math.sin(m.angle)
+                const throwVelocity = {
+                    x: player.velocity.x * 0.5 + speed * cos,
+                    y: player.velocity.y * 0.5 + speed * sin
+                }
+                let pos = { x: m.pos.x + r * cos, y: m.pos.y + r * sin }
+                let velocity = throwVelocity
+                if (isBlocked(pos)) {
+                    pos = { x: m.pos.x + 30 * cos, y: m.pos.y + 30 * sin }
+                    if (isBlocked(pos)) {
+                        //Up against a wall, even a mine centered on the player can overlap it.
+                        for (let back = 0; ; back += 4) {
+                            pos = { x: m.pos.x - back * cos, y: m.pos.y - back * sin }
+                            if (!isBlocked(pos)) break
+                            if (back === 32) { //no room for the mine within one half-diagonal of the player
+                                this.ammo += tech.ammoCap ? Math.min(this.chargeAmmo, Math.max(0, tech.ammoCap - this.ammo)) : this.chargeAmmo
+                                simulation.updateGunHUD()
+                                m.fireCDcycle = Math.max(m.fireCDcycle, m.cycle + 10)
+                                return
+                            }
                         }
-                    }
-                } else {
-                    velocity = {
-                        x: player.velocity.x * 0.5 + speed * Math.cos(m.angle),
-                        y: player.velocity.y * 0.5 + speed * Math.sin(m.angle)
+                        velocity = { x: -2 * cos, y: -2 * sin }
                     }
                 }
                 const mine = b.mine(pos, velocity, this.chargeAngle)
@@ -10451,7 +10573,7 @@ const b = {
                         }
                         const cos = Math.cos(this.chargeAngle)
                         const sin = Math.sin(this.chargeAngle)
-                        const hw = 22.5, hh = 8
+                        const hw = 30, hh = 32 / 3
                         const vertices = [
                             { x: pos.x - hw * cos + hh * sin, y: pos.y - hw * sin - hh * cos },
                             { x: pos.x + hw * cos + hh * sin, y: pos.y + hw * sin - hh * cos },
@@ -10472,7 +10594,7 @@ const b = {
                             ctx.stroke()
                         }
                         m.drawHold({ vertices })
-                        m.drawThrowCharge(vertices, this.charge, this.mass)
+                        m.drawThrowCharge(vertices, this.charge, this.mass, 1, 1)
                     } else {
                         this.launch()
                     }

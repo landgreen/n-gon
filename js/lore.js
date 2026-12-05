@@ -133,11 +133,11 @@ const lore = {
         const finish = () => {
             if (isFinished) return;
             isFinished = true;
+            if (speechId !== lore.trainingSpeechId) return;
             if (lore.trainingFrozenTimeout) {
                 clearTimeout(lore.trainingFrozenTimeout);
                 lore.trainingFrozenTimeout = null;
             }
-            if (speechId !== lore.trainingSpeechId) return;
             lore.isTrainingSpeaking = false;
             lore.trainingUtterance = null;
             if (onEnd && isStillActive()) onEnd();

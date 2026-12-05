@@ -12,7 +12,7 @@ Object.assign(levelEditor, {
     selection: [], //element ids
     drawType: "map", //what the right mouse button (or ctrl drag) and the add menu's shapes make, "map" or "block", C or the add menu's C button switches it, the left button always selects
     isMeasuring: false, //the status bar's ruler button, the next left drag draws the ruler, then it's off again
-    measure: null, //{ start, end } the ruler, it stays until the next one or esc
+    measure: null, //{ start, end } the ruler, it stays until the ruler button or esc clears it
     timeScale: 1, //simulation menu, under 1 lowers the frame cap, over 1 takes extra game steps a frame, see applyTimeScale()
     isTimeScaled: false,
     isTimeStopped: false, //simulation menu's stop time button, everything but the player freezes, like the game's time stop, not remembered
@@ -1012,10 +1012,10 @@ Object.assign(levelEditor, {
         const drag = { button: event.button, isDraw, start: point, screen: { x: simulation.mouse.x, y: simulation.mouse.y }, before: JSON.stringify(levelEditor.data) }
         if (levelEditor.isMeasuring && !isDraw) { //the ruler button, this drag is a ruler from here to where it's let go, with how far the player can jump from here
             levelEditor.isMeasuring = false
-            levelEditor.renderStatus()
             levelEditor.drag = { ...drag, kind: "measure" }
             const start = levelEditor.smartPoint(point, levelEditor.drag)
             levelEditor.measure = { start, end: start }
+            levelEditor.renderStatus()
             return
         }
         const vertexHit = levelEditor.vertexAt(point)
@@ -1090,7 +1090,7 @@ Object.assign(levelEditor, {
             if (drag.moved < 4) levelEditor.middleClick(drag.point)
             return
         }
-        if (drag.kind === "measure") return //the ruler stays until the next one or esc
+        if (drag.kind === "measure") return //the ruler stays until the ruler button or esc clears it
         const isClick = Math.hypot(simulation.mouse.x - drag.screen.x, simulation.mouse.y - drag.screen.y) < 4
         if (drag.kind === "vertex") {
             if (isClick) return //a click picks the vertex for delete, an edge dot adds a vertex only when dragged
@@ -1437,8 +1437,13 @@ Object.assign(levelEditor, {
             },
         },
         ruler: {
-            label: "ruler, drag from where the player stands, it shows how far a jump reaches, esc clears it", run() { //the next left drag is the ruler, then it's off
-                levelEditor.isMeasuring = !levelEditor.isMeasuring
+            label: "ruler, drag from where the player stands, it shows how far a jump reaches, click again or esc clears it", run() { //turns on for the next left drag, or clears an active ruler
+                if (levelEditor.isMeasuring || levelEditor.measure) {
+                    levelEditor.isMeasuring = false
+                    levelEditor.measure = null
+                } else {
+                    levelEditor.isMeasuring = true
+                }
                 levelEditor.renderStatus()
             },
         },
@@ -1589,7 +1594,7 @@ Object.assign(levelEditor, {
             },
         },
         fullTest: { //the export JS, everything a run would do
-            label: "full test: plays the javascript export writes, exactly what the game would load, mobs and power ups always spawn, editing anything stops it", run() {
+            label: "full test: plays the javascript export writes, exactly what the game would load, mobs and power ups always spawn, editing anything stops it", keys: ["v"], run() {
                 if (levelEditor.isFullTest) return levelEditor.stopFullTest()
                 if (levelEditor.whole) { //what's typed is what gets tested
                     const error = levelEditor.applyWholeCode(document.querySelector("#level-editor-code textarea").value)
@@ -1616,11 +1621,7 @@ Object.assign(levelEditor, {
                 levelEditor.drag = null
                 if (levelEditor.isHistoryOpen) return levelEditor.run("history", false) //esc closes the history first
                 if (levelEditor.isAnalysisShown) return levelEditor.run("closeAnalysis") //then the analysis
-                if (levelEditor.isMeasuring || levelEditor.measure) { //then the ruler button, then the ruler
-                    if (levelEditor.isMeasuring) levelEditor.run("ruler")
-                    else levelEditor.measure = null
-                    return
-                }
+                if (levelEditor.isMeasuring || levelEditor.measure) return levelEditor.run("ruler") //then the ruler
                 const code = document.getElementById("level-editor-code")
                 if (code.classList.contains("le-open")) return levelEditor.run("closeCode") //esc closes the javascript first
                 if (levelEditor.isFullTest) return levelEditor.run("fullTest") //then stops full test or quick test
@@ -1807,7 +1808,7 @@ Object.assign(levelEditor, {
                 levelEditor.edit(`${levelEditor.describe(rounds)} to ${typeName}`, data => {
                     data.elements = data.elements.map(el => {
                         if (!ids.includes(el.id)) return el
-                        const shared = { color: el.color, layer: el.layer, link: el.link, orLink: el.orLink, runs: el.runs, delay: el.delay, ...(el.group ? { group: el.group } : {}) }
+                        const shared = { color: el.color, layer: el.layer, link: el.link, orLink: el.orLink, runs: el.runs, startsOn: el.startsOn, delay: el.delay, ...(el.group ? { group: el.group } : {}) }
                         return { ...levelElements.create(typeName, { ...shared, ...levelElements.roundShape(el, typeName) }), id: el.id }
                     })
                     return ids
@@ -1964,22 +1965,22 @@ Object.assign(levelEditor, {
                 })
             },
         },
-        blockForce: { //a force on the selected blocks, its settings show in the info box, off keeps them for next time
-            label: "keeps pushing the block, the way and how hard are in its info box, steady or back and forth like a sine wave, on a constraint it swings", run() {
-                const blocks = levelEditor.selected().filter(el => el.type === "block")
-                if (!blocks.length) return
-                const isOn = !blocks.every(el => el.hasForce)
-                levelEditor.edit(`${levelEditor.describe(blocks)}.force ${isOn ? "on" : "off"}`, () => {
-                    for (const el of blocks) el.hasForce = isOn
-                    return blocks.map(el => el.id)
+        blockForce: { //a force on the selected blocks or constrained buzzsaws, its settings show in the info box, off keeps them for next time
+            label: "keeps pushing it, the way and how hard are in its info box, steady or back and forth like a sine wave, on a constraint it swings", run() {
+                const targets = levelEditor.selected().filter(el => el.type === "block" || (el.type === "buzzsaw" && levelElements.isConstrained(el)))
+                if (!targets.length) return
+                const isOn = !targets.every(el => el.hasForce)
+                levelEditor.edit(`${levelEditor.describe(targets)}.force ${isOn ? "on" : "off"}`, () => {
+                    for (const el of targets) el.hasForce = isOn
+                    return targets.map(el => el.id)
                 })
                 levelEditor.renderRight()
             },
         },
-        constrain: { //a constraint from a point above the selected block, drag the point where it goes
+        constrain: { //a constraint from a point above the selected block or buzzsaw, drag the point where it goes
             label: "hold it with a Matter.js constraint to a point in the level", run() {
                 const el = levelEditor.selected()[0]
-                if (!el || el.type !== "block") return
+                if (!el || (el.type !== "block" && el.type !== "buzzsaw")) return
                 const c = levelElements.center(el)
                 const anchor = levelEditor.snapPoint({ x: c.x, y: c.y - 200 })
                 const constraint = levelElements.create("constraint", { x: anchor.x, y: anchor.y, body: el.id, length: Math.round(c.y - anchor.y) })
@@ -2764,9 +2765,12 @@ Object.assign(levelEditor, {
             if (levelEditor.isHidden(el)) continue
             let isOn
             if (isSource) isOn = levelData.sourceState(el.id)
-            else {
+            else if (levelElements.isToggleLink(el)) {
+                const runtime = levelData.runtimes.get(el.id)
+                isOn = runtime && runtime.latch ? runtime.latch.isOn : el.startsOn !== false
+            } else {
                 const state = levelData.linkState(el, 1) //depth 1 skips its delay line, which would count this as a frame
-                isOn = state === null ? null : el.runs === "while off" ? !state : state
+                isOn = state === null ? null : el.runs === "off" || el.runs === "while off" || (el.type === "map" && el.on === "disappears") ? !state : state
             }
             if (isOn === null) continue
             const b = levelElements.bounds(el)
@@ -2970,7 +2974,7 @@ Object.assign(levelEditor, {
                 //<div class="le-grid le-two le-run le-flush-x">${levelEditor.button("test", levelEditor.isTesting ? `${stop} stop` : `${play} quick test`, "", levelEditor.isTesting)}${levelEditor.button("fullTest", isExport ? `${stop} stop` : `${play} full test`, "", isExport)}</div>
                 //and guns, after invincible, full test always gives every gun now: ${levelEditor.button("testGuns", "guns", "", levelEditor.isTestGuns, "start full test with every gun and full ammo, changing this restarts the test")}
                 //and mobs, only quick test used it, the last button after guns: ${levelEditor.button("testSpawning", "mobs", "", levelEditor.isTestSpawning || isExport, `quick test spawns mobs and power ups${isExport ? ", full test always does" : ""}`, { disabled: isExport })}
-                return `<div class="le-grid le-two le-test-settings le-flush-x le-flush-top">${levelEditor.button("seedInspector", "seed inspector", "", false, undefined, { className: "le-run" })}${levelEditor.button("fullTest", isExport ? `${stop} stop` : `${play} test`, "", isExport, undefined, { className: "le-run" })}</div>
+                return `<div class="le-grid le-two le-test-settings le-flush-x le-flush-top">${levelEditor.button("seedInspector", "seed inspector", "", false, undefined, { className: "le-run" })}${levelEditor.button("fullTest", `<span class="le-run-label">${isExport ? `${stop} stop` : `${play} test`}</span>${levelEditor.keyCap("fullTest")}`, "", isExport, undefined, { className: "le-run" })}</div>
             ${isExport ? `<div class="le-grid le-one le-flush-x">${levelEditor.button("testAutopilot", "autopilot", "", autopilot.isRequested())}</div>` : ""}
             <div class="le-grid le-time le-flush-x">${levelEditor.button("timeStop", "stop time", "", levelEditor.isTimeStopped, `everything but the player freezes, you can still edit, a speed starts it again${exportNote}`, { disabled: isExport })}${[0.1, 0.5, 1, 2].map(scale => levelEditor.button("timeScale", `${scale}×`, scale, !levelEditor.isTimeStopped && levelEditor.timeScale === scale, `game speed${exportNote}`, { disabled: isExport })).join("")}</div>
             <div class="le-grid le-sixths le-flush-x le-flush-bottom">${levelEditor.button("experiment", "experiment", "", false, levelEditor.loadoutTip(), { className: "le-half" })}${levelEditor.button("invincible", "invincible", "", levelEditor.isInvincible, "the player takes no damage, in test too, the health bars hide", { className: "le-half" })}${levelEditor.debugLayers.map(([name, tip]) => levelEditor.button("debugDraw", name, name, levelEditor.debugDraw.has(name), tip + exportNote, { disabled: isExport, className: "le-third" })).join("")}</div>`
@@ -3450,7 +3454,7 @@ Object.assign(levelEditor, {
     },
     renderStatus() { //the bar along the bottom, like VS Code's: tab hide, grid, snap, and the ruler, zoom, fit, and ghost, and the mouse, then on the right the analysis and history, flush with the window's edge
         document.getElementById("level-editor-status").innerHTML = `<button class="le-status-item le-status-tab" data-command="panels" title="${levelEditor.escape(levelEditor.tip("panels"))}">${levelEditor.keyCap("panels")} hide</button>
-            <span class="le-status-item" title="snap size, hold alt to place freely"><input class="le-number" aria-label="grid size" data-setting="grid" value="${levelEditor.grid}" spellcheck="false"><span class="le-segment">${levelEditor.button("grid", "grid", "", levelEditor.isGridShown)}${levelEditor.button("smartSnap", "snap", "", levelEditor.isSmartSnap)}${levelEditor.button("ruler", levelEditor.toolIcon("measure"), "", levelEditor.isMeasuring)}</span></span>
+            <span class="le-status-item" title="snap size, hold alt to place freely"><input class="le-number" aria-label="grid size" data-setting="grid" value="${levelEditor.grid}" spellcheck="false"><span class="le-segment">${levelEditor.button("grid", "grid", "", levelEditor.isGridShown)}${levelEditor.button("smartSnap", "snap", "", levelEditor.isSmartSnap)}${levelEditor.button("ruler", levelEditor.toolIcon("measure"), "", levelEditor.isMeasuring || !!levelEditor.measure)}</span></span>
             <span class="le-status-item">${levelEditor.button("levelZoom", levelEditor.statusIcon("zoom"), "", false, undefined, { className: "le-icon-button" })}<input class="le-number" aria-label="editor zoom" data-setting="zoom" value="${Math.round(levelEditor.zoomScale)}" spellcheck="false" title="the editor's zoom, the wheel zooms too"><span class="le-segment">${levelEditor.button("fit", "fit")}${levelEditor.button("ghost", levelEditor.statusIcon("ghost"), "", levelEditor.isCamera, undefined, { disabled: levelEditor.isFullTest })}</span>${levelEditor.keyCap("ghost")}</span>
             <span class="le-status-mouse" data-status-mouse title="where the mouse is"></span>
             <span class="le-status-item le-status-right">
@@ -3908,7 +3912,7 @@ Object.assign(levelEditor, {
             quarters: (isVertexEditable ? levelEditor.button("vertices", "vertices", "", isVertexMode, undefined, { className: pairs ? "le-half" : "le-wide" }) : "") +
                 (isShapeSwitch ? levelElements.groups.shape.map(name => levelEditor.button("shape", name, name, name === el.type, undefined, { className: isVertexEditable ? "" : "le-half" })).join("") : "") +
                 levelEditor.orderButtons([el], isVertexEditable ? "" : "le-half"),
-        }, "turns", el.type === "block" ? levelEditor.button("constrain", "constraint") + levelEditor.button("blockForce", "force", "", !!el.hasForce) : "", el.group ? levelEditor.button("group", "ungroup", "", true, "it's in a group, picked on its own from the explorer, ungroup takes the whole group apart") : ""])}
+        }, "turns", el.type === "block" ? levelEditor.button("constrain", "constraint") + levelEditor.button("blockForce", "force", "", !!el.hasForce) : el.type === "buzzsaw" ? levelEditor.button("constrain", "constraint") + (levelElements.isConstrained(el) ? levelEditor.button("blockForce", "force", "", !!el.hasForce) : "") : "", el.group ? levelEditor.button("group", "ungroup", "", true, "it's in a group, picked on its own from the explorer, ungroup takes the whole group apart") : ""])}
             ${levelEditor.codeArea(el)}`
     },
     levelKindTips: { //the level info box's training | progression

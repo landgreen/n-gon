@@ -140,7 +140,8 @@ Object.assign(levelData, {
             return [{ text: `if (${link.on}) {`, part, anchor: el.id }, ...levelData.indentLines(tag(list, part)), { text: "}", part, anchor: el.id }]
         }
         const delay = el.delay > 0 && (el.link || el.orLink) ? [{ text: `const ${name}Delay = level.delay(${levelElements.args(el.delay)}); //follows its link ${levelElements.args(el.delay)} cycles late`, part: "setup", anchor: el.id }] : []
-        return { setup: [...delay, ...tag(lines.setup, "setup")], custom: gate(lines.custom, "custom"), top: gate(lines.top, "top") }
+        const toggle = levelElements.isToggleLink(el) && (el.link || el.orLink) ? [{ text: `const ${name}Toggle = level.latch(${el.startsOn === false ? "false" : ""}); //toggles each time its link turns on`, part: "setup", anchor: el.id }] : []
+        return { setup: [...delay, ...toggle, ...tag(lines.setup, "setup")], custom: gate(lines.custom, "custom"), top: gate(lines.top, "top") }
     },
     exportElement(el, name, context) { //one element's generated lines, including its control links
         const lines = levelData.exportLines(el, name, context)
