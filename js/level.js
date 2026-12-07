@@ -33,8 +33,8 @@ const level = {
         if (levelEditor.isActive) { //every level start while the level editor is open is its level, see js/level-editor.js
             levelEditor.startLevel()
         } else if (level.levelsCleared === 0 && !level.isCommunityTraining) { //this code only runs on the first level, a community training level is set up like the training levels after walk
-            if (false) {
-            // if (true) {
+            // if (false) {
+            if (true) {
                 level.load(simulation.isTraining ? level.levels[level.onLevel] : "initial") //normal starting level **************************************************
             } else { //testing setup
                 // simulation.enableConstructMode()  //used to build maps in testing mode

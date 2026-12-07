@@ -714,13 +714,6 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     font-size: 0.8em;
 }
 
-.stopping-credit {
-    margin-left: auto;
-    opacity: 0.55;
-    font-size: 0.8em;
-    white-space: nowrap;
-}
-
 .stopping-orbs {
     min-height: 1.32em; /* height of a gun, field, or tech orb */
     display: flex;
@@ -797,11 +790,20 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     font-size: 1.136em; /* 1.32em inline orb becomes the usual 1.5em title orb */
 }
 
-button.cancel-card {
-    width: 95px;
+.stopping-next {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: content-box;
+    width: 275px;
     font-family: inherit;
     color: inherit;
     cursor: pointer;
+}
+
+.stopping-next > span {
+    margin-right: 10px;
+    font-variant-numeric: tabular-nums;
 }
 
 .research-cancel {

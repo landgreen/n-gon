@@ -1500,7 +1500,7 @@ const powerUps = {
                 const bundle = Object.entries(rewards[index])
                 const icons = bundle.map(([type, count]) => powerUps.orb[type](count)).join("")
                 const label = bundle.map(([type, count]) => `${count} ${type}`).join(", ")
-                bar.innerHTML = `<span>spawn</span><span class="stopping-orbs" role="img" aria-label="${label}">${icons}</span><span class="stopping-credit">optimal stopping</span>`
+                bar.innerHTML = `<span>spawn</span><span class="stopping-orbs" role="img" aria-label="${label}">${icons}</span>`
                 const choose = card.onclick
                 card.onclick = card.onauxclick = event => {
                     if (!simulation.isChoosing || !grid.contains(card)) return
@@ -1512,17 +1512,22 @@ const powerUps = {
             reveal()
             if (index === cards.length - 1) return
 
-            const cancel = controls.querySelector(".cancel-card")
+            const research = controls.querySelector(".research-card")
             const next = document.createElement("button")
             next.type = "button"
-            next.className = "cancel-card"
+            next.className = "research-card stopping-next"
             next.textContent = "next"
             next.title = "Pass on this choice to reveal the next card"
-            cancel.replaceWith(next)
+            const positionLabel = document.createElement("span")
+            const updatePosition = () => { positionLabel.textContent = `${index + 1}/${cards.length}` }
+            updatePosition()
+            next.append(positionLabel)
+            research.replaceWith(next)
             next.onclick = () => {
                 index++
                 reveal()
-                if (index === cards.length - 1) next.replaceWith(cancel)
+                if (index === cards.length - 1) next.replaceWith(research)
+                else updatePosition()
             }
         },
         effect(position = 0) {
