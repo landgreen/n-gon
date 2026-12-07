@@ -658,17 +658,6 @@ Object.assign(levelEditor, {
             return `<button class="le-history-line${isNow ? " le-current" : ""}${v.isAuto ? " le-undone" : ""}" data-command="restoreVersion" data-arg="${i}" title="${isNow ? "the level is this version now" : "go back to this version, undo comes back"}">${levelEditor.escape(levelEditor.versionTime(v.time))} <span class="le-id">${levelEditor.escape(v.label)}</span></button>`
         }).join("") || `<div class="le-history-line le-undone">none yet</div>`
     },
-    backupAll() { //every local level in one file, import's open file reads it back
-        levelEditor.flush()
-        const levels = levelData.store.names().map(name => levelData.store.get(name))
-        const text = JSON.stringify({ nGonLevelBackup: 1, time: new Date().toISOString(), levels })
-        const link = document.createElement("a")
-        link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }))
-        link.download = `n-gon-levels-${new Date().toISOString().slice(0, 10)}.json`
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-        simulation.inGameConsole(`<em>//backed up ${levels.length} level${levels.length === 1 ? "" : "s"}</em>`)
-    },
     backupOf(text) { //the levels in a backup file, or null if it isn't one, nothing runs
         let parsed
         try {
@@ -1593,6 +1582,14 @@ Object.assign(levelEditor, {
                 levelEditor.openSeedInspector(seedText)
             },
         },
+        seedAction: { //the seed inspector's generate and clear buttons
+            label: "seed", run(action) {
+                const input = document.querySelector("#level-editor-code #le-seed-inspect-input")
+                if (!input) return
+                input.value = action === "generate" ? seedRng.generateSeed() : ""
+                input.dispatchEvent(new Event("change"))
+            },
+        },
         fullTest: { //the export JS, everything a run would do
             label: "full test: plays the javascript export writes, exactly what the game would load, mobs and power ups always spawn, editing anything stops it", keys: ["v"], run() {
                 if (levelEditor.isFullTest) return levelEditor.stopFullTest()
@@ -1619,11 +1616,11 @@ Object.assign(levelEditor, {
         deselect: {
             label: "deselect", keys: ["escape"], run() {
                 levelEditor.drag = null
-                if (levelEditor.isHistoryOpen) return levelEditor.run("history", false) //esc closes the history first
+                const code = document.getElementById("level-editor-code")
+                if (code?.classList?.contains?.("le-open")) return levelEditor.run("closeCode") //esc closes the modal panel first
+                if (levelEditor.isHistoryOpen) return levelEditor.run("history", false) //then the history
                 if (levelEditor.isAnalysisShown) return levelEditor.run("closeAnalysis") //then the analysis
                 if (levelEditor.isMeasuring || levelEditor.measure) return levelEditor.run("ruler") //then the ruler
-                const code = document.getElementById("level-editor-code")
-                if (code.classList.contains("le-open")) return levelEditor.run("closeCode") //esc closes the javascript first
                 if (levelEditor.isFullTest) return levelEditor.run("fullTest") //then stops full test or quick test
                 if (levelEditor.isTesting) return levelEditor.run("test")
                 if (levelEditor.picking) { //then stops picking
@@ -1864,9 +1861,66 @@ Object.assign(levelEditor, {
                 levelEditor.renderRight()
             },
         },
+        keyColor: { //switch selected keys and keyholes between yellow, pink, and teal
+            label: "yellow, pink, or teal", run(color) {
+                const items = levelEditor.selected().filter(el => (el.type === "key" || el.type === "keyhole") && el.color !== color)
+                if (!items.length || !levelElements.keyColors.includes(color)) return
+                levelEditor.edit(`${levelEditor.describe(items)}.color = ${color}`, () => {
+                    for (const el of items) el.color = color
+                    return items.map(el => el.id)
+                })
+                levelEditor.renderRight()
+            },
+        },
+        zoneShape: { //switch selected zones between box and circle, keeping the middle and size
+            label: "box or circle", run(shape) {
+                const isCircle = shape === "circle"
+                if (shape !== "box" && shape !== "circle") return
+                const zones = levelEditor.selected().filter(el => el.type === "zone" && !!el.circle !== isCircle)
+                if (!zones.length) return
+                levelEditor.edit(`${levelEditor.describe(zones)} to ${shape}`, () => {
+                    for (const el of zones) levelElements.types.zone.setCircle(el, isCircle)
+                    return zones.map(el => el.id)
+                })
+                levelEditor.renderRight()
+            },
+        },
+        bossType: { //switch selected bosses between boss and 2nd boss, where it is, its spots, vetoes, links, and group stay
+            label: "boss or 2nd boss", run(typeName) {
+                const bosses = levelEditor.selected().filter(el => levelElements.bossModes.includes(el.type) && el.type !== typeName)
+                if (!bosses.length || !levelElements.bossModes.includes(typeName)) return
+                const ids = bosses.map(el => el.id)
+                levelEditor.edit(`${levelEditor.describe(bosses)} to ${levelElements.nameOf(typeName)}`, data => {
+                    data.elements = data.elements.map(el => {
+                        if (!ids.includes(el.id)) return el
+                        const shared = { x: el.x, y: el.y, spots: el.spots.map(s => s.slice()), veto: el.veto.slice(), link: el.link, orLink: el.orLink, runs: el.runs, delay: el.delay, ...(el.group ? { group: el.group } : {}) }
+                        return { ...levelElements.create(typeName, shared), id: el.id }
+                    })
+                    return ids
+                })
+                levelEditor.renderRight()
+            },
+        },
+        mobType: { //switch selected random mob spawners between mob, small mobs, and group, where it is, its chance, links, and group stay
+            label: "mob, small mobs, or group", run(typeName) {
+                const mobs = levelEditor.selected().filter(el => levelElements.mobModes.includes(el.type) && el.type !== typeName)
+                if (!mobs.length || !levelElements.mobModes.includes(typeName)) return
+                const ids = mobs.map(el => el.id)
+                levelEditor.edit(`${levelEditor.describe(mobs)} to ${levelElements.nameOf(typeName)}`, data => {
+                    data.elements = data.elements.map(el => {
+                        if (!ids.includes(el.id)) return el
+                        const shared = { x: el.x, y: el.y, chance: el.chance, link: el.link, orLink: el.orLink, runs: el.runs, delay: el.delay, ...(el.group ? { group: el.group } : {}) }
+                        return { ...levelElements.create(typeName, shared), id: el.id }
+                    })
+                    return ids
+                })
+                levelEditor.renderRight()
+            },
+        },
         shape: { //switch selected map and blocks to the other one
             label: "map or block", run(typeName) {
                 const shapes = levelEditor.selected().filter(el => levelElements.groups.shape.includes(el.type) && el.type !== typeName)
+                if (!shapes.length) return
                 const ids = shapes.map(el => el.id)
                 levelEditor.edit(`${levelEditor.describe(shapes)} to ${typeName}`, data => {
                     data.elements = data.elements.map(el => {
@@ -2097,10 +2151,12 @@ Object.assign(levelEditor, {
         },
         //analysis
         analyze: { //the analysis in the inspector, click a line to go to what it's about
-            label: "issues, the level checked against the standard levels", run() {
-                levelEditor.analysisReport = levelEditor.runAnalysis()
-                levelEditor.isAnalysisShown = true
-                levelEditor.isHistoryOpen = false
+            label: "issues, the level checked against the standard levels", run(isOpen) {
+                levelEditor.isAnalysisShown = isOpen === undefined || isOpen === "" ? !levelEditor.isAnalysisShown : !!isOpen
+                if (levelEditor.isAnalysisShown) {
+                    levelEditor.analysisReport = levelEditor.runAnalysis()
+                    levelEditor.isHistoryOpen = false
+                }
                 levelEditor.renderRight()
             },
         },
@@ -2122,9 +2178,6 @@ Object.assign(levelEditor, {
                     field.showPicker() //opens the list, it needs the click that ran this
                 } catch (error) { } //an older browser just focuses it
             },
-        },
-        copyAnalysis: {
-            label: "copy the issues as text", run: () => levelEditor.copy(levelAnalysis.text(levelEditor.analysisReport || levelEditor.runAnalysis()), "issues"),
         },
         fixProblem: { //an analysis line that adding something fixes, like no boss, adds it somewhere sensible, goes to it, and keeps the analysis open
             label: "add it", run(typeName) {
@@ -2214,13 +2267,13 @@ Object.assign(levelEditor, {
             }
         },
         importLevel: {
-            label: "import a level's javascript as a new local level", run() {
-                levelEditor.openPanel("import level", "", "", "import")
+            label: "paste a level's javascript to import it as a new local level", run() {
+                levelEditor.openPanel("", "", "", "import")
             },
         },
         importText: { //the import panel's import button, a level with javascript asks first, see confirmImport()
-            label: "import the pasted javascript as a new local level", run() {
-                const text = document.querySelector("#level-editor-code textarea").value
+            label: "import the pasted javascript as a new local level", run(source) {
+                const text = typeof source === "string" ? source : document.querySelector("#level-editor-code textarea").value
                 if (!text.trim()) return
                 const backup = levelEditor.backupOf(text) //a file from back up all, every level in it
                 if (backup) {
@@ -2281,11 +2334,11 @@ Object.assign(levelEditor, {
         importBack: { //the import warning's back button, the pasted text is still there
             label: "back to the import box", run() {
                 const text = levelEditor.pendingImport ? levelEditor.pendingImport.text : ""
-                levelEditor.openPanel("import level", text, "", "import")
+                levelEditor.openPanel("", text, "", "import")
             },
         },
-        openFile: { //the import panel, a file instead of pasting, then it imports
-            label: "load a level from a .js or .txt file", run: () => document.getElementById("level-editor-import-file").click(),
+        openFile: { //the load menu's import file button, picks a file and imports it
+            label: "import a level from a .js or .txt file", run: () => document.getElementById("level-editor-import-file").click(),
         },
         newLevel: { label: "a new level with ground, an entrance, and an exit", run: () => levelEditor.setData(levelData.blank(levelData.freeName("untitled"))) },
         duplicateLevel: { //a copy of this level to experiment on, it opens the copy
@@ -2328,7 +2381,6 @@ Object.assign(levelEditor, {
                 }
             },
         },
-        backupAll: { label: "back up all: every local level in one file, import's open file restores it", run: () => levelEditor.backupAll() },
         deleteLevel: {
             label: "delete level", run(name) {
                 const changes = levelEditor.changesOf(name) //one nobody changed goes without asking, like a copy of a written level that was only looked at, otherwise it says what changed
@@ -2959,7 +3011,7 @@ Object.assign(levelEditor, {
             title: "load",
             note: () => levelEditor.storageText(), //how much of localStorage is used, on the right of its title
             render: () => `<div class="le-load-box"><div class="le-load" data-load-local></div></div>
-                <div class="le-load-box"><div class="le-grid le-sixths le-flush-x">${levelEditor.button("newLevel", "new", "", false, undefined, { className: "le-third" })}${levelEditor.button("importLevel", "import", "", false, undefined, { className: "le-third" })}${levelEditor.button("code", "export", "", false, undefined, { className: "le-third" })}${levelEditor.button("duplicateLevel", "fork", "", false, undefined, { className: "le-third" })}${levelEditor.button("backupAll", "back up all", "", false, undefined, { className: "le-third" })}${levelEditor.button("pool", levelEditor.isInPool() ? "in level pool" : "+ level pool", "", levelEditor.isInPool(), levelEditor.data.isTraining ? "only progression levels go in the level pool, training levels are in the title page's training menu" : undefined, { className: "le-third", disabled: levelEditor.data.isTraining })}</div>
+                <div class="le-load-box"><div class="le-grid le-sixths le-flush-x">${levelEditor.button("newLevel", "new", "", false, undefined, { className: "le-third" })}${levelEditor.button("importLevel", "import text", "", false, undefined, { className: "le-third" })}${levelEditor.button("openFile", "import file", "", false, undefined, { className: "le-third" })}${levelEditor.button("duplicateLevel", "fork", "", false, undefined, { className: "le-third" })}${levelEditor.button("pool", levelEditor.isInPool() ? "in level pool" : "+ level pool", "", levelEditor.isInPool(), levelEditor.data.isTraining ? "only progression levels go in the level pool, training levels are in the title page's training menu" : undefined, { className: "le-third", disabled: levelEditor.data.isTraining })}${levelEditor.button("code", "export", "", false, undefined, { className: "le-third" })}</div>
                 <div class="le-load-bottom"><div class="le-load" data-load-written></div><a class="le-button le-site-link" href="https://whyisthisnotavalable.github.io/n-vote/" target="_blank" rel="noopener" title="n-vote, a fan site for n-gon maps: upload your export, download other players' maps, and rate them. import a download here to play it, maps are javascript, so only run ones you trust"><span class="site-link-name">n-vote</span><span class="le-site-note">upload, download</span></a></div></div>`, //two boxes with the panel's gray between them: the local levels, then the buttons, then the local levels, then new, import, the pool, and export, then the written levels, filled in when it opens, see renderLoadList(), with the fan site for sharing levels on the same row as its title
         },
         {
@@ -3029,10 +3081,11 @@ Object.assign(levelEditor, {
         textarea.placeholder = isImport ? "paste a level's javascript, like export JS writes" : ""
         report.hidden = !html
         report.innerHTML = html || ""
-        panel.querySelector("[data-code-name]").textContent = name
-        panel.querySelector('[data-command="copyPanel"]').hidden = isEditable || isConfirm
+        const nameEl = panel.querySelector("[data-code-name]")
+        nameEl.textContent = name
+        nameEl.hidden = !name
+        panel.querySelector('[data-command="copyPanel"]').hidden = isEditable || isConfirm || !html
         panel.querySelector('[data-command="downloadPanel"]').hidden = isEditable || !!html
-        panel.querySelector('[data-command="openFile"]').hidden = !isImport
         panel.querySelector('[data-command="importText"]').hidden = !isImport
         panel.querySelector('[data-command="applyCode"]').hidden = mode !== "code"
         panel.querySelector('[data-command="codeNext"]').hidden = true //setCodeFocus() shows it
@@ -3082,8 +3135,7 @@ Object.assign(levelEditor, {
                 <label class="le-seed-label" for="le-seed-inspect-input">seed</label>
                 <input id="le-seed-inspect-input" class="le-value le-seed-input" type="text" value="${levelEditor.escape(initial)}" placeholder="random" spellcheck="false" autocomplete="off">
                 <span class="le-segment">
-                    <button type="button" class="le-button" data-seed-action="generate" title="generate a new random seed for this level">generate</button>
-                    <button type="button" class="le-button" data-seed-action="clear" title="clear the level's seed so it starts random">clear</button>
+                    ${levelEditor.button("seedAction", "generate", "generate", false, "generate a new random seed for this level")}${levelEditor.button("seedAction", "clear", "clear", false, "clear the level's seed so it starts random")}
                 </span>
             </div>
             <pre class="le-seed-pre${isRandom ? " le-seed-random" : ""}">${levelEditor.escape(text)}</pre>`
@@ -3123,19 +3175,6 @@ Object.assign(levelEditor, {
         input.addEventListener("change", () => {
             const trimmed = refresh(input.value)
             commit(trimmed)
-        })
-        bar.addEventListener("click", event => {
-            const btn = event.target.closest("[data-seed-action]")
-            if (!btn) return
-            if (btn.dataset.seedAction === "generate") {
-                input.value = seedRng.generateSeed()
-                refresh(input.value)
-                commit(input.value)
-            } else if (btn.dataset.seedAction === "clear") {
-                input.value = ""
-                refresh("")
-                commit("")
-            }
         })
     },
     confirmImport(parts) { //the import warning: a pasted level's javascript doesn't run until the player reads it and says so, levelEditor.pendingImport is the level
@@ -3456,10 +3495,10 @@ Object.assign(levelEditor, {
         document.getElementById("level-editor-status").innerHTML = `<button class="le-status-item le-status-tab" data-command="panels" title="${levelEditor.escape(levelEditor.tip("panels"))}">${levelEditor.keyCap("panels")} hide</button>
             <span class="le-status-item" title="snap size, hold alt to place freely"><input class="le-number" aria-label="grid size" data-setting="grid" value="${levelEditor.grid}" spellcheck="false"><span class="le-segment">${levelEditor.button("grid", "grid", "", levelEditor.isGridShown)}${levelEditor.button("smartSnap", "snap", "", levelEditor.isSmartSnap)}${levelEditor.button("ruler", levelEditor.toolIcon("measure"), "", levelEditor.isMeasuring || !!levelEditor.measure)}</span></span>
             <span class="le-status-item">${levelEditor.button("levelZoom", levelEditor.statusIcon("zoom"), "", false, undefined, { className: "le-icon-button" })}<input class="le-number" aria-label="editor zoom" data-setting="zoom" value="${Math.round(levelEditor.zoomScale)}" spellcheck="false" title="the editor's zoom, the wheel zooms too"><span class="le-segment">${levelEditor.button("fit", "fit")}${levelEditor.button("ghost", levelEditor.statusIcon("ghost"), "", levelEditor.isCamera, undefined, { disabled: levelEditor.isFullTest })}</span>${levelEditor.keyCap("ghost")}</span>
-            <span class="le-status-mouse" data-status-mouse title="where the mouse is"></span>
+            <span class="le-status-mouse" data-status-mouse title="where the mouse is"><span class="le-status-mouse-x" data-status-x></span><span class="le-status-mouse-comma" data-status-comma></span><span class="le-status-mouse-y" data-status-y></span></span>
             <span class="le-status-item le-status-right">
                 <button class="le-button le-status-unsaved" data-command="code" data-status-unsaved${levelData.store.isFailing ? "" : " hidden"} title="the browser wouldn't save the level, storage is full or blocked, export it and copy it somewhere safe">not saved, export a backup</button>
-                <button class="le-button le-status-problems${levelEditor.problemIsFix ? " le-status-fix" : ""}" data-command="analyze" data-status-problems title="${levelEditor.escape(levelEditor.tip("analyze"))}">${levelEditor.problemText}</button>
+                <button class="le-button le-status-problems${levelEditor.problemIsFix ? " le-status-fix" : ""}${levelEditor.isAnalysisShown ? " le-on" : ""}" data-command="analyze" data-status-problems title="${levelEditor.escape(levelEditor.tip("analyze"))}">${levelEditor.problemText}</button>
             </span>
             <span class="le-status-item">${levelEditor.keyCap("undo")}<span class="le-segment le-history-box">${levelEditor.button("undo", levelEditor.arrowIcon("undo"))}${levelEditor.button("redo", levelEditor.arrowIcon("redo"))}${levelEditor.button("history", "history", "", levelEditor.isHistoryOpen)}</span></span>`
         levelEditor.statusMouse = ""
@@ -3606,11 +3645,17 @@ Object.assign(levelEditor, {
         if (stopHint) stopHint.innerHTML = `${levelEditor.keyCap("deselect")} stop` //esc stops the test, see the deselect command
     },
     updateStatusMouse(point) { //each frame, only touches the page when it changes
-        const text = levelEditor.isMouseOnCanvas ? `${Math.round(point.x)}, ${Math.round(point.y)}` : ""
+        const isShown = levelEditor.isMouseOnCanvas
+        const x = isShown ? String(Math.round(point.x)) : ""
+        const y = isShown ? String(Math.round(point.y)) : ""
+        const text = isShown ? `${x}, ${y}` : ""
         if (text === levelEditor.statusMouse) return
         levelEditor.statusMouse = text
         const span = document.querySelector("#level-editor-status [data-status-mouse]")
-        if (span) span.textContent = text
+        if (!span) return
+        span.querySelector("[data-status-x]").textContent = x
+        span.querySelector("[data-status-comma]").textContent = isShown ? ", " : ""
+        span.querySelector("[data-status-y]").textContent = y
     },
     countProblems(delay = 2000) { //background analysis waits for edits to settle; explicit checks can run immediately
         clearTimeout(levelEditor.problemTimer)
@@ -3667,7 +3712,7 @@ Object.assign(levelEditor, {
         const used = levelData.store.used()
         const quota = levelData.store.quota
         const size = n => n < 100000 ? `${Math.ceil(n / 1000)} kB` : `${Number((n / 1000000).toFixed(1))} MB`
-        return `<span class="le-storage${used > 0.8 * quota ? " le-storage-full" : ""}" title="saved in your browser, shared with settings and checkpoints">${size(used)} of ${size(quota)} used</span>`
+        return `<span class="le-storage${used > 0.8 * quota ? " le-storage-full" : ""}" title="saved in your browser, shared with settings and checkpoints">${size(used)} of ${size(quota)}</span>`
     },
     renderLoadList() {
         const current = levelEditor.data.name
@@ -3711,6 +3756,7 @@ Object.assign(levelEditor, {
         levelEditor.inspected = levelEditor.isHistoryOpen ? "history" : levelEditor.isAnalysisShown ? "analysis" : elements.map(el => `${el.id}:${el.type}`).join()
         levelEditor.inspectedRows = levelEditor.shownRows(elements)
         document.querySelector('#level-editor-status [data-command="history"]')?.classList.toggle("le-on", levelEditor.isHistoryOpen)
+        document.querySelector('#level-editor-status [data-command="analyze"]')?.classList.toggle("le-on", levelEditor.isAnalysisShown)
         levelEditor.renderExplorer()
     },
     refreshRight() { //redraws, or while a field has focus only updates the values, so typing and arrow keys aren't interrupted
@@ -3885,18 +3931,25 @@ Object.assign(levelEditor, {
         if (type && type.isCode) return levelEditor.inspectCode(el)
         const runtime = levelData.runtimes.get(el.id)
         const isShape = levelElements.groups.shape.includes(el.type)
+        const isKey = el.type === "key" || el.type === "keyhole"
+        const isBoss = levelElements.bossModes.includes(el.type)
+        const isMobMode = levelElements.mobModes.includes(el.type)
         const isVertexEditable = levelElements.isVertexEditable(el)
-        const shapes = type?.rounds ? levelEditor.switchRow("round", type.rounds, el.type, name => levelEditor.roundTips[name], name => name === "fill" ? "rect" : name) :
-            el.type === "laser" ? levelEditor.switchRow("laserStyle", Object.keys(levelElements.laserStyles), el.style, name => name === "arc" ? "electricity, it hits a little wider than a beam" : "a dashed beam") :
-                type?.modes ? levelEditor.switchRow("triggerMode", type.modes, el.type, name => levelElements.types[name].tip, name => name, "le-tight") :
-                    type?.isGate ? levelEditor.switchRow("gate", Object.keys(levelElements.gates), levelElements.gateName(el), name => levelElements.gates[name].tip) : ""
+        const shapes = isShape ? levelEditor.switchRow("shape", levelElements.groups.shape, el.type) :
+            isKey ? levelEditor.switchRow("keyColor", levelElements.keyColors, el.color, undefined, name => name, "le-tight") :
+                el.type === "zone" ? levelEditor.switchRow("zoneShape", ["box", "circle"], el.circle ? "circle" : "box") :
+                    isBoss ? levelEditor.switchRow("bossType", levelElements.bossModes, el.type, name => levelElements.types[name].tip, name => levelElements.nameOf(name)) :
+                        isMobMode ? levelEditor.switchRow("mobType", levelElements.mobModes, el.type, name => levelElements.types[name].tip, name => name === "smallMobs" ? "small" : levelElements.nameOf(name), "le-tight") :
+                            type?.rounds ? levelEditor.switchRow("round", type.rounds, el.type, name => levelEditor.roundTips[name], name => name === "fill" ? "rect" : name) :
+                                el.type === "laser" ? levelEditor.switchRow("laserStyle", Object.keys(levelElements.laserStyles), el.style, name => name === "arc" ? "electricity, it hits a little wider than a beam" : "a dashed beam") :
+                                    type?.modes ? levelEditor.switchRow("triggerMode", type.modes, el.type, name => levelElements.types[name].tip, name => name, "le-tight") :
+                                        type?.isGate ? levelEditor.switchRow("gate", Object.keys(levelElements.gates), levelElements.gateName(el), name => levelElements.gates[name].tip) : ""
         const props = type ? type.props : []
         const isVertexMode = levelEditor.vertexElement() === el
         const shown = props.filter(prop => !prop.isShown || prop.isShown(el))
         const settings = levelEditor.propsCode([el], shown, false)
-        const isTypeSwitch = type?.rounds || type?.modes //a different type writes all different code, so edited code stays what it is
-        const isShapeSwitch = isShape && !el.edited //map and block, at the bottom next to vertices
-        const pairs = (isShapeSwitch ? 1 : 0) + (levelEditor.isDrawing([el]) ? 1 : 0) //map and block, to top and to bottom, a quarter each next to vertices, or a half each without it
+        const isTypeSwitch = isShape || isBoss || isMobMode || type?.rounds || type?.modes //a different type writes all different code, so edited code stays what it is
+        const pairs = levelEditor.isDrawing([el]) ? 1 : 0 //to top and to bottom, a quarter each next to vertices, or a half each without it
         return `${levelEditor.hotkeys(levelEditor.isCopyable(el), !(type && type.isSingleton))}
             <div class="le-row"><span class="le-name">${levelElements.nameOf(el.type)}</span><span class="le-id">#${el.id}</span><span class="le-fill"></span>${el.edited && isTypeSwitch ? "" : shapes}</div>
             <div class="le-code"><span class="color-symbol">{</span>
@@ -3908,9 +3961,8 @@ Object.assign(levelEditor, {
             ${levelElements.isLinkSource(el) ? levelEditor.inspectLinks(el) : ""}
             ${isVertexMode && levelEditor.vertex.error ? `<div class="le-error">//${levelEditor.escape(levelEditor.vertex.error)}</div>` : ""}
             ${runtime && runtime.error ? `<div class="le-error">//${levelEditor.escape(runtime.error.message)}</div>` : ""}
-            ${levelEditor.actionRows([el], [{ //vertices half, map and block or to top and to bottom a quarter each, then the turns and flips, then constraint and force
+            ${levelEditor.actionRows([el], [{ //vertices half, to top and to bottom a quarter each, then the turns and flips, then constraint and force
             quarters: (isVertexEditable ? levelEditor.button("vertices", "vertices", "", isVertexMode, undefined, { className: pairs ? "le-half" : "le-wide" }) : "") +
-                (isShapeSwitch ? levelElements.groups.shape.map(name => levelEditor.button("shape", name, name, name === el.type, undefined, { className: isVertexEditable ? "" : "le-half" })).join("") : "") +
                 levelEditor.orderButtons([el], isVertexEditable ? "" : "le-half"),
         }, "turns", el.type === "block" ? levelEditor.button("constrain", "constraint") + levelEditor.button("blockForce", "force", "", !!el.hasForce) : el.type === "buzzsaw" ? levelEditor.button("constrain", "constraint") + (levelElements.isConstrained(el) ? levelEditor.button("blockForce", "force", "", !!el.hasForce) : "") : "", el.group ? levelEditor.button("group", "ungroup", "", true, "it's in a group, picked on its own from the explorer, ungroup takes the whole group apart") : ""])}
             ${levelEditor.codeArea(el)}`
@@ -4065,16 +4117,24 @@ Object.assign(levelEditor, {
         return buttons ? `<div class="le-grid le-even">${buttons}</div>` : ""
     },
     inspectMany(elements) {
-        const isShapes = elements.every(el => levelElements.groups.shape.includes(el.type))
+        const isShapes = elements.every(el => levelElements.groups.shape.includes(el.type)) && elements.every(el => !el.edited)
+        const isKeys = elements.every(el => el.type === "key" || el.type === "keyhole")
+        const isZones = elements.every(el => el.type === "zone")
+        const isBosses = elements.every(el => levelElements.bossModes.includes(el.type)) && elements.every(el => !el.edited)
+        const isMobModes = elements.every(el => levelElements.mobModes.includes(el.type)) && elements.every(el => !el.edited)
+        const topSwitch = isShapes ? levelEditor.switchRow("shape", levelElements.groups.shape, elements.every(el => el.type === elements[0].type) ? elements[0].type : "") :
+            isKeys ? levelEditor.switchRow("keyColor", levelElements.keyColors, elements.every(el => el.color === elements[0].color) ? elements[0].color : "", undefined, name => name, "le-tight") :
+                isZones ? levelEditor.switchRow("zoneShape", ["box", "circle"], elements.every(el => !!el.circle === !!elements[0].circle) ? (elements[0].circle ? "circle" : "box") : "") :
+                    isBosses ? levelEditor.switchRow("bossType", levelElements.bossModes, elements.every(el => el.type === elements[0].type) ? elements[0].type : "", name => levelElements.types[name].tip, name => levelElements.nameOf(name)) :
+                        isMobModes ? levelEditor.switchRow("mobType", levelElements.mobModes, elements.every(el => el.type === elements[0].type) ? elements[0].type : "", name => levelElements.types[name].tip, name => name === "smallMobs" ? "small" : levelElements.nameOf(name), "le-tight") : ""
         const props = levelEditor.sharedProps(elements)
-        return `<canvas class="le-minimap" data-selection-map title="what's selected, click to fit it in the view"></canvas>${levelEditor.hotkeys(elements.some(levelEditor.isCopyable), elements.some(el => !levelEditor.isSingleton(el)))}<div class="le-row"><span class="le-name">${elements.length} selected</span></div>
+        return `<canvas class="le-minimap" data-selection-map title="what's selected, click to fit it in the view"></canvas>${levelEditor.hotkeys(elements.some(levelEditor.isCopyable), elements.some(el => !levelEditor.isSingleton(el)))}<div class="le-row"><span class="le-name">${elements.length} selected</span><span class="le-fill"></span>${topSwitch}</div>
             ${props.length ? levelEditor.propsCode(elements, props) : ""}
             ${levelEditor.actionRows(elements, [
             levelEditor.alignButtons(),
-            { //map and block, or to top and to bottom, a quarter each, share a row with group, alone group is the whole row
-                quarters: (isShapes ? levelElements.groups.shape.map(name => levelEditor.button("shape", name, name, elements.every(el => el.type === name))).join("") : "") +
-                    levelEditor.orderButtons(elements) +
-                    levelEditor.button("group", elements.some(el => el.group) ? "ungroup" : "group", "", elements.some(el => el.group), undefined, { className: isShapes || levelEditor.isDrawing(elements) ? "le-half" : "le-wide" }),
+            { //to top and to bottom, a quarter each, share a row with group, alone group is the whole row
+                quarters: levelEditor.orderButtons(elements) +
+                    levelEditor.button("group", elements.some(el => el.group) ? "ungroup" : "group", "", elements.some(el => el.group), undefined, { className: levelEditor.isDrawing(elements) ? "le-half" : "le-wide" }),
             },
         ], true)}`
     },
@@ -4100,7 +4160,7 @@ Object.assign(levelEditor, {
                 `<button class="le-analysis-line le-${line.status}${isCurrent ? " le-current" : ""}" data-command="jumpProblem" data-arg="${ids.join(",")}" title="go to it${ids.length > 1 ? `, ${ids.length} of them, click again for the next` : ""}">${body}</button>${repair}` :
                 `<div class="le-analysis-line le-${line.status}">${body}</div>`
         }).join("")).join("")
-        return `<div class="le-row"><span class="le-name">issues</span><span class="le-fill"></span><span class="le-segment">${levelEditor.button("copyAnalysis", "copy")}${levelEditor.button("closeAnalysis", "×")}</span></div>
+        return `<div class="le-row"><span class="le-name">issues</span><span class="le-fill"></span><span class="le-segment">${levelEditor.button("closeAnalysis", "×")}</span></div>
             <div class="le-analysis">${lines}</div>`
     },
     applyLevelCode(text) { //code that can't be read returns why and changes nothing, the level starts again to run it, nothing but comments is no code
@@ -4584,6 +4644,11 @@ Object.assign(levelEditor, {
     })
     window.addEventListener("beforeunload", () => levelEditor.flush())
 
+    for (const button of document.querySelectorAll?.("#level-editor-code button[data-command]") || []) {
+        const name = button.dataset.command
+        const tip = levelEditor.commands[name] && levelEditor.tip(name)
+        if (tip && !button.title) button.title = name === "applyCode" || name === "importText" ? `${tip}  ${levelEditor.keyText("mod+enter")}` : tip
+    }
     for (const id of ["level-editor-left", "level-editor-right", "level-editor-code", "level-editor-status"]) {
         const panel = document.getElementById(id)
         //the panels aren't part of the game, so clicks don't fire and typing doesn't move the player
@@ -4719,16 +4784,14 @@ Object.assign(levelEditor, {
             levelEditor.setVertices(points, summary => `edit vertices ${summary}`)
         }
     })
-    document.getElementById("level-editor-import-file").addEventListener("change", event => { //open file, its text goes in the import box and imports
+    document.getElementById("level-editor-import-file").addEventListener("change", event => { //import file, reads the file and imports it
         const file = event.target.files[0]
         event.target.value = "" //the same file can be opened again
         if (!file) return
         const request = ++levelEditor.fileRequest
         file.text().then(text => {
             if (request !== levelEditor.fileRequest) return
-            document.querySelector("#level-editor-code textarea").value = text
-            levelEditor.colorPanel()
-            levelEditor.run("importText")
+            levelEditor.run("importText", text)
         }).catch(error => {
             if (request === levelEditor.fileRequest) simulation.inGameConsole(`<em>//couldn't read the file: ${levelEditor.escape(error.message)}</em>`)
         })

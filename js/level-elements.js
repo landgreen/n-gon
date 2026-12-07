@@ -1977,7 +1977,7 @@ levelElements.define("keyhole", { //level.keyButton, a link source the matching 
     defaults: () => ({ x: 0, y: 0, color: "yellow", on: "key in" }),
     props: [
         ...levelElements.position(),
-        levelElements.prop.select("color", levelElements.keyColors),
+        levelElements.prop.select("color", levelElements.keyColors, { isShown: () => false }), //switched from the top of the info box, kept in props for checkValues()
         levelElements.prop.select("on", ["key in", "stays on"]), //stays on once a key has been in, like the key level's doors
     ],
     bounds: el => ({ x: el.x - 35, y: el.y - 105, width: 152, height: 125 }), //the cradle and the glow over it, down to its flat bottom
@@ -2007,7 +2007,7 @@ levelElements.define("key", { //level.key, an immutable block that turns on the 
     tip: "glowing block that fits the keyhole of its color, it can't be destroyed",
     group: "element",
     defaults: () => ({ x: 0, y: -100, color: "yellow" }),
-    props: [...levelElements.position(), levelElements.prop.select("color", levelElements.keyColors)],
+    props: [...levelElements.position(), levelElements.prop.select("color", levelElements.keyColors, { isShown: () => false })], //switched from the top of the info box, kept in props for checkValues()
     bounds: el => ({ x: el.x - 38, y: el.y - 22, width: 76, height: 44 }),
     build(el) {
         const key = level.key(el.x, el.y, levelElements.keyColor(el.color))
@@ -2086,7 +2086,7 @@ levelElements.define("zone", { //a trigger, a link source that's on while the pl
     props: [
         ...levelElements.rect().map(prop => prop.key === "width" || prop.key === "height" ? { ...prop, isShown: el => !el.circle } : prop),
         levelElements.prop.number("radius", { isGrid: true, min: 1, isShown: el => !!el.circle }),
-        levelElements.prop.bool("circle", { write: (el, value) => levelElements.types.zone.setCircle(el, value) }),
+        levelElements.prop.bool("circle", { isShown: () => false, write: (el, value) => levelElements.types.zone.setCircle(el, value) }), //switched from the top of the info box, kept in props for checkValues()
         levelElements.prop.select("who", Object.keys(levelElements.zoneWho)),
         levelElements.prop.select("on", ["inside", "stays on"]), //stays on once it's been entered
         levelElements.prop.bool("effects", { tip: "does things to what's inside: pushes, slows, hurts, or drains energy, level.effectZone()" }), //off keeps the settings
@@ -3365,6 +3365,7 @@ levelElements.mobType = (spawnName, label, radius, fill, hasChance, text = label
         return { setup: [`spawn.${spawnName}(${levelElements.args(el.x, el.y)}${chance});`] }
     },
 })
+levelElements.mobModes = ["mob", "smallMobs", "mobGroup"]
 levelElements.define("mob", { ...levelElements.mobType("randomMob", "mob", 40, "rgba(255,80,80,0.35)", true), tip: "one random mob in this exact spot, chance is how likely, standard levels use spots instead" })
 levelElements.define("smallMobs", { ...levelElements.mobType("randomSmallMob", "small mobs", 30, "rgba(255,120,80,0.35)", true, "small"), tip: "a few small random mobs, more on harder difficulties" })
 levelElements.define("mobGroup", { ...levelElements.mobType("randomGroup", "group", 50, "rgba(255,80,160,0.35)", true), tip: "a group of random mobs linked together, only after the first few levels" })
@@ -3474,6 +3475,7 @@ levelElements.bossType = (spawnName, label, radius, fill, fontSize) => ({ //a bo
         return { setup: [`const ${name} = ${pick}`, `spawn.${spawnName}(${name}.x, ${name}.y${veto});`] }
     },
 })
+levelElements.bossModes = ["boss", "secondaryBoss"]
 levelElements.define("boss", { ...levelElements.bossType("randomLevelBoss", "boss", 80, "rgba(200,0,60,0.35)"), tip: "the level's boss, picked by the run's tier, add spots in the inspector for other places it could spawn" })
 levelElements.define("secondaryBoss", { ...levelElements.bossType("secondaryBossChance", "2nd boss", 85, "rgba(160,0,100,0.3)", 27), tip: "a second boss, it only spawns with the 2 bosses difficulty option" })
 for (const name of ["mobSpot", "mob", "smallMobs", "mobGroup", "nest", "namedMob", "boss", "secondaryBoss"]) { //no link spawns when the level starts, linked it spawns once, the first time what it's linked to turns on

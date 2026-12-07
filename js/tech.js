@@ -1194,7 +1194,7 @@ const tech = {
                 const skins = tech.tech.filter(item => item.isSkin && !item.isJunk).map(item => item.name).sort((a, b) => a.localeCompare(b))
                 menu = `<select aria-label="skin" onclick="event.stopPropagation()" onchange="tech.inputHTML.optimization(this.value)" style="float: right;"><option value="none" ${current ? '' : 'selected'}>none</option>${skins.map(name => `<option value="${name}" ${current && current.name === name ? 'selected' : ''}>${name}</option>`).join('')}</select>`;
             }
-            return `when <span class="color-paused" data-help="pause">PAUSED</span> you can select your &nbsp; ${powerUps.orb.skin()}<br>${menu}`;
+            return `when <span class="color-paused" data-help="pause">PAUSED</span> you can select your ${powerUps.orb.skin()}<br>${menu}`;
         },
         maxCount: 1,
         count: 0,
@@ -5157,8 +5157,8 @@ const tech = {
         link: `<a target="_blank" href='https://en.wikipedia.org/wiki/Many-worlds_interpretation' class="link">localization</a>`,
         descriptionFunction() {
             const modes = {
-                field: `${powerUps.orb.field()} &nbsp;${powerUps.orb.fieldTech()} &nbsp;${powerUps.orb.coupling(1)}`,
-                gun: `${powerUps.orb.gun()} &nbsp;${powerUps.orb.gunTech()} &nbsp;${powerUps.orb.ammo(1)}`,
+                field: `${powerUps.orb.field()} ${powerUps.orb.fieldTech()} ${powerUps.orb.coupling(1)}`,
+                gun: `${powerUps.orb.gun()} ${powerUps.orb.gunTech()} ${powerUps.orb.ammo(1)}`,
                 tech: `${powerUps.orb.tech()} ${powerUps.orb.research(1)}`,
             }
             let menu = "" //only show the orbs in the drop down after you have it, so tech choices and experiment mode stay 2 lines
@@ -5495,6 +5495,24 @@ const tech = {
         }
     },
     {
+        name: "optimal stopping",
+        description: `reveal ${powerUps.orb.tech()} <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ces</span></strong> one at a time<br>your <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ce</span></strong> also spawns power ups`,
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        allowed() {
+            return true
+        },
+        requires: "",
+        effect() {
+            tech.isOptimalStopping = true
+        },
+        remove() {
+            tech.isOptimalStopping = false
+        }
+    },
+    {
         name: "brainstorming",
         descriptionFunction() {
             return `every <strong>${((2000 - simulation.difficultyMode * 100) / 1000).toFixed(1)}</strong> seconds use <strong>25</strong> <strong class='energy' data-help='energy'>energy</strong><br>to <strong>randomize</strong> ${powerUps.orb.tech()} <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ces</span></strong><em style ="float: right;">(up to <strong>20</strong> times)</em>`
@@ -5540,8 +5558,8 @@ const tech = {
     },
     {
         name: "a priori",
-        description: `after <strong class='color-choice' data-help='choice'><span>ch</span><span>oos</span><span>ing</span></strong> ${powerUps.orb.field()} &nbsp;&nbsp; ${powerUps.orb.gun()} &nbsp; &nbsp; ${powerUps.orb.skin()}
-                    <br>get a matching ${powerUps.orb.fieldTech()} &nbsp;${powerUps.orb.gunTech()} &nbsp; ${powerUps.orb.skinUpgrade()}`,
+        description: `after <strong class='color-choice' data-help='choice'><span>ch</span><span>oos</span><span>ing</span></strong> ${powerUps.orb.field()} ${powerUps.orb.gun()} ${powerUps.orb.skin()}
+                    <br>get a matching ${powerUps.orb.fieldTech()} ${powerUps.orb.gunTech()} ${powerUps.orb.skinUpgrade()}`,
         maxCount: 1,
         count: 0,
         frequency: 1,
@@ -5930,7 +5948,7 @@ const tech = {
     {
         name: "field coupling",
         descriptionFunction() {
-            return `spawn ${powerUps.orb.field(1)}&nbsp; ${powerUps.orb.coupling(9)}<br><em>${m.couplingDescription(1)} per ${powerUps.orb.coupling(1)}</em>`
+            return `spawn ${powerUps.orb.field(1)} ${powerUps.orb.coupling(9)}<br><em>${m.couplingDescription(1)} per ${powerUps.orb.coupling(1)}</em>`
         },
         maxCount: 9,
         count: 0,

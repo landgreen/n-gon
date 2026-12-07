@@ -5117,6 +5117,13 @@ const b = {
             edgeSpeed2: 1,
             unit1: { x: Math.cos(angle - halfArc), y: Math.sin(angle - halfArc) }, //used for collision
             unit2: { x: Math.cos(angle + halfArc), y: Math.sin(angle + halfArc) }, //used for collision
+            flipVertical() { //b.flipVertical() mirrors the position, this mirrors the direction
+                angle = -angle
+                isReflectLeft = !isReflectLeft
+                const unit1 = this.unit1
+                this.unit1 = { x: this.unit2.x, y: -this.unit2.y }
+                this.unit2 = { x: unit1.x, y: -unit1.y }
+            },
             do() {
                 const v1 = Vector.add(this.position, Vector.mult(this.unit1, this.radius))
                 const vMid = Vector.add(this.position, {
@@ -6581,6 +6588,32 @@ const b = {
     },
     bubbles() { //every bubble, emptied with other live shots by b.clearProjectiles()
         return simulation.ephemera.find(who => who.name === "bubbles")?.list ?? []
+    },
+    flipVertical() { //mirror every live shot, y to -y, once for levels that flip the map upside down, like interferometer and gravitron
+        const flip = (where) => { if (where) where.y *= -1 }
+        for (let i = 0; i < bullet.length; i++) {
+            const who = bullet[i]
+            Matter.Body.setPosition(who, { x: who.position.x, y: -who.position.y })
+            if (who.botType) continue
+            Matter.Body.setAngle(who, -who.angle)
+            Matter.Body.setVelocity(who, { x: who.velocity.x, y: -who.velocity.y })
+            if (who.isGrapple) { //the rope's anchor and the corners it wraps around
+                flip(who.anchor)
+                flip(who.lastTip)
+                for (const bend of who.bends) {
+                    flip(bend)
+                    flip(bend.pull)
+                    bend.side *= -1
+                }
+                who.lastPlayerPos = who.lastHookPos = null //wrapRope() guesses for one cycle
+            }
+        }
+        for (const who of b.bubbles()) who.position = { x: who.position.x, y: -who.position.y }
+        for (const who of simulation.ephemera) {
+            if (who.name !== "wave") continue
+            who.position = { x: who.position.x, y: -who.position.y } //a new object, some waves share their position with what made them
+            if (who.flipVertical) who.flipVertical()
+        }
     },
     shotCount() { //bullets, bubbles, and mines, for limits that keep the game from slowing down
         let mines = 0

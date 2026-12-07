@@ -4495,6 +4495,61 @@ const spawn = {
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001
         spawn.shield(me, x, y);
         spawn.setupZoomer(me, sides, radius, 15.5 * spawn.fasterMobs(1.2), "healthBar3");
+        me.isCeilingJumpReady = true; //once, below half durability, even from a killing hit, heal to half, jump to another surface, and be immune for half a second
+        me.onDamage = function () {
+            if (!this.isCeilingJumpReady || !(this.health < 0.5) || !this.alive) return
+            const isCrawling = this.do === this.crawl && this.follower && this.follower.body
+            const normal = isCrawling ? this.follower.normal : { x: 0, y: -1 } //in the air it looks straight up
+            const look = (dx, dy, range) => level.mapEdgeGeometry.raycastMap(this.position, { x: this.position.x + dx * range, y: this.position.y + dy * range }, null, true)
+            let hit = look(normal.x, normal.y, 5000) //first straight out from the surface it's on
+            if (!hit) { //then the closest surface it can see, but not the one it's on
+                const best = 150 / 3000 //skip anything closer than 150, like the next wall of a corner
+                for (let i = 0; i < 32; i++) {
+                    const angle = i * Math.PI / 16
+                    const dx = Math.cos(angle)
+                    const dy = Math.sin(angle)
+                    if (isCrawling && dx * normal.x + dy * normal.y < 0.1) continue //only away from its own surface
+                    const h = look(dx, dy, 3000)
+                    if (h && h.t > best && (!hit || h.t < hit.t)) hit = h
+                }
+            }
+            if (!hit) return //nowhere to go, so no heal
+            const follower = level.mapEdgeFollower(hit.x + hit.nx, hit.y + hit.ny, this.dir)
+            if (!follower.body) return
+            this.isCeilingJumpReady = false
+            this.health = 0.5
+            mobs.statusInvincible(this, 30) //immune to harm for half a second after the jump
+            const from = { x: this.position.x, y: this.position.y }
+            this.follower = follower
+            this.smoothNormal.x = follower.normal.x
+            this.smoothNormal.y = follower.normal.y
+            this.spawnPos = { //the new spot it turns around for when it loses sight of it
+                x: follower.position.x + follower.normal.x * this.surfaceOffset,
+                y: follower.position.y + follower.normal.y * this.surfaceOffset,
+            }
+            Matter.Body.setPosition(this, this.spawnPos)
+            Matter.Body.setVelocity(this, { x: 0, y: 0 })
+            this.collisionFilter.mask &= ~cat.map
+            this.outOfSightCycles = 0
+            this.returnGrace = 0
+            this.canSeeSpawn = true
+            this.do = this.crawl
+            const to = { x: this.position.x, y: this.position.y }
+            simulation.ephemera.push({ //a stroke from the old spot to the new one that thins and fades over 10 cycles
+                count: 10,
+                do() {
+                    ctx.beginPath()
+                    ctx.moveTo(from.x, from.y)
+                    ctx.lineTo(to.x, to.y)
+                    ctx.lineWidth = 2 * radius * this.count / 10
+                    ctx.lineCap = "round"
+                    ctx.strokeStyle = `rgba(215, 45, 70, ${0.6 * this.count / 10})`
+                    ctx.stroke()
+                    ctx.lineCap = "butt"
+                    if (!simulation.paused && --this.count < 1) simulation.removeEphemera(this)
+                },
+            })
+        };
     },
     hopper(x, y, radius = 35 + Math.ceil(Math.random() * 30)) {
         mobs.spawn(x, y, 5, radius, "rgb(0,200,180)");

@@ -1,73 +1,22 @@
-initial level skips the training pop-up when difficulty is above base
-testing mode key list uses rounded gray key caps on a single line
-holding a constrained block lets you hang and swing from it, and throwing flings you
-tech: stress concentration - kills leave a cracked mob afterimage that fades out
-tech: pixelated - JUNK, you are drawn as a pixelated version of the base player
-tech: vulnerability - JUNK, you are no longer invulnerable after taking damage
-tech: swarf - grappling hook sets off mines it hits, instead of shredding them
-tech: restitution - no longer unlocked by mine
-tech: scarcity - increased bonus ammo at 0 ammo from 15x to 20x
-tech: crystallography - increased small power up spawn chance from 3x to 5x
-mine
-  mines and laser mines are 33% bigger
-  trajectory prediction always shows max throw speed
-boss
-  zoomerBoss2, zoomerBoss4 - lob short arcs of bullets left and right
-    that zoom along the ground after they land
-  stingrayBoss, stingrayBoss3 - a 7-sided shell of triangles with a short invulnerable tail,
-    only the back takes damage; drifts fast with wide turns and whips its tail as it spins away
-  laserLayerBoss - split into 4 quadrants; only 1 is vulnerable at a time, switching every 1/12th health
-level editor
-  ruler button stays lit while drawn; click it again or press esc to clear
-  linked elements and maps have a triggered state toggle option with starts on
-  constraints draw as a line in game with visible, color, and lineWidth options
-  V starts and stops the simulation test
-  buzzsaws can attach to constraints and use force to swing or bounce around
+tech: optimal stopping - reveal choices one at a time
+  each choice comes with its own random power ups
+mob: zoomer3 - below half durability, jumps to another surface and heals to half, once
+  it's immune to harm for half a second after the jump
+level editor - UI clean up
 
 bug fixes
-  level editor reach checks follow the closing stretch of looped train tracks
-  level editor reach checks use a parked train as a platform where it starts
-  mines go off instead of turning into block mobs from blocks attack or block boss
-  m.killedBy names the mob that shot the bullet that killed you, not just the bullet
-  penroseBoss tiles don't regrow inside walls, which could push pieces out of the map
-  penroseBoss tiles stay synced after reloading and continuing from a checkpoint
-  mines don't spawn inside walls when fired right next to one
-  sticky surfaces no longer slow blocks that are set to pass through them
-  mobs with vision cones only spot you inside the cone they draw
-  seed inspector recognizes custom boss lists passed as variables, like on ngon
-  interrupted tutorial voice lines can't cancel the next line's fallback timer
-  molecular machine prints spores at low energy too, and doesn't pick full needles
-  heat zones keep showing their red warning glow while time is stopped
-  tripwires ignore mob bullets, shields, and non-colliding mobs
-  fixed a crash when starting a run on older browsers without popover support
-  logistics now doubles the bonus ammo from scarcity
-  damage numbers is on by default for new players
-
-
-
-
-
+  experiment and pause menu card borders stay even across rows
+  one-line choices stay the same height as two-line choices
+  power up symbols line up with the text, including stacks and paired tech symbols
+  waves, grappling hook, and bullets flip with the map on interferometer and gravitron
+  level editor popups use an × close button and close first on esc
 
 
 
 *********************************************************** TODO *****************************************************
 
 
-new boss made of 4 triangles that form a square,  3 outer triangles are immune to harm so it only be attacked from a narrow direction
-  start with a T1 and T3 version
-  maybe vulnerable triangle is also a bit smaller so it's harder to hit (so not a perfect square)
-  boss moves slow, but if it can target player for a few seconds to charges towards the player in
-    then the charge goes on a 5 sec cooldown
-    it can't steer when charging player and it will often go past the play if the player dodges
-    (and that will often leave it's vulnerable back side facing the player)
-  after taking collision damage the boss rotates 180 degrees to protect the vulnerable side
-    don't rotate for explosions or AoE
-    use torque 
-    rotation should take about T1 3s, T3 1s 
-    is there a simple way to rotate after laster or other direction dmg that isn't a body collision?
-      maybe make the boss made of several mobs glued together and rotate when one of them takes damage but not the others to detect direction damage
-
-new map vault - 
+new map vault -
   color keys and keyButtons and doors
   black out zones like HVAC
   motion lasers
@@ -123,7 +72,7 @@ add more T5 mob types
 make some new mobs
   stream line new mob creation and balance testing
   see ideas at bottom of this todo.txt
-  
+
 new version of history boss with legs and it looks in the same direction the player looked in but +180
   also has a laser sword?
   also shots bullets?
@@ -138,7 +87,7 @@ make one face of a mob take 4x damage
 
 mob non-combat behaviors, like Rain World
   generic behaviors for different movement types
-    chasing/floating mobs - 
+    chasing/floating mobs -
       chase other mobs
         eat them to get stronger?
           upgrade into a high rank mob?

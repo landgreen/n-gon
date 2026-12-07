@@ -279,7 +279,7 @@ const build = {
         const fullscreenRow = document.fullscreenElement ? `<div class="pause-row"><span class="color-paused">FULLSCREEN</span><span class="pause-hint">${keyCap(input.key.fullscreen)} or ${keyCap("ESC")} to exit</span></div>` : ""
 
         let text = `<div class="pause-grid-module pause-top">
-<div class="pause-row"><span class="color-paused" data-help="pause">PAUSED</span><span class="pause-hint">${keyCap(input.key.pause)} to resume</span></div>
+<div class="pause-row"><span class="color-paused" data-help="pause">PAUSED</span><span class="pause-hint">${keyCap(input.key.pause)}</span></div>
 ${fullscreenRow}
 </div>
 
@@ -383,7 +383,7 @@ ${fullscreenRow}
         const style = `style="height:auto;"`
         text += `<div class="pause-grid-module card-background" id="pause-field" ${style}>
 <div class="card-text">
-<div class="grid-title"><div class="circle-grid-title field" onclick="speechHandler.speech('${m.fieldUpgrades[m.fieldMode].name}')"></div> &nbsp; ${build.nameLink(m.fieldUpgrades[m.fieldMode].name)}</div>
+<div class="grid-title"><span onclick="speechHandler.speech('${m.fieldUpgrades[m.fieldMode].name}')">${powerUps.orb.field()}</span> ${build.nameLink(m.fieldUpgrades[m.fieldMode].name)}</div>
 ${m.fieldUpgrades[m.fieldMode].descriptionFunction()}</div> </div>`
         // }
         for (let i = 0, len = b.inventory.length; i < len; i++) {
@@ -391,7 +391,7 @@ ${m.fieldUpgrades[m.fieldMode].descriptionFunction()}</div> </div>`
             //onclick="speechHandler.speech('${tech.tech[i].name}')"
             text += `<div class="pause-grid-module card-background" ${style} >
 <div class="card-text">
-<div class="grid-title"><div class="circle-grid-title gun" onclick="speechHandler.speech('${b.guns[b.inventory[i]].name}')"></div> &nbsp; ${build.nameLink(b.guns[b.inventory[i]].name)} - <span style="font-size:100%;font-weight: 100;">${b.guns[b.inventory[i]].ammo}</span></div>
+<div class="grid-title"><span onclick="speechHandler.speech('${b.guns[b.inventory[i]].name}')">${powerUps.orb.gun()}</span> ${build.nameLink(b.guns[b.inventory[i]].name)} - <span style="font-size:100%;font-weight: 100;">${b.guns[b.inventory[i]].ammo}</span></div>
 ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         }
         let el = document.getElementById("pause-grid-left")
@@ -662,21 +662,18 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
     isExperimentRun: false,
     techText(i) {
         return `<div class="card-text">
-                <div class="grid-title" ><div class="circle-grid-title tech" onclick="speechHandler.speech('${tech.tech[i].name}')"></div> &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
+                <div class="grid-title" ><span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.tech()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
                 ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
     },
     instantTechText(i) {
         // 
         return `<div class="card-text">
-                <div class="grid-title" > <div class="circle-grid-instant" onclick="speechHandler.speech('${tech.tech[i].name}')"></div> &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
+                <div class="grid-title" > <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.instant()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
                 ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
     },
     skinTechText(i) {
         return `<div class="card-text"> <div class="grid-title">
-                <span style="position:relative;" onclick="speechHandler.speech('${tech.tech[i].name}')">
-                    <div class="circle-grid-skin"></div>
-                    <div class="circle-grid-skin-eye"></div>
-                </span> &nbsp; &nbsp; &nbsp; &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
+                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.skin()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
                 ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
     },
     // skinTechUpgradeText(i) {
@@ -689,31 +686,17 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
     // },
     skinTechUpgradeText(i) {
         return `<div class="card-text"> <div class="grid-title">
-                <span style="position:relative;" onclick="speechHandler.speech('${tech.tech[i].name}')">
-                    <div class="circle-grid-title" style="position:absolute; top:0.18em; left:0.56em;opacity:1;">
-                        <span style="position:relative;">
-                            <div class="circle-grid-skin"></div>
-                            <div class="circle-grid-skin-eye"></div>
-                        </span>
-                    </div>
-                    <div class="circle-grid-title tech" style="position:absolute; top:0.12em; left:-0.1em;opacity:0.93;"></div>
-                </span> &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
+                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.skinUpgrade()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
                 ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
     },
     gunTechText(i) {
         return `<div class="card-text"> <div class="grid-title">
-                <span style="position:relative;" onclick="speechHandler.speech('${tech.tech[i].name}')">
-                    <div class="circle-grid-title tech" style="position:absolute; top:0.12em; left:0;opacity:0.8;"></div>
-                    <div class="circle-grid-title gun" style="position:absolute; top:0.12em; left:0.55em; opacity:0.65;"></div>
-                </span> &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
+                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.gunTech()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
                 ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
     },
     fieldTechText(i) {
         return `<div class="card-text"><div class="grid-title">
-                <span style="position:relative;" onclick="speechHandler.speech('${tech.tech[i].name}')">
-                    <div class="circle-grid-title tech" style="position:absolute; top:0.12em; left:0;opacity:0.8;"></div>
-                    <div class="circle-grid-title field" style="position:absolute; top:0.12em; left:0.55em;opacity:0.65;"></div>
-                </span> &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
+                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.fieldTech()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
                 ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
     },
     junkTechText(i) {
@@ -756,7 +739,7 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
                 const i = 4 //update experiment text
                 m.fieldUpgrades[4].nextMode()
                 document.getElementById(`field-${i}`).innerHTML = `<div class="card-text">
-                                <div class="grid-title"><div class="circle-grid-title field"></div> &nbsp; ${build.nameLink(m.fieldUpgrades[i].name)}</div>
+                                <div class="grid-title">${powerUps.orb.field()} ${build.nameLink(m.fieldUpgrades[i].name)}</div>
                                 ${m.fieldUpgrades[i].descriptionFunction()}</div>`
             }
         } else if (type === "tech") {
@@ -861,13 +844,13 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
             if (m.fieldUpgrades[i].isLoreField && localSettings.loreCount === 0) continue //lore fields show up after testing is unlocked
             text += `<div id="field-${i}" class="experiment-grid-module card-background ${m.fieldMode === i ? " build-field-selected" : ""}" onclick="build.choosePowerUp(${i},'field');" ${hideStyle} >
                             <div class="card-text">
-                                <div class="grid-title"><div class="circle-grid-title field" onclick="speechHandler.speech('${m.fieldUpgrades[i].name}')"></div> &nbsp; ${build.nameLink(m.fieldUpgrades[i].name)}</div>
+                                <div class="grid-title"><span onclick="speechHandler.speech('${m.fieldUpgrades[i].name}')">${powerUps.orb.field()}</span> ${build.nameLink(m.fieldUpgrades[i].name)}</div>
                                 ${m.fieldUpgrades[i].descriptionFunction()}</div> </div>`
         }
         for (let i = 0, len = b.guns.length; i < len; i++) {
             text += `<div id="gun-${i}" class="experiment-grid-module card-background ${b.guns[i].have ? " build-gun-selected" : ""}" onclick="build.choosePowerUp(${i},'gun')" ${hideStyle} >
                         <div class="card-text">
-                            <div class="grid-title"><div class="circle-grid-title gun" onclick="speechHandler.speech('${b.guns[i].name}')"></div> &nbsp; ${build.nameLink(b.guns[i].name)}</div>
+                            <div class="grid-title"><span onclick="speechHandler.speech('${b.guns[i].name}')">${powerUps.orb.gun()}</span> ${build.nameLink(b.guns[i].name)}</div>
                             ${b.guns[i].descriptionFunction()}</div> </div>`
         }
         const cardText = [] //each tech card's text, remembered after the grid is built

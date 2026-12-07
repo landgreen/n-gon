@@ -35,156 +35,61 @@ const powerUps = {
     },
     healGiveMaxEnergy: false, //for tech 1st ionization energy
     orb: {
+        render(type, className, count = 1) {
+            const n = Math.ceil(count)
+            if (!(n > 0)) return ""
+            const stack = n > 1 ? ` style="grid-template-columns:repeat(${n - 1}, var(--orb-step)) auto"` : ""
+            const dot = `<span class="${className}"></span>`
+            return `<span class="inline-orb" data-help="orb-${type}"${stack}>${dot.repeat(n)}</span>`
+        },
         research(num = 1) {
-            if (num === 1) return `<div class="research-circle" data-help="orb-research"></div> `
-            let text = '<span data-help="orb-research" style="position:relative;">'
-            for (let i = 0; i < num; i++) {
-                text += `<div class="research-circle" style="position:absolute; top:1.5px; left:${i * 0.6}em;"></div>`
-            }
-            text += '</span> &nbsp; &nbsp; '
-            for (let i = 0; i < num; i++) {
-                text += '&nbsp; '
-            }
-            return text
+            return powerUps.orb.render("research", "research-circle", num)
         },
-        heal(num = 1, isSwap = true) {
-            if (powerUps.healGiveMaxEnergy) {
-                switch (num) {
-                    case 1:
-                        return `<div class="energy-circle" data-help="orb-energy"></div>`
-                }
-                let text = '<span data-help="orb-energy" style="position:relative;">'
-                for (let i = 0; i < num; i++) {
-                    text += `<div class="energy-circle" style="position:absolute; top:1.5px; left:${i * 0.5}em;"></div>`
-                }
-                text += '</span> &nbsp; &nbsp;'
-                for (let i = 0; i < num; i++) {
-                    text += '&thinsp; '
-                }
-                return text
-            } else {
-                if (num === 1) return `<div class="heal-circle" data-help="orb-heal"></div>`
-
-                let text = '<span data-help="orb-heal" style="position:relative;">'
-                for (let i = 0; i < num; i++) {
-                    text += `<div class="heal-circle" style="position:absolute; top:1px; left:${i * 0.6}em;"></div>`
-                }
-                text += '</span> &nbsp; &nbsp; '
-                for (let i = 0; i < num; i++) text += '&nbsp; '
-                return text
-            }
-        },
-        tech(num = 1) {
-            return `<div class="circle-grid tech" data-help="orb-tech" style="width: 1.32em; height: 1.32em;"></div>`
-        },
-        instant() {
-            return `<div class="circle-grid-instant" data-help="orb-instant" style="box-sizing: border-box; width: 1.32em; height: 1.32em; margin-bottom: -0.3em; margin-top: 0;"></div>`
-        },
-        field(num = 1) {
-            return `<div class="circle-grid field" data-help="orb-field"></div>`
-        },
-        gun(num = 1) {
-            return `<div class="circle-grid gun" data-help="orb-gun"></div>`
-        },
-        gunTech(num = 1) {
-            return `<span data-help="orb-gun-tech"><div class="circle-grid tech" style="position:relative; top:-0.05em; left:0.55em;opacity:0.8;margin-left:-0.55em;"></div>
-                    <div class="circle-grid gun" style="position:relative; top:-0.05em; left:-0.55em; opacity:0.65;margin-right:-0.55em;"></div></span>`
-        },
-        fieldTech(num = 1) {
-            return `<span data-help="orb-field-tech"><div class="circle-grid tech" style="position:relative; top:-0.05em; left:0.55em;opacity:0.8;margin-left:-0.55em;"></div>
-                    <div class="circle-grid field" style="position:relative; top:-0.05em; left:-0.55em;opacity:0.65;margin-right:-0.55em;"></div></span>`
-        },
-        skin() {
-            return `<span data-help="orb-skin" style="position:relative;top:-0.16em;">
-                        <div class="circle-grid-skin" style="width: 1.15em; height: 1.15em;"></div>
-                        <div class="circle-grid-skin-eye" style="left: 0.8em;"></div>
-                    </span>`
-        },
-        skinUpgrade() {
-            return `<span data-help="orb-skin-upgrade" style="position:relative;">
-                        <div class="circle-grid-title" style="position:absolute; top:0.15em; left:0.5em;opacity:1;">
-                            <span style="position:relative;">
-                                <div class="circle-grid-skin" style="width: 1.15em; height: 1.15em;"></div>
-                                <div class="circle-grid-skin-eye" style="left: 0.8em;"></div>
-                            </span>
-                        </div>
-                        <div class="circle-grid-title tech" style="position:absolute; top:0.08em; left:-0.05em;opacity:0.93;width: 1.32em; height: 1.32em;"></div>
-                    </span>`
+        heal(num = 1) {
+            if (powerUps.healGiveMaxEnergy) return powerUps.orb.Casimir(num)
+            return powerUps.orb.render("heal", "heal-circle", num)
         },
         ammo(num = 1) {
-            switch (num) {
-                case 1:
-                    return `<div class="ammo-circle" data-help="orb-ammo"></div>`
-            }
-            let text = '<span data-help="orb-ammo" style="position:relative;">'
-            for (let i = 0; i < num; i++) {
-                text += `<div class="ammo-circle" style="position:absolute; top:1.5px; left:${i * 0.5}em;"></div>`
-            }
-            text += '</span> &nbsp; &nbsp; '
-            for (let i = 0; i < num; i++) {
-                text += '&nbsp; '
-            }
-            return text
+            return powerUps.orb.render("ammo", "ammo-circle", num)
         },
         coupling(num = 1) {
-            switch (num) {
-                case 1:
-                    return `<div class="coupling-circle" data-help="orb-coupling"></div>`
-            }
-            let text = '<span data-help="orb-coupling" style="position:relative;">'
-            for (let i = 0; i < num; i++) {
-                text += `<div class="coupling-circle" style="position:absolute; top:1.5px; left:${i * 0.5}em;"></div>`
-            }
-            text += '</span> &nbsp; &nbsp;'
-            for (let i = 0; i < num; i++) {
-                text += '&thinsp; '
-            }
-            return text
+            return powerUps.orb.render("coupling", "coupling-circle", num)
         },
         qubit(num = 1) {
-            switch (num) {
-                case 1:
-                    return `<div class="qubit-circle" data-help="orb-qubit"></div>`
-            }
-            let text = '<span data-help="orb-qubit" style="position:relative;">'
-            for (let i = 0; i < num; i++) {
-                text += `<div class="qubit-circle" style="position:absolute; top:1.5px; left:${i * 0.5}em;"></div>`
-            }
-            text += '</span> &nbsp; &nbsp;'
-            for (let i = 0; i < num; i++) {
-                text += '&thinsp; '
-            }
-            return text
+            return powerUps.orb.render("qubit", "qubit-circle", num)
         },
         Casimir(num = 1) {
-            switch (num) {
-                case 1:
-                    return `<div class="energy-circle" data-help="orb-energy"></div>`
-            }
-            let text = '<span data-help="orb-energy" style="position:relative;">'
-            for (let i = 0; i < num; i++) {
-                text += `<div class="energy-circle" style="position:absolute; top:1.5px; left:${i * 0.5}em;"></div>`
-            }
-            text += '</span> &nbsp; &nbsp;'
-            for (let i = 0; i < num; i++) {
-                text += '&thinsp; '
-            }
-            return text
+            return powerUps.orb.render("energy", "energy-circle", num)
         },
         boost(num = 1) {
-            switch (num) {
-                case 1:
-                    return `<div class="boost-circle" data-help="orb-boost"></div>`
-            }
-            let text = '<span data-help="orb-boost" style="position:relative;">'
-            for (let i = 0; i < num; i++) {
-                text += `<div class="boost-circle" style="position:absolute; top:1.5px; left:${i * 8}px;"></div>`
-            }
-            text += '</span> &nbsp; &nbsp; '
-            for (let i = 0; i < num; i++) {
-                text += '&nbsp; '
-            }
-            return text
+            return powerUps.orb.render("boost", "boost-circle", num)
+        },
+        tech(num = 1) {
+            return powerUps.orb.render("tech", "circle-grid tech", num)
+        },
+        field(num = 1) {
+            return powerUps.orb.render("field", "circle-grid field", num)
+        },
+        gun(num = 1) {
+            return powerUps.orb.render("gun", "circle-grid gun", num)
+        },
+        instant(num = 1) {
+            return powerUps.orb.render("instant", "circle-grid-instant", num)
+        },
+        composite(type, layers) {
+            return `<span class="inline-orb orb-composite" data-help="orb-${type}">${layers}</span>`
+        },
+        gunTech() {
+            return powerUps.orb.composite("gun-tech", '<span class="circle-grid tech"></span><span class="circle-grid gun"></span>')
+        },
+        fieldTech() {
+            return powerUps.orb.composite("field-tech", '<span class="circle-grid tech"></span><span class="circle-grid field"></span>')
+        },
+        skin() {
+            return powerUps.orb.composite("skin", '<span class="orb-skin-face"><span class="circle-grid-skin-eye"></span></span>')
+        },
+        skinUpgrade() {
+            return powerUps.orb.composite("skin-upgrade", '<span class="circle-grid tech"></span><span class="orb-skin-face"><span class="circle-grid-skin-eye"></span></span>')
         },
     },
     totalPowerUps: 0, //used for tech that count power ups at the end of a level
@@ -1239,6 +1144,7 @@ const powerUps = {
         return text
     },
     researchAndCancelText(type) {
+        const isStopping = type === "tech" && tech.isOptimalStopping
         let text = `<div class='research-cancel'>`
         if (type === "constraint") {
             return
@@ -1263,12 +1169,12 @@ const powerUps = {
         } else {
             text += `<span class='research-card' style="width: 275px;float: right; background-color: #aaa;color:#888;">research</span>` //&zwnj;
         }
-        if (tech.isSuperDeterminism) {
+        if (tech.isSuperDeterminism && !isStopping) {
             text += `<span class='cancel-card' style="width: 95px;float: right;background-color: #aaa;color:#888;">cancel</span>`
         } else if (tech.isCancelTech && tech.cancelTechCount === 0 && type !== "entanglement") {
             text += `<span class='cancel-card' onclick='powerUps.endDraft("${type}",true)' style="width: 115px;float: right;font-size:0.9em;padding-top:5px;"><span class="color-randomize">randomize</span></span>`
             // text += `<span class='cancel-card' onclick='powerUps.endDraft("${type}",true)' style="width: 115px;float: right;font-size:0.9em;padding-top:5px;"><span class="color-randomize" style="position: relative; display: inline-block;">randomize<span style="position: absolute; left: 0; top: 0; opacity: 0.5;font-weight:800;font-size:1.5em;font-family: Arial;">cancel</span></span></span>`
-        } else if (level.levelsCleared === 0 && localSettings.isTrainingNotAttempted && b.inventory.length === 0) {
+        } else if (!isStopping && level.levelsCleared === 0 && localSettings.isTrainingNotAttempted && b.inventory.length === 0) {
             text += `<span class='cancel-card' style="visibility: hidden;">cancel</span>` //don't show cancel if on initial level and haven't done tutorial
         } else {
             text += `<span class='cancel-card' onclick='powerUps.endDraft("${type}",true)' style="width: 95px;float: right;">cancel</span>`
@@ -1301,48 +1207,38 @@ const powerUps = {
                 <div class="grid-title">${title}</div>
                 ${description}</div></div>`
     },
-    techCard(choose, click, icon, iconGap = "&nbsp;") { //icon is html drawn before the tech name
+    techCard(choose, click, icon) { //icon is html drawn before the tech name
         const t = tech.tech[choose]
         const techCountText = t.count > 0 ? `(${t.count + 1}x)` : "";
-        return powerUps.card(`${icon} ${iconGap} ${t.name} ${techCountText}`, t.descriptionFunction ? t.descriptionFunction() : t.description, click, t.isJunk ? `junk-${choose}` : "")
+        const description = t.descriptionFunction ? t.descriptionFunction() : t.description
+        return powerUps.card(`${icon} ${t.name} ${techCountText}`, description, click, t.isJunk ? `junk-${choose}` : "")
     },
     constraintText(choose, click) {
         return powerUps.card(`<div class="circle-grid field"></div> &nbsp; ${m.fieldUpgrades[choose].name}`, m.fieldUpgrades[choose].descriptionFunction(), click)
     },
     gunText(choose, click) {
-        return powerUps.card(`<div class="circle-grid-title gun"></div> &nbsp; ${b.guns[choose].name}`, b.guns[choose].descriptionFunction(), click)
+        return powerUps.card(`${powerUps.orb.gun()} ${b.guns[choose].name}`, b.guns[choose].descriptionFunction(), click)
     },
     fieldText(choose, click) {
-        return powerUps.card(`<div class="circle-grid-title field"></div> &nbsp; ${m.fieldUpgrades[choose].name}`, m.fieldUpgrades[choose].descriptionFunction(), click)
+        return powerUps.card(`${powerUps.orb.field()} ${m.fieldUpgrades[choose].name}`, m.fieldUpgrades[choose].descriptionFunction(), click)
     },
     techText(choose, click) {
-        return powerUps.techCard(choose, click, `<div class="circle-grid-title tech"></div>`)
+        return powerUps.techCard(choose, click, powerUps.orb.tech())
     },
     instantTechText(choose, click) {
-        return powerUps.techCard(choose, click, `<div class="circle-grid-instant"></div>`)
+        return powerUps.techCard(choose, click, powerUps.orb.instant())
     },
     skinTechText(choose, click) {
-        return powerUps.techCard(choose, click, `<span style="position:relative;"><div class="circle-grid-skin"></div><div class="circle-grid-skin-eye"></div></span>`, "&nbsp; &nbsp; &nbsp; &nbsp;")
+        return powerUps.techCard(choose, click, powerUps.orb.skin())
     },
     skinTechUpgradeText(choose, click) {
-        return powerUps.techCard(choose, click, `<span style="position:relative;">
-                    <div class="circle-grid-title" style="position:absolute; top:0.18em; left:0.56em;opacity:1;">
-                        <span style="position:relative;"><div class="circle-grid-skin"></div><div class="circle-grid-skin-eye"></div></span>
-                    </div>
-                    <div class="circle-grid-title tech" style="position:absolute; top:0.12em; left:-0.1em;opacity:0.93;"></div>
-                </span>`, "&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;")
+        return powerUps.techCard(choose, click, powerUps.orb.skinUpgrade())
     },
     fieldTechText(choose, click) {
-        return powerUps.techCard(choose, click, `<span style="position:relative;">
-                    <div class="circle-grid-title tech" style="position:absolute; top:0.12em; left:0;opacity:0.8;"></div>
-                    <div class="circle-grid-title field" style="position:absolute; top:0.12em; left:0.55em;opacity:0.65;"></div>
-                </span>`, "&nbsp; &nbsp; &nbsp; &nbsp;  &nbsp;")
+        return powerUps.techCard(choose, click, powerUps.orb.fieldTech())
     },
     gunTechText(choose, click) {
-        return powerUps.techCard(choose, click, `<span style="position:relative;">
-                    <div class="circle-grid-title tech" style="position:absolute; top:0.12em; left:0;opacity:0.8;"></div>
-                    <div class="circle-grid-title gun" style="position:absolute; top:0.12em; left:0.55em; opacity:0.65;"></div>
-                </span>`, "&nbsp; &nbsp; &nbsp; &nbsp;  &nbsp;")
+        return powerUps.techCard(choose, click, powerUps.orb.gunTech())
     },
     junkTechText(choose, click) {
         return powerUps.techCard(choose, click, `<div class="circle-grid-title junk"></div>`)
@@ -1563,7 +1459,73 @@ const powerUps = {
         size() {
             return 42;
         },
-        effect() {
+        stoppingRewards(count) {
+            // Work in tenths of a research so every attainable bundle value is exact.
+            const costs = { tech: 50, gun: 40, field: 30, research: 10, coupling: 8, qubit: 8, Casimir: 8, heal: 6, ammo: 5, boost: 5 }
+            if (tech.isSuperDeterminism) delete costs.research
+            const types = Object.keys(costs)
+            const ways = [[]]
+            const totals = []
+            const maxScore = 130
+            for (let total = 1; total <= maxScore; total++) {
+                ways[total] = types.filter(type => total === costs[type] || ways[total - costs[type]]?.length)
+                if (ways[total].length) totals.push(total)
+            }
+            const random = seedRng.stream("optimalStopping")
+            return Array.from({ length: count }, () => {
+                const target = maxScore * random() * random() * random()
+                let remaining = totals.reduce((best, total) => Math.abs(total - target) < Math.abs(best - target) ? total : best)
+                const bundle = {}
+                while (remaining > 0) {
+                    const options = ways[remaining]
+                    const type = options[Math.floor(random() * options.length)]
+                    bundle[type] = (bundle[type] || 0) + 1
+                    remaining -= costs[type]
+                }
+                return bundle
+            })
+        },
+        showOneCard(grid, position) {
+            const cards = Array.from(grid.querySelectorAll(":scope > .card-background"))
+            if (!cards.length) return
+            const controls = grid.firstElementChild
+            let index = Math.min(position, cards.length - 1)
+            const rewards = powerUps.tech.stoppingRewards(cards.length)
+            const bar = document.createElement("div")
+            bar.className = "stopping-reward"
+            bar.setAttribute("aria-live", "polite")
+            const reveal = () => {
+                controls.dataset.position = index
+                const card = cards[index]
+                const bundle = Object.entries(rewards[index])
+                const icons = bundle.map(([type, count]) => powerUps.orb[type](count)).join("")
+                const label = bundle.map(([type, count]) => `${count} ${type}`).join(", ")
+                bar.innerHTML = `<span>spawn</span><span class="stopping-orbs" role="img" aria-label="${label}">${icons}</span><span class="stopping-credit">optimal stopping</span>`
+                const choose = card.onclick
+                card.onclick = card.onauxclick = event => {
+                    if (!simulation.isChoosing || !grid.contains(card)) return
+                    choose.call(card, event)
+                    for (const [type, count] of bundle) powerUps.spawnDelay(type, count)
+                }
+                grid.replaceChildren(controls, card, bar)
+            }
+            reveal()
+            if (index === cards.length - 1) return
+
+            const cancel = controls.querySelector(".cancel-card")
+            const next = document.createElement("button")
+            next.type = "button"
+            next.className = "cancel-card"
+            next.textContent = "next"
+            next.title = "Pass on this choice to reveal the next card"
+            cancel.replaceWith(next)
+            next.onclick = () => {
+                index++
+                reveal()
+                if (index === cards.length - 1) next.replaceWith(cancel)
+            }
+        },
+        effect(position = 0) {
             if (m.alive) {
                 const expanded = tech.isCancelTech && tech.cancelTechCount === 1
                 const isEligibleTech = t => t.count < t.maxCount && t.allowed() && !t.isBanished && t.frequency > 0
@@ -1688,7 +1650,8 @@ const powerUps = {
                         const cycle = (timestamp) => {
                             if (timestamp - timeStart > tech.brainStormDelay * count && simulation.isChoosing) {
                                 count++
-                                powerUps.tech.effect();
+                                const controls = document.querySelector("#choose-grid .research-cancel")
+                                powerUps.tech.effect(Number(controls?.dataset.position || 0));
                                 document.getElementById("choose-grid").style.pointerEvents = "auto"; //turn off the normal 500ms delay
                                 document.body.style.cursor = "auto";
                                 document.getElementById("choose-grid").style.transitionDuration = "0s";
@@ -1705,7 +1668,9 @@ const powerUps = {
                         }
                         requestAnimationFrame(cycle);
                     }
-                    document.getElementById("choose-grid").innerHTML = text
+                    const grid = document.getElementById("choose-grid")
+                    grid.innerHTML = text
+                    if (tech.isOptimalStopping) powerUps.tech.showOneCard(grid, position)
                     powerUps.showDraft();
                 }
             }

@@ -434,6 +434,10 @@ summary {
     overflow: hidden;
 }
 
+.pause-grid-module:has(> .card-text) {
+    margin-top: -1px;
+}
+
 /* top of the left pause column (status) and the pause settings menu */
 .pause-top {
     padding: 6px 8px;
@@ -568,15 +572,17 @@ summary {
     font-size: 0.75em;
     white-space: nowrap;
     overflow: hidden;
+    margin-top: -1px;
+    margin-right: -1px;
 }
 
 /* off screen tech cards skip layout, paint, and animation until they scroll close,
-   the placeholder is a tech card's usual height (.card-text min-height + 1em), auto remembers
-   each card's real size after it's drawn once, the media queries below match their min-height,
+   the placeholder is a tech card's usual height (.card-text min-height + padding + border), auto remembers
+   each card's real size after it's drawn once, the media queries below match their height,
    not with sideways descriptions, its rotated text overflows the card and would get clipped */
 body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     content-visibility: auto;
-    contain-intrinsic-block-size: auto calc(88px + 1em);
+    contain-intrinsic-block-size: auto 108px;
 }
 
 /* show all is off, tech you can't take yet and JUNK tech you haven't picked are hidden */
@@ -637,12 +643,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 
 .card-text {
     background-color: var(--card-color);
-    padding: 0.5em 1em;
+    padding: 7px 1em;
     border: 1px solid #444;
-    margin-top: -1px;
-    margin-right: -1px;
     font-size: 0.92em;
-    min-height: 88px;
+    min-height: 92px; /* title and two description lines */
     /* border-radius: 5px; */
 }
 
@@ -695,6 +699,111 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     background-color: var(--hover-card-color);
 }
 
+.choose-grid-no-images > .card-background + .stopping-reward {
+    margin-top: -10px; /* cancel the grid gap between the choice and its reward */
+}
+
+.stopping-reward {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.35em 0.6em;
+    border: 1px solid #444;
+    border-radius: 5px;
+    background-color: var(--card-color);
+    font-size: 0.8em;
+}
+
+.stopping-credit {
+    margin-left: auto;
+    opacity: 0.55;
+    font-size: 0.8em;
+    white-space: nowrap;
+}
+
+.stopping-orbs {
+    min-height: 1.32em; /* height of a gun, field, or tech orb */
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.2em;
+}
+
+.inline-orb {
+    --orb-step: 0.5em;
+    display: inline-grid;
+    grid-auto-flow: column;
+    align-items: center;
+    height: 1.32em;
+    margin-inline: 0.07em;
+    vertical-align: middle;
+    line-height: 1;
+}
+
+.inline-orb > span {
+    margin: 0;
+}
+
+.inline-orb[data-help="orb-heal"],
+.inline-orb[data-help="orb-research"] {
+    --orb-step: 0.6em;
+}
+
+.inline-orb[data-help="orb-boost"] {
+    --orb-step: 8px;
+}
+
+.inline-orb:has(> .circle-grid) {
+    --orb-step: 0.77em;
+}
+
+.inline-orb:not(.orb-composite) > .circle-grid + .circle-grid {
+    box-shadow: -1px 0 white;
+}
+
+.inline-orb > .circle-grid-instant {
+    box-sizing: border-box;
+    width: 1.32em;
+    height: 1.32em;
+}
+
+.orb-composite:has(> span + span) {
+    grid-template-columns: 0.55em auto;
+}
+
+.orb-composite > .tech {
+    opacity: 0.8;
+}
+
+.orb-composite > .field,
+.orb-composite > .gun {
+    opacity: 0.65;
+}
+
+.orb-skin-face {
+    position: relative;
+    width: 1.15em;
+    height: 1.15em;
+    border: 0.08em solid #222;
+    border-radius: 50%;
+    background: #eee;
+}
+
+.orb-skin-face .circle-grid-skin-eye {
+    left: 0.8em;
+}
+
+.grid-title .inline-orb {
+    font-size: 1.136em; /* 1.32em inline orb becomes the usual 1.5em title orb */
+}
+
+button.cancel-card {
+    width: 95px;
+    font-family: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
 .research-cancel {
     display: flex;
     gap: 10px;
@@ -742,11 +851,12 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     }
 
     .card-text {
-        min-height: 75px;
+        padding: 6px 1em;
+        min-height: 78px; /* title and two description lines */
     }
 
     body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
-        contain-intrinsic-block-size: auto calc(75px + 1em);
+        contain-intrinsic-block-size: auto 92px;
     }
 }
 
@@ -779,11 +889,12 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     }
 
     .card-text {
-        min-height: 64px;
+        padding: 5px 1em;
+        min-height: 68px; /* title and two description lines */
     }
 
     body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
-        contain-intrinsic-block-size: auto calc(64px + 1em);
+        contain-intrinsic-block-size: auto 80px;
     }
 }
 
@@ -2789,7 +2900,7 @@ the panels show while body has .level-editor, the HUD it replaces is hidden */
     --le-code: #3a3944; /* keys and plain code */
     --le-code-symbol: #9b9aa6; /* { } : , faded */
     --le-code-number: #554f9e; /* and true, false, null, a deeper --le-on */
-    --le-code-string: #3b7472; /* muted teal */
+    --le-code-string: #7b62c9; /* vibrant lavender */
     --le-code-keyword: #84527a; /* soft plum */
     --le-code-call: #2f2e38; /* bold */
     --le-code-comment: #9b9aa6;
@@ -3001,10 +3112,27 @@ body.level-editor .le-status {
 }
 
 .le-status-mouse {
+    display: flex;
     flex: 0 10000 110px; /* fixed, so the bar doesn't move as the mouse does, a narrow bar squeezes it out before the buttons get cut off */
     min-width: 0;
     overflow: hidden;
     font-family: monospace;
+}
+
+.le-status-mouse-x,
+.le-status-mouse-y {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.le-status-mouse-x {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.le-status-mouse-comma {
+    flex: none;
+    white-space: pre;
 }
 
 /* tab hide, on the far left, clicking it hides the panels too */
@@ -3032,21 +3160,22 @@ body.level-editor #text-log {
 }
 
 /* the explorer's search, it lists only what matches */
-.le-explore-search { /* flush with the menu's top and sides, the menu's outline is its top and side lines */
+.le-explore-search {
     box-sizing: border-box;
     display: block;
-    width: calc(100% + 2 * var(--le-pad));
-    margin: calc(-1 * var(--le-pad)) calc(-1 * var(--le-pad)) 6px;
-    padding: 4px var(--le-pad);
-    border: 0 solid var(--le-ink);
-    border-bottom-width: 1px;
-    border-radius: var(--le-inner-radius) var(--le-inner-radius) 0 0;
-    font: inherit;
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 1px 4px;
+    font-family: monospace;
+    font-size: 11px;
 }
 
 .le-explore-search:focus {
-    outline: 1px solid var(--le-accent);
-    outline-offset: -1px;
+    outline: none;
+}
+
+.le-explore-search::placeholder {
+    color: var(--le-rule-light);
 }
 
 .le-align-icon {
@@ -3122,12 +3251,6 @@ body.level-editor #text-log {
 .le-button.le-run {
     padding: 4px 2px;
     font-size: 1.08em;
-}
-
-/* delete and remove buttons hint red before you click */
-.le-button[data-command^="delete"]:hover,
-.le-button[data-command^="remove"]:hover {
-    color: var(--le-fix);
 }
 
 .le-hotkey[data-command="delete"]:hover strong {
@@ -3289,23 +3412,9 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
     display: flex;
     align-items: center;
     gap: 2px;
-    list-style: none;
     font-size: 13px;
     margin: 0;
     padding: 1px 0;
-}
-
-.le-explore-group>summary::-webkit-details-marker {
-    display: none;
-}
-
-.le-explore-group>summary::before {
-    content: "▸";
-    width: 12px;
-}
-
-.le-explore-group[open]>summary::before {
-    content: "▾";
 }
 
 .le-explore-type {
@@ -3644,21 +3753,38 @@ body.level-editor.le-invincible #level-editor-left {
     text-align: left;
 }
 
-/* an arrow like a menu title's, right while closed and down while open */
-.le-add-tab::before {
+/* sub-menu arrows (add tabs, explorer groups, load's levels), smaller than the parent menu arrows */
+.le-explore-group>summary,
+.le-load-group>summary {
+    list-style: none;
+}
+
+.le-explore-group>summary::-webkit-details-marker,
+.le-load-group>summary::-webkit-details-marker {
+    display: none;
+}
+
+.le-add-tab::before,
+.le-explore-group>summary::before,
+.le-load-group>summary::before {
     content: "";
     display: inline-block;
-    margin-right: 5px;
+    flex: none;
+    margin-right: 6px;
     border-style: solid;
     border-color: transparent;
     border-left-color: currentColor;
-    border-width: 4.5px 0 4.5px 8px;
+    border-width: 3.5px 0 3.5px 6px;
+    vertical-align: 0.5px;
 }
 
-.le-add-tab.le-on::before {
+.le-add-tab.le-on::before,
+.le-explore-group[open]>summary::before,
+.le-load-group[open]>summary::before {
+    margin-right: 5px;
     border-color: transparent;
     border-top-color: currentColor;
-    border-width: 8px 4.5px 0;
+    border-width: 6px 3.5px 0;
     vertical-align: 1px;
 }
 
@@ -4104,7 +4230,7 @@ body.level-editor.le-invincible #level-editor-left {
 }
 
 .le-site-link .site-link-name {
-    color: #08c;
+    color: #7c4dff;
 }
 
 .le-site-note {
@@ -4267,8 +4393,9 @@ body.le-scrubbing {
     user-select: none;
 }
 
-.le-prop input.le-value {
-    max-width: calc(100% - 14ch);
+.le-prop input.le-value,
+.le-seed-input,
+.le-version-name {
     padding: 0;
     border: none;
     border-bottom: 1px dashed var(--le-rule);
@@ -4278,11 +4405,20 @@ body.le-scrubbing {
     color: var(--le-code-number);
 }
 
-.le-prop input.le-value:focus {
-    border-bottom: 1px solid var(--le-accent);
+.le-prop input.le-value {
+    max-width: calc(100% - 14ch);
+}
+
+.le-prop input.le-value:focus,
+.le-seed-input:focus,
+.le-version-name:focus {
+    outline: none;
+    border-bottom: 1px solid var(--le-on-bar);
 }
 
 .le-prop input.le-text,
+.le-seed-input,
+.le-version-name,
 .le-quote {
     color: var(--le-code-string);
 }
@@ -4296,7 +4432,7 @@ body.le-scrubbing {
     accent-color: var(--le-on-bar);
 }
 
-.le-prop select { /* like a value, its color with a dashed line under it, the arrow says it's a list */
+.le-prop select:not(.le-list) { /* like a value, its color with a dashed line under it, the arrow says it's a list */
     padding: 0 1px;
     border: none;
     border-bottom: 1px dashed var(--le-rule);
@@ -4307,9 +4443,9 @@ body.le-scrubbing {
     cursor: pointer;
 }
 
-.le-prop select:focus {
+.le-prop select:not(.le-list):focus {
     outline: none;
-    border-bottom: 1px solid var(--le-accent);
+    border-bottom: 1px solid var(--le-on-bar);
 }
 
 .le-comment {
@@ -4384,6 +4520,7 @@ body.le-scrubbing {
 
 .le-veto-list {
     margin-top: 2px;
+    padding: 1px 6px;
 }
 
 .le-rich-list option.le-vetoed {
@@ -4419,7 +4556,8 @@ body.le-scrubbing {
 }
 
 .le-path:focus {
-    border: 1px solid var(--le-accent);
+    outline: none;
+    border: 1px solid var(--le-on-bar);
 }
 
 .le-error {
@@ -4552,8 +4690,8 @@ body.level-editor #level-editor-code:not(.le-open) {
 
 .le-seed-pre {
     margin: 0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11.5px;
+    font-family: inherit;
+    font-size: 12px;
     line-height: 1.45;
     white-space: pre;
     overflow-x: auto;
@@ -4613,11 +4751,7 @@ body.level-editor #level-editor-code:not(.le-open) {
 .le-version-name {
     flex: 1;
     min-width: 0;
-    padding: 1px 4px;
-    font-family: monospace;
     font-size: 11px;
-    border: 1px solid var(--le-rule-light);
-    border-radius: 3px;
 }
 
 .le-analysis-line,

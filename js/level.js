@@ -33,8 +33,8 @@ const level = {
         if (levelEditor.isActive) { //every level start while the level editor is open is its level, see js/level-editor.js
             levelEditor.startLevel()
         } else if (level.levelsCleared === 0 && !level.isCommunityTraining) { //this code only runs on the first level, a community training level is set up like the training levels after walk
-            // if (false) {
-            if (true) {
+            if (false) {
+            // if (true) {
                 level.load(simulation.isTraining ? level.levels[level.onLevel] : "initial") //normal starting level **************************************************
             } else { //testing setup
                 // simulation.enableConstructMode()  //used to build maps in testing mode
@@ -42,7 +42,7 @@ const level = {
                 // tech.duplicateChance += 1
                 // powerUps.setPowerUpMode(); //needed after adjusting duplication chance
                 // simulation.isHorizontalFlipped = false
-                level.levelsCleared = 6
+                // level.levelsCleared = 6
                 // level.updateDifficulty()
                 // simulation.isCheating = true
                 // tech.giveTech("performance")
@@ -52,7 +52,7 @@ const level = {
                 // m.couplingChange(100)
                 //1 standing wave  2 perfect diamagnetism  3 negative mass  4 molecular assembler  5 plasma torch
                 // 6 time dilation  7 metamaterial cloaking  8 pilot wave  9 wormhole 10 grappling hook 11 portal
-                m.setField(0)
+                m.setField(6)
                 // m.setField(2)
                 // simulation.molecularMode = 4;
                 // m.energy = m.maxEnergy = 10
@@ -68,15 +68,15 @@ const level = {
                 b.giveGuns(0)
                 b.guns[b.inventory[0]].ammo = 1000000 //test the autopilot's block throws
 
-                // tech.giveTech("aerosol")
+                tech.giveTech("optimal stopping")
                 tech.giveTech("needle gun")
                 // tech.addJunkTechToPool(0.5)
                 tech.giveTech("stress concentration")
                 // for (let i = 0; i < 3; i++) tech.giveTech("nail-bot")
                 // level.constraint.find(c => c.description === "slow bots").effect()
                 // for (let i = 0; i < 1; ++i) tech.giveTech("optical resonator")
-                // tech.giveTech("delamination")
-                // tech.giveTech("quantum immortality")
+                tech.giveTech("delamination")
+                tech.giveTech("quantum immortality")
                 // tech.giveTech("self-locating uncertainty") //dying rewinds to the checkpoint, so clear the first level before testing it
 
                 // simulation.isHorizontalFlipped = true
@@ -87,12 +87,13 @@ const level = {
                 // spawn.starter(870, -60, 42)
 
                 // powerUps.spawn(-115, -433, "difficulty", false);
-                // requestAnimationFrame(() => { powerUps.spawnDelay("tech", 7); });
+                requestAnimationFrame(() => { powerUps.spawnDelay("tech", 4); });
                 // spawn.randomGroup(1300, -200, Infinity);
                 // spawn.nodeGroup(1300, -200, 'starter');
                 // for (let i = 0; i < 1; i++) spawn.mantisBoss(1300 + 10 * i, -400)
                 // for (let i = 0; i < 1; i++) spawn.roundwormBoss(1300 + 200 * i, -200, 100)
                 for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
+                for (let i = 0; i < 3; i++) spawn.zoomer3(1300 + 300 * i, -200)
 
                 // spawn.laserLayerBoss(2300, -500)
                 // spawn.stingrayBoss(1300, -500)
@@ -13030,8 +13031,7 @@ const level = {
                 }
                 invertVertical(body);
                 invertVertical(powerUp);
-                invertVertical(bullet);
-                for (const who of b.bubbles()) who.position = { x: who.position.x, y: -who.position.y }
+                b.flipVertical()
                 invertVertical(mob);
                 mobs.flipIdlePositions("y");
                 //fields
@@ -13471,8 +13471,7 @@ const level = {
                 }
                 invertVertical(body);
                 invertVertical(powerUp);
-                invertVertical(bullet);
-                for (const who of b.bubbles()) who.position = { x: who.position.x, y: -who.position.y }
+                b.flipVertical()
                 invertVertical(mob);
                 mobs.flipIdlePositions("y");
 

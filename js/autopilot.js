@@ -331,7 +331,7 @@ Object.assign(autopilot, { //autopilot starts as the stand in from js/autopilot-
         const run = autopilotBuild.currentBuild()
         const choices = []
         for (const card of grid.querySelectorAll(".card-background[onclick]")) {
-            const match = card.getAttribute("onclick").match(/^powerUps\.choose\('(tech|gun|field)',(\d+)\)$/)
+            const match = card.getAttribute("onclick").match(/^powerUps\.choose\('(tech|gun|field)',(\d+)(?:,\d+)?\)$/)
             if (!match) continue
             const type = match[1], index = Number(match[2])
             const option = type === "tech" ? tech.tech[index] : type === "gun" ? b.guns[index] : m.fieldUpgrades[index]
