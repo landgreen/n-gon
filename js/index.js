@@ -1346,6 +1346,9 @@ window.addEventListener("keydown", function (event) {
                     simulation.testing = true;
                     simulation.loop = simulation.testingLoop
                     if (simulation.testing) tech.setCheating();
+                    for (let i = 0; i < mob.length; i++) { //zoomers and zoomBullets on the map have no map collisions, and with mob logic off nothing would stop them drifting through it
+                        if (mob[i].follower) Matter.Body.setVelocity(mob[i], { x: 0, y: 0 })
+                    }
                     if (simulation.isConstructionMode) {
                         document.getElementById("construct").style.display = 'inline'
                     } else {

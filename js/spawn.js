@@ -2456,6 +2456,10 @@ const spawn = {
         me.laserAngle = 3 * Math.PI / 5
         me.sword = () => { } //base function that changes during different aspects of the sword swing
     },
+    flipPenroseGroups(axis, offset = 0) { //mirrors every Penrose boss with the map, called by mobs.flipIdlePositions()
+        if (!spawn.penroseGroups) return
+        for (let i = 0; i < spawn.penroseGroups.length; i++) spawn.penroseGroups[i].flip(axis, offset)
+    },
     penroseBoss2(x, y) { //50% more tiles, smaller tiles, regenerates every 3s, can grow up to 4x per group
         return spawn.penroseBoss(x, y, {
             tier: 2,
@@ -2463,14 +2467,13 @@ const spawn = {
             maxGroupTiles: 96,
             edgeLen: 48,
             regenCycles: 180, //3 seconds at 60 cycles/sec
-            damageReduction: 0.105,
+            damageReduction: 0.07,
             healthBar: "healthBar2",
             thickFill: "rgb(60, 185, 225)",
             thinFill: "rgb(55, 95, 195)",
             stroke: "#0a1a35",
             accentRgb: "100, 220, 255",
             moveSpeed: 9.1,
-            rotSpeed: 0.007,
             mobName: "penroseBoss2",
         });
     },
@@ -2481,32 +2484,33 @@ const spawn = {
             maxGroupTiles: 128,
             edgeLen: 40,
             regenCycles: 60, //1 second at 60 cycles/sec
-            damageReduction: 0.119,
+            damageReduction: 0.0793,
             healthBar: "healthBar4",
-            thickFill: "rgb(115, 55, 165)",
-            thinFill: "rgb(195, 45, 105)",
+            thickFill: "rgb(170, 70, 255)",
+            thinFill: "rgb(255, 55, 150)",
             stroke: "#24082a",
-            accentRgb: "235, 85, 155",
+            accentRgb: "255, 120, 210",
             moveSpeed: 10.8,
-            rotSpeed: 0.009,
             mobName: "penroseBoss4",
         });
     },
-    penroseBoss(x, y, options = {}) { //a rigid, rotating Penrose P3 rhomb tiling made of individual tile mobs; kill every tile to defeat it before missing tiles regenerate, and disconnected pieces drift and regenerate independently
+    penroseBoss(x, y, options = {}) { //a rigid Penrose P3 rhomb tiling made of individual tile mobs; kill every tile to defeat it before missing tiles regenerate, and disconnected pieces drift and regenerate independently
         const o = Object.assign({
             tier: 1,
             tileCount: 16,
             maxGroupTiles: 32,
             edgeLen: 58,
             regenCycles: 240, //4 seconds at 60 cycles/sec
-            damageReduction: 0.133,
+            regenSlowStart: 50, //regrowth slows once the whole boss, every piece added together, has more tiles than this
+            regenSlowStep: 30, //each this many tiles past regenSlowStart adds another regenCycles to the wait: 2x as long at 80, 3x at 110
+            regenWeaken: 0.06, //each regrown tile takes this much more damage than the one before: the 1st takes 1.06x, the 17th 2x, the 50th 4x, counted across every piece
+            damageReduction: 0.0887,
             healthBar: "healthBar1",
             thickFill: "rgb(235, 165, 50)",
             thinFill: "rgb(200, 95, 55)",
             stroke: "#2a1808",
             accentRgb: "255, 190, 60",
             moveSpeed: 7.6,
-            rotSpeed: 0.0055,
             mobName: "penroseBoss",
         }, options);
 
@@ -2605,7 +2609,7 @@ const spawn = {
         const chosenSet = new Set([seedIdx]);
         const chosenList = [seedIdx];
         const frontier = new Set(seedRhomb.adj);
-        const targetCount = Math.min(o.maxGroupTiles, rhombs.length);
+        const targetCount = rhombs.length; //the whole patch, far more slots than maxGroupTiles, so a piece that's boxed in on one side by the map or by another piece still has room to grow on the other
         while (chosenList.length < targetCount && frontier.size > 0) {
             let bestIdx = -1;
             let bestScore = Infinity;
@@ -2659,26 +2663,17 @@ const spawn = {
 
         const speedScale = spawn.fasterBoss(1.2);
         const bossID = Math.random();
+        let regrownTiles = 0; //how many tiles this boss has regrown, across every piece
 
-        const createGroup = (groupPos, groupVel, groupAngle, groupAngVel, groupSlots, flippedChecked = false) => {
-            let groupMaxRadius = o.edgeLen;
-            for (let i = 0; i < groupSlots.length; i++) {
-                const s = groupSlots[i];
-                for (let k = 0; k < s.localVerts.length; k++) {
-                    const d = Math.hypot(s.localCenter.x + s.localVerts[k].x, s.localCenter.y + s.localVerts[k].y);
-                    if (d > groupMaxRadius) groupMaxRadius = d;
-                }
-            }
-
+        const createGroup = (groupPos, groupVel, groupAngle, groupSlots, flippedChecked = false) => {
             const group = {
                 bossID,
                 onLevel: level.onLevel,
                 pos: { x: groupPos.x, y: groupPos.y },
                 vel: { x: groupVel.x, y: groupVel.y },
                 angle: groupAngle,
-                angVel: groupAngVel,
                 slots: groupSlots,
-                maxRadius: groupMaxRadius,
+                maxRadius: o.edgeLen, //how far its living tiles reach from the middle of its hull, set in rebuildHull()
                 hull: null,
                 hullBaseAngle: groupAngle,
                 hullSlots: [],
@@ -2711,18 +2706,34 @@ const spawn = {
                 };
             };
 
-            //a tile that regrows inside a wall gets its hull part shoved out the far side, which can carry the whole piece out of the map
-            group.slotHitsMap = function (slot) {
-                const wp = slotWorldPos(slot, group.angle);
-                const cos = Math.cos(group.angle);
-                const sin = Math.sin(group.angle);
-                const verts = slot.localVerts.map(v => ({ x: wp.x + 0.9 * (v.x * cos - v.y * sin), y: wp.y + 0.9 * (v.x * sin + v.y * cos) })); //a little smaller so touching a wall is fine
-                const walls = map.filter(w => !w.isSensor && (w.collisionFilter.mask & cat.mob));
-                if (Matter.Query.point(walls, wp).length) return true;
-                for (let i = 0; i < verts.length; i++) {
-                    if (Matter.Query.ray(walls, verts[i], verts[(i + 1) % verts.length], 1).length) return true;
+            //everything a new tile can't appear on top of: the map, blocks, the player, and other mobs, including other pieces of this boss
+            group.obstacles = function () {
+                const list = [];
+                const reach = 2.5 * o.edgeLen; //a new tile touches a living one, so only things this close to the hull can be in its way, which keeps checking every open slot cheap
+                const hull = group.hull;
+                const isNear = who => !hull || (who.bounds.max.x > hull.bounds.min.x - reach && who.bounds.min.x < hull.bounds.max.x + reach && who.bounds.max.y > hull.bounds.min.y - reach && who.bounds.min.y < hull.bounds.max.y + reach);
+                if (isNear(player)) list.push(player);
+                for (let i = 0; i < map.length; i++) {
+                    if (!map[i].isSensor && (map[i].collisionFilter.mask & cat.mob) && isNear(map[i])) list.push(map[i]);
                 }
-                return false;
+                for (let i = 0; i < body.length; i++) {
+                    if (isNear(body[i])) list.push(body[i]);
+                }
+                for (let i = 0; i < mob.length; i++) {
+                    const who = mob[i];
+                    if (who.alive && who.penroseGroup !== group && !who.isMobBullet && who.collisionFilter.category !== cat.mobBullet && isNear(who)) list.push(who);
+                }
+                return list;
+            };
+
+            //a tile only regrows into open space, one that regrows inside a wall also gets its hull part shoved out the far side, which can carry the whole piece out of the map
+            group.slotIsBlocked = function (slot, obstacles = group.obstacles()) {
+                const wp = slotWorldPos(slot, group.angle);
+                const probe = Matter.Bodies.polygon(wp.x, wp.y, 4, 10);
+                Matter.Body.setVertices(probe, slot.localVerts.map(v => ({ x: 0.9 * v.x, y: 0.9 * v.y }))); //a little smaller so touching is fine
+                Matter.Body.setPosition(probe, wp);
+                Matter.Body.setAngle(probe, group.angle);
+                return Matter.Query.collides(probe, obstacles).length > 0;
             };
 
             group.destroyHull = function () {
@@ -2737,7 +2748,7 @@ const spawn = {
             // Build one real Matter.js rigid compound body from all living tiles so the boss gets real map/block physics collisions
             group.rebuildHull = function () {
                 const prevVel = group.hull ? { x: group.hull.velocity.x, y: group.hull.velocity.y } : { x: group.vel.x, y: group.vel.y };
-                const prevAngVel = group.hull ? group.hull.angularVelocity : group.angVel;
+                const prevAngVel = group.hull ? group.hull.angularVelocity : 0; //it only turns when something knocks it
                 group.destroyHull();
                 const living = getLiving();
                 if (living.length === 0) return;
@@ -2760,7 +2771,7 @@ const spawn = {
                     collisionFilter: {
                         group: 0,
                         category: cat.mob,
-                        mask: cat.map | cat.body,
+                        mask: cat.map | cat.body | cat.mob, //other mobs and other pieces of this boss, its own tile mobs don't collide with mobs
                     },
                 });
                 Matter.Body.setVelocity(hull, prevVel);
@@ -2770,6 +2781,11 @@ const spawn = {
                 group.hullSlots = living;
                 group.frozenPos = { x: hull.position.x, y: hull.position.y };
                 group.frozenAngle = hull.angle;
+                group.maxRadius = o.edgeLen;
+                for (let i = 0; i < hull.vertices.length; i++) {
+                    const d = Math.hypot(hull.vertices[i].x - hull.position.x, hull.vertices[i].y - hull.position.y);
+                    if (d > group.maxRadius) group.maxRadius = d;
+                }
                 composite.push(hull);
                 Matter.Composite.add(engine.world, hull);
             };
@@ -2862,6 +2878,8 @@ const spawn = {
                 slot.spawnX = wp.x;
                 slot.mob = tile;
                 if (isRegen) {
+                    regrownTiles++;
+                    tile.damageReduction = o.damageReduction * (1 + regrownTiles * o.regenWeaken); //only this new tile, the tiles already alive keep what they had
                     tile.seePlayer.recall = group.seePlayer.recall;
                     tile.seePlayer.yes = group.seePlayer.yes;
                     tile.seePlayer.position.x = group.seePlayer.position.x;
@@ -2923,7 +2941,6 @@ const spawn = {
                         x: group.vel.x + (offX / pushMag) * 1.1,
                         y: group.vel.y + (offY / pushMag) * 1.1,
                     };
-                    const newAngVel = o.rotSpeed * speedScale * (Math.random() < 0.5 ? 1 : -1);
                     const clonedSlots = group.slots.map(s => ({
                         index: s.index,
                         type: s.type,
@@ -2933,7 +2950,7 @@ const spawn = {
                         mob: compSet.has(s.index) ? s.mob : null,
                         spawnX: s.spawnX,
                     }));
-                    const subGroup = createGroup(newPos, newVel, group.angle, newAngVel, clonedSlots, true);
+                    const subGroup = createGroup(newPos, newVel, group.angle, clonedSlots, true);
                     subGroup.seePlayer.yes = group.seePlayer.yes;
                     subGroup.seePlayer.recall = group.seePlayer.recall;
                     subGroup.seePlayer.position.x = group.seePlayer.position.x;
@@ -2953,6 +2970,38 @@ const spawn = {
                 bindTile(tile, slot);
             };
 
+            // Mirror the whole group with the map, the level only moves the tile mobs, not the hull or the blueprint
+            group.flip = function (axis, offset = 0) {
+                const living = getLiving();
+                if (living.length === 0 || !mob.includes(living[0].mob)) return; //a group left over from a cleared level
+                group.flippedChecked = true;
+                group.pos[axis] = offset - group.pos[axis];
+                group.vel[axis] = -group.vel[axis];
+                group.angle = -group.angle;
+                if (group.hull) { //rebuildHull() carries the old hull's motion over
+                    const vel = { x: group.hull.velocity.x, y: group.hull.velocity.y };
+                    vel[axis] = -vel[axis];
+                    Matter.Body.setVelocity(group.hull, vel);
+                    Matter.Body.setAngularVelocity(group.hull, -group.hull.angularVelocity);
+                }
+                for (let i = 0; i < group.slots.length; i++) {
+                    const s = group.slots[i];
+                    s.localCenter[axis] = -s.localCenter[axis];
+                    s.localVerts = Matter.Vertices.clockwiseSort(s.localVerts.map(v => axis === "x" ? { x: -v.x, y: v.y } : { x: v.x, y: -v.y }));
+                    if (s.mob && s.mob.alive) {
+                        const wp = slotWorldPos(s, group.angle);
+                        Matter.Body.setAngle(s.mob, 0); //setVertices() doesn't rotate, and setAngle() only turns by the difference, so start from 0 like spawnTile() does
+                        Matter.Body.setVertices(s.mob, s.localVerts);
+                        Matter.Body.setPosition(s.mob, wp);
+                        Matter.Body.setAngle(s.mob, group.angle);
+                        s.mob.expectedPos.x = wp.x;
+                        s.mob.expectedPos.y = wp.y;
+                        s.spawnX = wp.x;
+                    }
+                }
+                group.rebuildHull();
+            };
+
             // Runs in Matter's afterUpdate (BEFORE mobs.draw()) so tiles stay rigidly locked to the compound physics hull
             group.syncAfterPhysics = function () {
                 const living = getLiving();
@@ -2962,19 +3011,7 @@ const spawn = {
                 if (!group.flippedChecked) {
                     group.flippedChecked = true;
                     const first = living[0];
-                    if (Math.abs(first.spawnX) > 1 && Math.abs(first.mob.position.x + first.spawnX) < 2) {
-                        group.pos.x = -group.pos.x;
-                        group.angle = -group.angle;
-                        for (let i = 0; i < group.slots.length; i++) {
-                            const s = group.slots[i];
-                            s.localCenter.x = -s.localCenter.x;
-                            s.localVerts = Matter.Vertices.clockwiseSort(s.localVerts.map(v => ({ x: -v.x, y: v.y })));
-                            if (s.mob && s.mob.alive) {
-                                Matter.Body.setVertices(s.mob, s.localVerts);
-                            }
-                        }
-                        group.rebuildHull();
-                    }
+                    if (Math.abs(first.spawnX) > 1 && Math.abs(first.mob.position.x + first.spawnX) < 2) group.flip("x"); //for a flip that didn't go through mobs.flipIdlePositions()
                 }
 
                 if (!group.hull) group.rebuildHull();
@@ -3046,10 +3083,19 @@ const spawn = {
 
                 // Update player tracking via anchor tile's built-in history sight
                 anchor.seePlayerByHistory(60);
-                group.seePlayer.yes = anchor.seePlayer.yes;
-                group.seePlayer.recall = anchor.seePlayer.recall;
-                group.seePlayer.position.x = anchor.seePlayer.position.x;
-                group.seePlayer.position.y = anchor.seePlayer.position.y;
+                let source = anchor;
+                if (!anchor.seePlayer.recall) { //a tile that was hit or alerted wakes the whole boss, not just when it's the anchor
+                    for (let i = 0; i < living.length; i++) {
+                        if (living[i].mob.seePlayer.recall) {
+                            source = living[i].mob;
+                            break;
+                        }
+                    }
+                }
+                group.seePlayer.yes = source.seePlayer.yes;
+                group.seePlayer.recall = source.seePlayer.recall;
+                group.seePlayer.position.x = source.seePlayer.position.x;
+                group.seePlayer.position.y = source.seePlayer.position.y;
                 for (let i = 0; i < living.length; i++) {
                     const sp = living[i].mob.seePlayer;
                     sp.yes = group.seePlayer.yes;
@@ -3075,7 +3121,7 @@ const spawn = {
                     }
                 }
 
-                // Apply normal Matter.js forces to chase the player and smoothly maintain rotation
+                // Apply normal Matter.js forces to chase the player, it only turns when a collision knocks it
                 const sizeBoost = Math.max(0.75, 1 + 0.35 * (1 - living.length / o.tileCount));
                 const maxSpeed = o.moveSpeed * sizeBoost * speedScale * Math.sqrt(simulation.accelScale);
                 if (group.seePlayer.recall && activity > 0) {
@@ -3089,11 +3135,9 @@ const spawn = {
                         hull.force.y += (dy / dist) * forceMag;
                     }
                 }
-                const targetAngVel = group.angVel * activity;
-                Matter.Body.setAngularVelocity(hull, hull.angularVelocity * 0.92 + targetAngVel * 0.08);
 
-                // Regenerate tiles on this group's independent timer up to its per-group cap (2x for T1, 4x for T2/T4; half rate after 2x)
-                const canGrow = living.length > 0 && living.length < group.slots.length && (group.seePlayer.recall > 0 || living.length < o.tileCount);
+                // Regenerate tiles on this group's independent timer up to its per-group cap (2x for T1, 4x for T2/T4), slower the more tiles the whole boss has
+                const canGrow = living.length > 0 && living.length < o.maxGroupTiles && (group.seePlayer.recall > 0 || living.length < o.tileCount);
                 if (canGrow) {
                     const hasLivingNeighbor = slot => {
                         for (let k = 0; k < slot.neighbors.length; k++) {
@@ -3102,52 +3146,75 @@ const spawn = {
                         }
                         return false;
                     };
-                    const curRegenCycles = living.length >= o.tileCount * 2 ? o.regenCycles * 2 : o.regenCycles;
-                    if (group.regenSlot && (group.regenSlot.mob !== null || !hasLivingNeighbor(group.regenSlot))) {
-                        // Stop orphaned regen immediately and start a fresh cycle next to a living tile
-                        group.regenSlot = null;
-                        group.regenTimer = 0;
+                    let totalTiles = 0; //across every piece of this boss, so splitting it into many pieces doesn't multiply how fast it grows forever
+                    for (let i = 0, len = mob.length; i < len; i++) {
+                        if (mob[i].isPenroseTile && mob[i].bossID === bossID && mob[i].alive) totalTiles++;
                     }
-                    if (!group.regenSlot && simulation.cycle % 10 === 0) { //not every cycle, checking each open slot against the map isn't free
-                        const adjEmpty = [];
-                        for (let i = 0; i < group.slots.length; i++) {
-                            const s = group.slots[i];
-                            if (s.mob === null && hasLivingNeighbor(s) && !group.slotHitsMap(s)) adjEmpty.push(s);
+                    const curRegenCycles = o.regenCycles * (1 + Math.max(0, totalTiles - o.regenSlowStart) / o.regenSlowStep); //keeps getting slower, but never stops
+                    //the timer belongs to the piece, not to a spot, so losing a spot doesn't start the wait over
+                    const wasReady = group.regenTimer >= curRegenCycles;
+                    if (!wasReady) group.regenTimer += activity;
+                    const isReady = group.regenTimer >= curRegenCycles;
+                    //when the timer runs out, and every 10 cycles since checking for things in the way isn't free, make sure the outlined spot is still open, and find another if it isn't
+                    if (simulation.cycle % 10 === 0 || (isReady && !wasReady)) {
+                        const obstacles = group.obstacles();
+                        const rs = group.regenSlot;
+                        if (rs && (rs.mob !== null || !hasLivingNeighbor(rs) || group.slotIsBlocked(rs, obstacles))) group.regenSlot = null;
+                        if (group.regenSlot) {
+                            if (isReady) {
+                                group.spawnTile(group.regenSlot, true);
+                                group.rebuildHull();
+                                group.regenTimer = 0;
+                                group.regenSlot = null;
+                            }
+                        } else {
+                            //favor open slots near the middle of the piece and ones tucked between living tiles, so it fills in notches before it grows spikes, with some randomness, like the starting patch
+                            let midX = 0;
+                            let midY = 0;
+                            for (let i = 0; i < living.length; i++) {
+                                midX += living[i].localCenter.x;
+                                midY += living[i].localCenter.y;
+                            }
+                            midX /= living.length;
+                            midY /= living.length;
+                            const open = [];
+                            for (let i = 0; i < group.slots.length; i++) {
+                                const s = group.slots[i];
+                                if (s.mob !== null) continue;
+                                let livingNeighbors = 0;
+                                for (let k = 0; k < s.neighbors.length; k++) {
+                                    const nb = group.slots[s.neighbors[k]];
+                                    if (nb.mob && nb.mob.alive && nb.mob.isPenroseTile) livingNeighbors++;
+                                }
+                                if (livingNeighbors) open.push({ slot: s, score: Math.hypot(s.localCenter.x - midX, s.localCenter.y - midY) - livingNeighbors * o.edgeLen * 0.45 + (Math.random() - 0.5) * o.edgeLen * 2 });
+                            }
+                            open.sort((p, q) => p.score - q.score);
+                            for (let i = 0; i < open.length; i++) { //best first, and keep going through every open slot until one has nothing in the way
+                                if (!group.slotIsBlocked(open[i].slot, obstacles)) {
+                                    group.regenSlot = open[i].slot;
+                                    group.regenTimer = Math.min(group.regenTimer, Math.max(0, curRegenCycles - 30)); //a new spot is outlined for at least half a second before its tile appears
+                                    break;
+                                }
+                            }
                         }
-                        group.regenSlot = adjEmpty.length ? adjEmpty[Math.floor(Math.random() * adjEmpty.length)] : null;
-                        group.regenTimer = 0;
                     }
                     if (group.regenSlot) {
-                        group.regenTimer += activity;
-                        const progress = Math.min(1, group.regenTimer / curRegenCycles);
                         const rs = group.regenSlot;
                         const wp = slotWorldPos(rs, group.angle);
                         const cos = Math.cos(group.angle);
                         const sin = Math.sin(group.angle);
-                        const scale = 0.35 + 0.65 * progress;
-                        ctx.beginPath();
+                        ctx.beginPath(); //an outline of where the tile will appear
                         for (let v = 0; v < rs.localVerts.length; v++) {
                             const lv = rs.localVerts[v];
-                            const vx = wp.x + (lv.x * cos - lv.y * sin) * scale;
-                            const vy = wp.y + (lv.x * sin + lv.y * cos) * scale;
+                            const vx = wp.x + lv.x * cos - lv.y * sin;
+                            const vy = wp.y + lv.x * sin + lv.y * cos;
                             if (v === 0) ctx.moveTo(vx, vy);
                             else ctx.lineTo(vx, vy);
                         }
                         ctx.closePath();
-                        ctx.fillStyle = `rgba(${o.accentRgb}, ${0.08 + 0.25 * progress})`;
-                        ctx.fill();
-                        ctx.lineWidth = 2;
-                        ctx.strokeStyle = `rgba(${o.accentRgb}, ${0.35 + 0.55 * progress})`;
+                        ctx.lineWidth = 3;
+                        ctx.strokeStyle = `rgba(${o.accentRgb}, 0.9)`;
                         ctx.stroke();
-
-                        if (group.regenTimer >= curRegenCycles) {
-                            if (hasLivingNeighbor(rs) && !group.slotHitsMap(rs)) { //it may have rotated into a wall while it grew
-                                group.spawnTile(rs, true);
-                                group.rebuildHull();
-                            }
-                            group.regenTimer = 0;
-                            group.regenSlot = null;
-                        }
                     }
                 } else {
                     group.regenTimer = 0;
@@ -3163,7 +3230,6 @@ const spawn = {
             { x, y },
             { x: 0, y: 0 },
             Math.random() * Math.PI * 2,
-            o.rotSpeed * speedScale * (Math.random() < 0.5 ? 1 : -1),
             slots,
             false
         );
@@ -4453,8 +4519,17 @@ const spawn = {
                 }
                 const targetX = this.follower.position.x + this.smoothNormal.x * this.surfaceOffset;
                 const targetY = this.follower.position.y + this.smoothNormal.y * this.surfaceOffset;
-                const dx = targetX - this.position.x;
-                const dy = targetY - this.position.y;
+                //the physics step after this moves it again by this velocity, which is what makes it flicker ahead and back as it goes
+                //capped just above what a corner gives, so a knock from a bullet or explosion can't throw it far off the wall and back, over and over
+                let dx = targetX - this.position.x;
+                let dy = targetY - this.position.y;
+                const jump = Math.hypot(dx, dy);
+                const maxJump = this.zoomSpeed + 0.6 * this.surfaceOffset;
+                if (jump > maxJump) {
+                    const scale = (jump > 2 * maxJump ? step : maxJump) / jump; //a hard knock goes straight back to its usual flicker, or it would swing at the cap for seconds
+                    dx *= scale;
+                    dy *= scale;
+                }
                 Matter.Body.setPosition(this, { x: targetX, y: targetY });
                 Matter.Body.setVelocity(this, { x: dx, y: dy });
                 Matter.Body.setAngle(this, this.angle + (step * this.follower.direction) / this.surfaceOffset);
@@ -12413,7 +12488,16 @@ const spawn = {
             }
             const targetX = this.follower.position.x + this.smoothNormal.x * this.surfaceOffset;
             const targetY = this.follower.position.y + this.smoothNormal.y * this.surfaceOffset;
-            Matter.Body.setVelocity(this, { x: targetX - this.position.x, y: targetY - this.position.y });
+            let dx = targetX - this.position.x;
+            let dy = targetY - this.position.y;
+            const jump = Math.hypot(dx, dy);
+            const maxJump = step + 0.6 * this.surfaceOffset; //like zoomers, so a knock can't throw it far off the wall and back
+            if (jump > maxJump) {
+                const scale = (jump > 2 * maxJump ? step : maxJump) / jump; //a hard knock goes straight back to its usual flicker
+                dx *= scale;
+                dy *= scale;
+            }
+            Matter.Body.setVelocity(this, { x: dx, y: dy });
             Matter.Body.setPosition(this, { x: targetX, y: targetY });
             Matter.Body.setAngle(this, this.angle + (step * this.follower.direction) / this.surfaceOffset);
         };

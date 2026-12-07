@@ -3,13 +3,29 @@ tech: optimal stopping - reveal choices one at a time
 mob: zoomer3 - below half durability, jumps to another surface and heals to half, once
   it's immune to harm for half a second after the jump
 level editor - UI clean up
+penroseBoss
+  new tiles show as an outline, then appear when the timer is up
+  tiles don't regrow where the map, a block, a mob, or the player is in the way
+    a blocked piece tries every other open spot, and split pieces can grow on any side
+  collides with other mobs, and its split pieces collide with each other
+  no longer spins on its own, it only turns when something knocks it
+  regrows slower the more tiles it has in total, past 50 tiles, 1/2 as fast at 80
+  new tiles favor the middle of each piece, so pieces grow back rounder, less jagged
+  each regrown tile takes more damage than the last, 2x by the 17th, 4x by the 50th
+  tiles have 1.5x durability
+  penroseBoss4 has brighter purple and pink tiles
 
 bug fixes
+  zoomers and zoomBullets can't be knocked far off their wall and back by a hit
+  zoomers and zoomBullets hold still in testing mode, instead of drifting through the map
   experiment and pause menu card borders stay even across rows
   one-line choices stay the same height as two-line choices
   power up symbols line up with the text, including stacks and paired tech symbols
   waves, grappling hook, and bullets flip with the map on interferometer and gravitron
   level editor popups use an × close button and close first on esc
+  penroseBoss tiles line up on levels that are flipped horizontally
+  penroseBoss flips with the map on interferometer and gravitron
+  penroseBoss wakes up when any of its tiles is hit, not just the center one
 
 
 

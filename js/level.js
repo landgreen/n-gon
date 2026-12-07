@@ -56,7 +56,7 @@ const level = {
                 // m.setField(2)
                 // simulation.molecularMode = 4;
                 // m.energy = m.maxEnergy = 10
-                // m.damageDone *= 0.1//20
+                m.damageDone *= 30
 
                 m.maxHealth = m.health = 10
                 // m.displayHealth();
@@ -71,12 +71,12 @@ const level = {
                 tech.giveTech("optimal stopping")
                 tech.giveTech("needle gun")
                 // tech.addJunkTechToPool(0.5)
-                tech.giveTech("stress concentration")
+                // tech.giveTech("stress concentration")
                 // for (let i = 0; i < 3; i++) tech.giveTech("nail-bot")
                 // level.constraint.find(c => c.description === "slow bots").effect()
                 // for (let i = 0; i < 1; ++i) tech.giveTech("optical resonator")
-                tech.giveTech("delamination")
-                tech.giveTech("quantum immortality")
+                // tech.giveTech("delamination")
+                // tech.giveTech("quantum immortality")
                 // tech.giveTech("self-locating uncertainty") //dying rewinds to the checkpoint, so clear the first level before testing it
 
                 // simulation.isHorizontalFlipped = true
@@ -87,13 +87,15 @@ const level = {
                 // spawn.starter(870, -60, 42)
 
                 // powerUps.spawn(-115, -433, "difficulty", false);
-                requestAnimationFrame(() => { powerUps.spawnDelay("tech", 4); });
+                // requestAnimationFrame(() => { powerUps.spawnDelay("tech", 4); });
                 // spawn.randomGroup(1300, -200, Infinity);
                 // spawn.nodeGroup(1300, -200, 'starter');
                 // for (let i = 0; i < 1; i++) spawn.mantisBoss(1300 + 10 * i, -400)
-                // for (let i = 0; i < 1; i++) spawn.roundwormBoss(1300 + 200 * i, -200, 100)
-                for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
-                for (let i = 0; i < 3; i++) spawn.zoomer3(1300 + 300 * i, -200)
+                for (let i = 0; i < 1; i++) spawn.penroseBoss4(1100 + 200 * i, -200, 100)
+                for (let i = 0; i < 1; i++) spawn.penroseBoss2(1500 + 200 * i, -200, 100)
+                for (let i = 0; i < 1; i++) spawn.penroseBoss(1800 + 200 * i, -200, 100)
+                // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
+                // for (let i = 0; i < 3; i++) spawn.zoomer3(1300 + 300 * i, -200)
 
                 // spawn.laserLayerBoss(2300, -500)
                 // spawn.stingrayBoss(1300, -500)

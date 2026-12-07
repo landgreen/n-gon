@@ -70,6 +70,7 @@ const mobs = {
         if (typeof powerUp !== "undefined") {
             for (const p of powerUp) p.stashedBy = null;
         }
+        spawn.flipPenroseGroups(axis, offset) //the level only moves its tile mobs
     },
     canScavenge(p) {
         return mobs.scavengeTypes.has(p.name) && !p.isCollected && !p.isGrabbed && p.collisionFilter.category !== 0 && p.collisionFilter.mask !== 0 && !p.carriedBy?.alive;
