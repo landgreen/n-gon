@@ -3,11 +3,11 @@
 const autopilotBuild = {
     guns: {
         "nail gun": { value: 14, upgrades: "needle gun|rivet gun|pneumatic actuator|ice crystal nucleation|rotary cannon|gauge|supercritical fission|electromagnetic induction|irradiated|incendiary ammunition|ricochet" },
-        shotgun: { value: 8, upgrades: "needle gun|rivet gun|flechettes|semi-automatic|spin-statistics|Noether violation|repeater|nail-shot|foam-shot|photonic crystal|ice-shot|K-selection|incendiary ammunition" },
+        shotgun: { value: 8, upgrades: "needle gun|rivet gun|flechettes|semi-automatic|spin-statistics|Noether violation|repeater|nail-shot|foam-shot|photonic crystal|ice-shot|wave packet|K-selection|incendiary ammunition" },
         "super balls": { value: 14, upgrades: "gauge|incendiary ammunition|rebound|slime|borax|polyurethane foam|fatigue|autocannon|super duper|super ball|ricochet|uncertainty principle" },
         wave: { value: 23, upgrades: "phase velocity|amplitude|propagation|bound state|transverse|isotropic|mechanical resonance|sympathetic resonance|uncertainty principle|quasiparticles" },
         missiles: { value: 12, upgrades: "liquid-propellant|hypergolic propellant|cruise missile|ICBM|AIM-9 Sidewinder|launch system|missile guidance|MIRV|fragmentation|ammonium nitrate|nitroglycerin|shaped charge|iridium-192" },
-        grenades: { value: 5, upgrades: "MIRV|fragmentation|rocket-propelled grenade|vacuum bomb|impulse|precision bombing|chain reaction|flame test|pyrotechnics|fireworks|neutron bomb|vacuum permittivity|ammonium nitrate|nitroglycerin|shaped charge|iridium-192" },
+        grenades: { value: 5, upgrades: "MIRV|fragmentation|rocket-propelled grenade|vacuum bomb|impulse|precision bombing|chain reaction|flame test|pyrotechnics|fireworks|wave packet|neutron bomb|vacuum permittivity|ammonium nitrate|nitroglycerin|shaped charge|iridium-192" },
         spores: { value: 13, upgrades: "mycelial fragmentation|cordyceps|colony|cryodesiccation|flagella|mutualism|necrophage|siphonaptera|nematodes|K-selection|path integration|shock wave" },
         drones: { value: 19, upgrades: "exponential growth|ablative drones|standardization|delivery drone|von Neumann probe|brushless motor|axial flux motor|path integration|incendiary ammunition" },
         foam: { value: 11, upgrades: "adhesive|electrostatic induction|necrophage|uncertainty principle|surface tension|aerogel|Marangoni effect|cavitation|foam fractionation|laminar flow|ideal gas law|pressure vessel|capacitor bank" },
@@ -83,6 +83,7 @@ const autopilotBuild = {
         ["laser-bot", 14, "laser-bot upgrade", "turn the fleet into more efficient laser sources"],
         ["foam-bot upgrade|foam-shot|polyurethane foam|elephants toothpaste", 14, "adhesive|electrostatic induction|necrophage|laminar flow|surface tension", "improve foam even without carrying the foam gun"],
         ["sound-bot upgrade", 14, "sympathetic resonance|anti-shear topology", "amplify the fleet's waves"],
+        ["wave packet", 14, "amplitude|propagation|bound state|sympathetic resonance|mechanical resonance", "improves waves from shotgun and grenades"],
         ["dynamo-bot upgrade|electric generator|infrared diode|dye laser", 10, "energy conservation|overcharge|ground state", "supports the existing energy supply or efficiency"],
         ["dark matter", 16, "axion|dark energy|dark star|ghost particle|entropic gravity|MACHO", "uses or improves dark matter"],
         ["MACHO", 16, "baryon|galactic halo", "strengthens the outside-dark-matter build"],

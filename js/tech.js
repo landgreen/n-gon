@@ -4,6 +4,7 @@ const tech = {
     removeCount: 0,
     aperiodicTiling: 0,
     qubit: 0,
+    emptySetCount: 0,
     resetAllTech(resetSpawnOrder = true) {
         if (tech.defaultOrder) tech.tech.splice(0, tech.tech.length, ...tech.defaultOrder);
         for (let i = 0, len = tech.tech.length; i < len; i++) {
@@ -28,6 +29,7 @@ const tech = {
         powerUps.retainList = [] //used in coherence
         lore.techCount = 0;
         tech.duplication = 0;
+        tech.emptySetCount = 0;
         tech.fireRate = 1
         m.damageDone = 1
         m.damageReduction = 1
@@ -282,8 +284,11 @@ const tech = {
     hasFoamSourceCheck() { //the foam gun or tech that makes foam from other guns, bots, or mines
         return tech.haveGunCheck("foam") || tech.isFoamBotUpgrade || tech.isFoamShot || tech.isFoamBall || tech.isFoamMine
     },
-    hasExplosiveDamageCheck() {
-        return tech.hasMissileSourceCheck() || tech.isBoomBotUpgrade || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb)
+    hasWaveSourceCheck(includeTransverse = true) { //the wave gun or tech that makes waves from other guns, bots, or skins
+        return (tech.haveGunCheck("wave") && (includeTransverse || !tech.isTransverse)) || tech.isSoundBotUpgrade || (tech.isWavePacket && (tech.haveGunCheck("shotgun") || tech.haveGunCheck("grenades"))) || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
+    },
+    hasExplosiveDamageCheck(includeWavePacket = true) {
+        return tech.hasMissileSourceCheck() || tech.isBoomBotUpgrade || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb && (includeWavePacket || !tech.isWavePacket))
     },
     damageAdjustments() {
         let dmg = m.damageDone * m.fieldDamage * powerUps.difficulty.damageDone
@@ -315,7 +320,7 @@ const tech = {
         if (tech.isOneGun && b.inventory.length < 2) dmg *= 1.3
         if (tech.acidDmgCount && (tech.isEnergyHealth ? m.energy > 1 : m.health > 1)) dmg *= 1 + 0.35 * tech.acidDmgCount;
         if (tech.isRerollDamage) dmg *= 1 + Math.max(0, 0.06 * powerUps.research.count)
-        if (tech.isBotDamage) dmg *= 1 + 0.04 * b.totalBots()
+        if (tech.isBotDamage) dmg *= 1 + 0.04 * b.totalBots(0.5)
         if (tech.restDamage > 1 && player.speed < 1) dmg *= tech.restDamage
         if (tech.lowEnergyDamageCount) dmg *= 1 + 0.7 * tech.lowEnergyDamageCount * Math.max(0, m.maxEnergy - m.energy)
         if (tech.energyDamage) dmg *= 1 + m.energy * 0.2 * tech.energyDamage;
@@ -340,7 +345,7 @@ const tech = {
     },
     duplicationChance() {
         if (level.isNoDuplicate) return 0
-        return Math.min(1, Math.max(0, (tech.isPowerUpsVanish ? 0.13 : 0) + (tech.isStimulatedEmission ? 0.22 : 0) + tech.duplication + tech.duplicateChance + 0.05 * tech.isExtraGunField + m.duplicateChance + tech.fieldDuplicate + 0.08 * tech.isDuplicateMobs + 0.03 * tech.isMassProduction + 0.05 * tech.isHealAttract + tech.cloakDuplication + (tech.isAnthropicTech && tech.isDeathAvoidedThisLevel ? 0.6 : 0) + 0.06 * tech.isDupEnergy + tech.blockDupCount + ((tech.wire && tech.wire.segments.length) ? 0.01 * tech.wire.segments.length : 0) + (tech.isPhosphorescence && tech.phosphorescenceDupEnd > m.cycle ? 0.5 : 0)))
+        return Math.min(1, Math.max(0, (tech.isPowerUpsVanish ? 0.14 : 0) + (tech.isStimulatedEmission ? 0.22 : 0) + tech.duplication + tech.duplicateChance + 0.05 * tech.isExtraGunField + m.duplicateChance + tech.fieldDuplicate + 0.08 * tech.isDuplicateMobs + 0.03 * tech.isMassProduction + 0.05 * tech.isHealAttract + tech.cloakDuplication + (tech.isAnthropicTech && tech.isDeathAvoidedThisLevel ? 0.6 : 0) + 0.06 * tech.isDupEnergy + tech.blockDupCount + ((tech.wire && tech.wire.segments.length) ? 0.01 * tech.wire.segments.length : 0) + (tech.isPhosphorescence && tech.phosphorescenceDupEnd > m.cycle ? 0.5 : 0)))
     },
     ensureLuminescenceEphemera() { //shared ephemera for fluorescence and phosphorescence: updates fire CD and draws shrinking power-up colored orbs above the player
         if (simulation.ephemera.some(e => e.name === "luminescence")) return
@@ -501,6 +506,7 @@ const tech = {
             if (tech.isFoamShot) tech.removeTech("foam-shot", false)
             if (tech.isLaserShot) tech.removeTech("photonic crystal", false)
             if (tech.isIceShot) tech.removeTech("ice-shot", false)
+            if (tech.isWavePacket) tech.removeTech("wave packet", false)
             // if (tech.isIncendiary) tech.removeTech("incendiary ammunition", false)
             if (tech.isSporeFlea) tech.removeTech("siphonaptera", false)
             if (tech.isSporeWorm) tech.removeTech("nematodes", false)
@@ -2383,7 +2389,7 @@ const tech = {
             tech.mineralDamage = 1 + (tech.mineralDamage - 1) * Math.pow(0.9, seconds);
             tech.mineralDamageReduction = 1 - (1 - tech.mineralDamageReduction) * Math.pow(0.9, seconds);
 
-            return `after mobs <strong>die</strong> gain <strong>1.08x</strong> <strong class='color-d' data-help='damage'>damage</strong><br>effects fade by <strong>0.9x</strong> per second<em style ="float: right;">(${tech.mineralDamage.toFixed(2)}x)</em>`
+            return `after mobs <strong>die</strong> gain <strong>1.07x</strong> <strong class='color-d' data-help='damage'>damage</strong><br>effects fade by <strong>0.9x</strong> per second<em style ="float: right;">(${tech.mineralDamage.toFixed(2)}x)</em>`
         },
         maxCount: 1,
         count: 0,
@@ -3125,7 +3131,7 @@ const tech = {
     {
         name: "perimeter defense",
         descriptionFunction() {
-            return `for each permanent <strong class='color-bot' data-help='bot'>bot</strong><br><strong>0.96x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong><em style ="float: right;">(${(0.96 ** b.totalBots()).toFixed(2)}x)</em>`
+            return `for each <strong class='color-bot' data-help='bot'>bot</strong><br><strong>0.96x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong><em style ="float: right;">(${(0.96 ** b.totalBots(0.5)).toFixed(2)}x)</em>`
         },
         maxCount: 1,
         count: 0,
@@ -3146,7 +3152,7 @@ const tech = {
     {
         name: "network effect",
         descriptionFunction() {
-            return `for each permanent <strong class='color-bot' data-help='bot'>bot</strong><br><strong>1.04x</strong> <strong class='color-d' data-help='damage'>damage</strong><em style ="float: right;">(${(1 + 0.04 * b.totalBots()).toFixed(2)}x)</em>`
+            return `for each <strong class='color-bot' data-help='bot'>bot</strong><br><strong>1.04x</strong> <strong class='color-d' data-help='damage'>damage</strong><em style ="float: right;">(${(1 + 0.04 * b.totalBots(0.5)).toFixed(2)}x)</em>`
         },
         maxCount: 1,
         count: 0,
@@ -4974,6 +4980,27 @@ const tech = {
         }
     },
     {
+        name: "empty set",
+        descriptionFunction() {
+            const readout = this.count ? `<em style ="float: right;">(${Math.pow(1.15, tech.emptySetCount).toFixed(2)}x, +${3 * tech.emptySetCount}%)</em>` : ""
+            return `on entering a <strong>level</strong> with no ${powerUps.orb.coupling(1)} ${powerUps.orb.research(1)} ${powerUps.orb.qubit(1)}<br><strong>1.15x</strong> <strong class='color-d' data-help='damage'>damage</strong>, <strong>+3%</strong> <strong class='color-dup' data-help='duplicate'>duplication</strong>${readout}`
+        },
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        allowed() {
+            return m.coupling === 0 && powerUps.qubit.count === 0 && powerUps.research.count === 0
+        },
+        requires: "no coupling, research, or qubits",
+        effect() {
+            tech.isEmptySet = true
+        },
+        remove() {
+            tech.isEmptySet = false
+        }
+    },
+    {
         name: "anthropic principle",
         descriptionFunction() {
             return `<span style = 'font-size:93%;'>once per level before you <strong>die</strong>, <span class="expend" data-help="expend">expend</span> ${powerUps.orb.research(1)} to spawn 16${powerUps.orb.heal(1)}<br>
@@ -6350,7 +6377,7 @@ const tech = {
     },
     {
         name: "metastability",
-        description: "<strong>+13%</strong> chance to <strong class='color-dup' data-help='duplicate'>duplicate</strong> new <strong>power ups</strong><br><strong class='color-dup' data-help='duplicate'>duplicates</strong> <strong class='explode' data-help='explode'>explode</strong> with a <strong>4</strong> second <strong>half-life</strong>",
+        description: "<strong>+14%</strong> chance to <strong class='color-dup' data-help='duplicate'>duplicate</strong> new <strong>power ups</strong><br><strong class='color-dup' data-help='duplicate'>duplicates</strong> <strong class='explode' data-help='explode'>explode</strong> with a <strong>4</strong> second <strong>half-life</strong>",
         maxCount: 1,
         count: 0,
         frequency: 1,
@@ -6362,7 +6389,7 @@ const tech = {
         effect() {
             tech.isPowerUpsVanish = true
             powerUps.setPowerUpMode(); //needed after adjusting duplication chance
-            if (!build.isExperimentSelection && !simulation.isTextLogOpen) simulation.circleFlare(0.11);
+            if (!build.isExperimentSelection && !simulation.isTextLogOpen) simulation.circleFlare(0.14);
         },
         remove() {
             tech.isPowerUpsVanish = false
@@ -7490,9 +7517,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return ((tech.haveGunCheck("nail gun") && !tech.isNailInstantFireRate && !tech.isNailRecoil && !tech.isRicochet) || (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isFoamShot && !tech.isLaserShot && !tech.isSporeWorm && !tech.isSporeFlea)) && !tech.isRivets && !tech.isIceShot
+            return ((tech.haveGunCheck("nail gun") && !tech.isNailInstantFireRate && !tech.isNailRecoil && !tech.isRicochet) || (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isFoamShot && !tech.isLaserShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isWavePacket)) && !tech.isRivets && !tech.isIceShot
         },
-        requires: "nail gun, shotgun, not rivets, rotary cannon, pneumatic, ricochet, nail-shot, foam-shot, worm-shot, flea-shot, ice-shot, photonic crystal",
+        requires: "nail gun, shotgun, not rivets, rotary cannon, pneumatic, ricochet, nail-shot, foam-shot, worm-shot, flea-shot, ice-shot, photonic crystal, wave packet",
         effect() {
             let i, len
             tech.isNeedles = true
@@ -7586,9 +7613,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return ((tech.haveGunCheck("nail gun") && !tech.isNailInstantFireRate && !tech.isRicochet) || (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isFoamShot && !tech.isLaserShot && !tech.isSporeWorm && !tech.isSporeFlea)) && !tech.isNeedles && !tech.isIceShot
+            return ((tech.haveGunCheck("nail gun") && !tech.isNailInstantFireRate && !tech.isRicochet) || (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isFoamShot && !tech.isLaserShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isWavePacket)) && !tech.isNeedles && !tech.isIceShot
         },
-        requires: "nail gun, shotgun, not needles, ice-shot, nail-shot, foam-shot, worm-shot, flea-shot, photonic crystal, pneumatic actuator, ricochet",
+        requires: "nail gun, shotgun, not needles, ice-shot, nail-shot, foam-shot, worm-shot, flea-shot, photonic crystal, wave packet, pneumatic actuator, ricochet",
         effect() {
             let i, len
             tech.isRivets = true
@@ -7988,6 +8015,8 @@ const tech = {
                     mode = 7
                 } else if (tech.isSporeWorm) {
                     mode = 8
+                } else if (tech.isWavePacket) {
+                    mode = 10
                 }
                 const isSel = (val) => (val === mode ? 'selected' : '');
                 menu = `
@@ -7999,6 +8028,7 @@ const tech = {
             <option value="foam-shot" ${isSel(3)}>foam-shot</option>
             <option value="photonic crystal" ${isSel(4)}>photonic crystal</option>
             <option value="ice-shot" ${isSel(5)}>ice-shot</option>
+            ${tech.isIncendiary ? "" : `<option value="wave packet" ${isSel(10)}>wave packet</option>`}
             <option value="siphonaptera" ${isSel(7)}>siphonaptera</option>
             <option value="nematodes" ${isSel(8)}>nematodes</option>
         </select>`;
@@ -8060,9 +8090,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isIceShot && !tech.isFoamShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot
+            return tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isIceShot && !tech.isFoamShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot && !tech.isWavePacket
         },
-        requires: "shotgun, not rivets, foam-shot, worm-shot, flea-shot, ice-shot, needles, photonic crystal",
+        requires: "shotgun, not rivets, foam-shot, worm-shot, flea-shot, ice-shot, needles, photonic crystal, wave packet",
         effect() {
             tech.isNailShot = true;
         },
@@ -8079,9 +8109,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isIceShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot
+            return tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isIceShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot && !tech.isWavePacket
         },
-        requires: "shotgun, not nail-shot, rivets, worm-shot, flea-shot, ice-shot, needles, photonic crystal",
+        requires: "shotgun, not nail-shot, rivets, worm-shot, flea-shot, ice-shot, needles, photonic crystal, wave packet",
         effect() {
             tech.isFoamShot = true;
         },
@@ -8098,9 +8128,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isFoamShot && !tech.isIceShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles
+            return tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isFoamShot && !tech.isIceShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isWavePacket
         },
-        requires: "shotgun, not nail-shot, rivets, foam-shot, worm-shot, flea-shot, ice-shot, needles",
+        requires: "shotgun, not nail-shot, rivets, foam-shot, worm-shot, flea-shot, ice-shot, needles, wave packet",
         effect() {
             tech.isLaserShot = true;
         },
@@ -8117,14 +8147,34 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isFoamShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot
+            return tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isFoamShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot && !tech.isWavePacket
         },
-        requires: "shotgun, not nail-shot, rivets, foam-shot, worm-shot, flea-shot, needles, photonic crystal",
+        requires: "shotgun, not nail-shot, rivets, foam-shot, worm-shot, flea-shot, needles, photonic crystal, wave packet",
         effect() {
             tech.isIceShot = true;
         },
         remove() {
             tech.isIceShot = false;
+        }
+    },
+    {
+        name: "wave packet",
+        description: "<strong>shotgun</strong> and <strong>grenades</strong> generate <strong>waves</strong>",
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isFoamShot && !tech.isIceShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot && !tech.isIncendiary) ||
+                (tech.haveGunCheck("grenades") && !tech.isNeutronBomb && !tech.isExplodeRadio && !tech.isExplosionHarm)
+        },
+        requires: "shotgun, grenades, not nail-shot, rivets, foam-shot, ice-shot, worm-shot, flea-shot, needles, photonic crystal, incendiary ammunition, neutron bomb, iridium-192, acetone peroxide",
+        effect() {
+            tech.isWavePacket = true;
+        },
+        remove() {
+            tech.isWavePacket = false;
         }
     },
     {
@@ -8260,7 +8310,7 @@ const tech = {
         frequency: 1,
         frequencyDefault: 1,
         allowed() {
-            return ((tech.haveGunCheck("shotgun") && !tech.isRivets)
+            return ((tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isWavePacket)
                 || tech.haveGunCheck("nail gun")
                 || (m.fieldMode === 4 && simulation.molecularMode === 4)
                 || ((tech.haveGunCheck("super balls") || tech.isSuperMine) && !tech.isSuperBounce && !tech.isSlime && !tech.isRicochet)
@@ -8269,7 +8319,7 @@ const tech = {
                 || (tech.haveGunCheck("drones") && !tech.foreverDroneCount && !tech.isDroneRadioactive && !tech.isDroneTeleport))
                 && !tech.isNailCrit && !(tech.isRicochet && (tech.haveGunCheck("nail gun") || tech.isNailShot)) && (build.isExperimentSelection || powerUps.research.count > 1)
         },
-        requires: "nail gun, shotgun, needles, super balls, drones, not supercritical fission, ricochet, irradiated drones, burst drones, polyurethane, slime",
+        requires: "nail gun, shotgun, needles, super balls, drones, not supercritical fission, ricochet, irradiated drones, burst drones, polyurethane, slime, wave packet",
         effect() {
             tech.isIncendiary = true
             powerUps.research.expend(2)
@@ -8479,7 +8529,7 @@ const tech = {
     {
         name: "amplitude",
         descriptionFunction() {
-            return `<strong>1.4x</strong> wave <strong class='color-d' data-help='damage'>damage</strong><br><strong>1.4x</strong> wave <strong>${(tech.isTransverse || tech.is360Longitudinal) ? "amplitude" : "arc"}</strong>`
+            return `<strong>1.4x</strong> wave <strong class='color-d' data-help='damage'>damage</strong><br><strong>1.4x</strong> wave <strong>${(tech.isTransverse || tech.is360Longitudinal || tech.isWavePacket) ? "amplitude" : "arc"}</strong>`
         },
         isGunTech: true,
         maxCount: 3,
@@ -8487,7 +8537,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("wave") || tech.isSoundBotUpgrade || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
+            return tech.hasWaveSourceCheck()
         },
         requires: "wave",
         effect() {
@@ -8510,7 +8560,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("wave") || tech.isSoundBotUpgrade || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
+            return tech.hasWaveSourceCheck()
         },
         requires: "wave",
         effect() {
@@ -8531,7 +8581,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("wave") || tech.isSoundBotUpgrade || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
+            return tech.hasWaveSourceCheck()
         },
         requires: "wave",
         effect() {
@@ -8594,7 +8644,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return (!tech.isTransverse && tech.haveGunCheck("wave")) || tech.isSoundBotUpgrade || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
+            return tech.hasWaveSourceCheck(false)
         },
         requires: "wave, not transverse",
         effect() {
@@ -8613,7 +8663,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return (tech.haveGunCheck("wave")) || tech.isSoundBotUpgrade || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
+            return tech.hasWaveSourceCheck()
         },
         requires: "wave",
         effect() {
@@ -8877,9 +8927,9 @@ const tech = {
         frequency: 1,
         frequencyDefault: 1,
         allowed() {
-            return !tech.isImmuneExplosion && tech.explosiveRadius === 1 && !tech.isSmallExplosion && !tech.isBlockExplode && !tech.fragments && tech.hasExplosiveDamageCheck()
+            return !tech.isImmuneExplosion && tech.explosiveRadius === 1 && !tech.isSmallExplosion && !tech.isBlockExplode && !tech.fragments && tech.hasExplosiveDamageCheck(false)
         },
-        requires: "an explosive damage source, not ammonium nitrate, nitroglycerin, chain reaction, fragmentation, electric armor",
+        requires: "an explosive damage source, not ammonium nitrate, nitroglycerin, chain reaction, fragmentation, electric armor, wave packet",
         effect() {
             tech.isExplodeRadio = true; //iridium-192
         },
@@ -8954,9 +9004,9 @@ const tech = {
         frequencyDefault: 2,
         isBadRandomOption: true,
         allowed() {
-            return tech.hasExplosiveDamageCheck() && !tech.isSmallExplosion
+            return tech.hasExplosiveDamageCheck(false) && !tech.isSmallExplosion
         },
-        requires: "an explosive damage source, not nitroglycerin",
+        requires: "an explosive damage source, not nitroglycerin, wave packet",
         effect() {
             tech.isExplosionHarm = true;
         },
@@ -8992,7 +9042,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return !tech.isImmuneExplosion && (build.isExperimentSelection || powerUps.research.count > 1) && (tech.hasMissileSourceCheck() || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb)) //not boom-bots, their explosions already stop short of you
+            return !tech.isImmuneExplosion && (build.isExperimentSelection || powerUps.research.count > 1) && (tech.hasMissileSourceCheck() || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb && !tech.isWavePacket)) //not boom-bots, their explosions already stop short of you
         },
         requires: "an explosive damage source, not rocket propelled grenade",
         effect() {
@@ -9215,9 +9265,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("grenades") && !tech.fragments && !tech.isVacuumBomb && !tech.isExplodeRadio && !tech.isBlockExplode && !tech.isClusterExplode && !tech.isPetalsExplode && !tech.isCircleExplode && !tech.grenadeBounces
+            return tech.haveGunCheck("grenades") && !tech.fragments && !tech.isVacuumBomb && !tech.isExplodeRadio && !tech.isBlockExplode && !tech.isClusterExplode && !tech.isPetalsExplode && !tech.isCircleExplode && !tech.grenadeBounces && !tech.isWavePacket
         },
-        requires: "grenades, not fragmentation, vacuum bomb, iridium-192, pyrotechnics, fireworks, flame test, chain reaction, impulse",
+        requires: "grenades, not fragmentation, vacuum bomb, iridium-192, pyrotechnics, fireworks, flame test, chain reaction, impulse, wave packet",
         effect() {
             tech.isNeutronBomb = true;
             b.setGrenadeMode()
@@ -9611,9 +9661,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return (tech.haveGunCheck("spores") || (m.fieldMode === 4 && simulation.molecularMode === 0) || (tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isLaserShot && !tech.isIceShot && !tech.isFoamShot && !tech.isNeedles && !tech.isNailShot)) && !tech.isSporeWorm
+            return (tech.haveGunCheck("spores") || (m.fieldMode === 4 && simulation.molecularMode === 0) || (tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isLaserShot && !tech.isIceShot && !tech.isFoamShot && !tech.isNeedles && !tech.isNailShot && !tech.isWavePacket)) && !tech.isSporeWorm
         },
-        requires: "spores, not worms",
+        requires: "spores, not worms, wave packet",
         effect() {
             tech.isSporeFlea = true
         },
@@ -9631,9 +9681,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return (tech.haveGunCheck("spores") || (m.fieldMode === 4 && simulation.molecularMode === 0) || (tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isIceShot && !tech.isLaserShot && !tech.isFoamShot && !tech.isNeedles && !tech.isNailShot)) && !tech.isSporeFlea
+            return (tech.haveGunCheck("spores") || (m.fieldMode === 4 && simulation.molecularMode === 0) || (tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isIceShot && !tech.isLaserShot && !tech.isFoamShot && !tech.isNeedles && !tech.isNailShot && !tech.isWavePacket)) && !tech.isSporeFlea
         },
-        requires: "spores, not fleas",
+        requires: "spores, not fleas, wave packet",
         effect() {
             tech.isSporeWorm = true
         },

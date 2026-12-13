@@ -5001,7 +5001,7 @@ const spawn = {
         me.onDeath = function () {
             if (this.myBall) {
                 this.myBall.timeLeft = 0
-                powerUps.directSpawn(this.vertices[1].x, this.vertices[1].y, "boost");
+                if (this.isDropPowerUp) powerUps.directSpawn(this.vertices[1].x, this.vertices[1].y, "boost");
             }
         };
         me.look = function () {
@@ -5074,7 +5074,7 @@ const spawn = {
         me.onDeath = function () {
             if (this.myBall) {
                 this.myBall.timeLeft = 0
-                powerUps.directSpawn(this.vertices[1].x, this.vertices[1].y, "boost");
+                if (this.isDropPowerUp) powerUps.directSpawn(this.vertices[1].x, this.vertices[1].y, "boost");
             }
         };
         me.look = function () {
@@ -5150,7 +5150,7 @@ const spawn = {
             for (let i = 0; i < 3; i++) {
                 if (this.myBall[i] !== null) {
                     this.myBall[i].timeLeft = 0
-                    powerUps.directSpawn(this.vertices[i].x, this.vertices[i].y, "boost");
+                    if (this.isDropPowerUp) powerUps.directSpawn(this.vertices[i].x, this.vertices[i].y, "boost");
                 }
             }
         };

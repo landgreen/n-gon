@@ -20,6 +20,7 @@ const levelCode = {
             localStorage: levelCode.readOnly(storage("localStorage"), "localStorage", true),
             sessionStorage: levelCode.readOnly(storage("sessionStorage"), "sessionStorage", true),
             localSettings: levelCode.readOnly(typeof localSettings === "undefined" ? undefined : localSettings, "localSettings"),
+            settings: levelCode.readOnly(typeof settings === "undefined" ? undefined : settings, "settings"),
             indexedDB: undefined,
         }
     },
@@ -37,6 +38,7 @@ const levelCode = {
             get(target, key) {
                 if (isStorage && ["setItem", "removeItem", "clear"].includes(key)) return refuse
                 const got = Reflect.get(target, key)
+                if (name === "settings" && typeof got === "function") return refuse
                 if (isStorage && typeof got === "function") return got.bind(target) //storage's methods only work on the real storage
                 return levelCode.readOnly(got, name)
             },

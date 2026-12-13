@@ -23,7 +23,7 @@ const titlePage = {
     menus: new Map(), //each open menu's <details> and its platform
     letters: [], //the logo letters, { body, fill, outline, isFalling, ... } see titlePage.buildLetters()
     strokeWidth: 4, //the logo's outline width in map units, set by titlePage.buildLetters(), the block is drawn with it too
-    logoColor: { fill: "#afafaf", stroke: "#333", spot: "#ebeff1" }, //the logo's colors in index.html for fallen letters and the block, spot is a bit lighter than the background, where a letter fell from
+    logoColor: { fill: "#afafaf", stroke: "#333", spot: "#ededf0" }, //the logo's colors in index.html for fallen letters and the block, spot is a bit lighter than the background, where a letter fell from
     secretPosition: { x: -1700, y: -8000 }, //high above the initial level, with its hidden power up off to the left
     isSecretRun: false, //the initial level skips its wires, see level.maps.initial()
 
@@ -100,7 +100,7 @@ const titlePage = {
         ctx.globalCompositeOperation = "source-over"
         ctx.setLineDash([])
         ctx.clearRect(0, 0, canvas.width, canvas.height)
-        document.body.style.backgroundColor = "#e2e9ec" //the same color as #fade-out, so the page looks the same when #fade-out goes away
+        document.body.style.backgroundColor = "var(--le-title-bg)" //the same color as #fade-out, so the page looks the same when #fade-out goes away
         document.getElementById("fade-out").style.transition = "none" //right away, the player and block are still above the window and drop in
         document.getElementById("fade-out").style.opacity = 0
         titlePage.isOn = true
@@ -269,7 +269,7 @@ const titlePage = {
         }
         for (const id of ["start-button", "community-button", "experiment-button", "continue-button", "level-editor-splash-button", "tutorial-button"]) {
             const rect = document.getElementById(id).getBoundingClientRect()
-            if (rect.width) titlePage.addButton(rect) //hidden buttons have no size
+            if (rect.width) titlePage.addBox(rect) //hidden buttons have no size
         }
         titlePage.buildLetters()
     },
@@ -298,15 +298,9 @@ const titlePage = {
         Composite.add(engine.world, who)
         return who
     },
-    addButton(rect) { //a flat top, with one straight cut on the top left corner, like spawn.bodyRectCorner()
+    addBox(rect) { //a sharp rectangle, for splash buttons and open menus
         const z = titlePage.zoom
-        const vertices = Vertices.fromPath(spawn.bodyRectCornerVector(rect.width / z, rect.height / z, 10 / z, [false, false, false, true]))
-        const center = Vertices.centre(vertices) //cutting one corner moves the center a bit, fromVertices puts the center at x, y
-        return titlePage.addMap(Bodies.fromVertices((rect.left + rect.width / 2) / z + center.x, (rect.top + rect.height / 2) / z + center.y, [vertices]))
-    },
-    addBox(rect) { //a rectangle with slightly rounded corners, for open menus
-        const z = titlePage.zoom
-        return titlePage.addMap(Bodies.rectangle((rect.left + rect.width / 2) / z, (rect.top + rect.height / 2) / z, rect.width / z, rect.height / z, { chamfer: { radius: 10 / z } }))
+        return titlePage.addMap(Bodies.rectangle((rect.left + rect.width / 2) / z, (rect.top + rect.height / 2) / z, rect.width / z, rect.height / z))
     },
     isStuck(parts) { //inside a platform or outside the room
         for (const part of parts) {
@@ -323,8 +317,25 @@ const titlePage = {
     },
     placeBlock() { //just above the window, drops to the floor halfway between the mouse and the right edge
         const mouse = document.getElementById("splash-mouse").getBoundingClientRect()
+        const half = titlePage.blockSize / 2
+        const reach = half + titlePage.strokeWidth + 10 //half the block, its outline, and a little room
+        let x = (mouse.right + canvas.width) / 2 / titlePage.zoom
+        let y = -half - titlePage.strokeWidth //high enough that its outline is above the window too
+        //in a narrow window the logo is under the drop and the block would knock a letter down, so it starts on the floor instead
+        if (titlePage.letters.some(letter => !letter.isFalling && letter.body.bounds.min.x < x + reach && letter.body.bounds.max.x > x - reach)) {
+            let floorX = x
+            for (let i = 0; i < map.length; i++) { //slide left until it's out of the buttons
+                const hit = map.find(who => who.bounds.min.x < floorX + half && who.bounds.max.x > floorX - half && who.bounds.min.y < titlePage.floorY - 1 && who.bounds.max.y > titlePage.floorY - 2 * half)
+                if (!hit) break
+                floorX = hit.bounds.min.x - half - titlePage.strokeWidth - 1
+            }
+            if (floorX > half) { //no room on the floor if an open menu fills it, then it drops like normal
+                x = floorX
+                y = titlePage.floorY - half
+            }
+        }
         Matter.Body.setAngle(body[0], 0)
-        Matter.Body.setPosition(body[0], { x: (mouse.right + canvas.width) / 2 / titlePage.zoom, y: -titlePage.blockSize / 2 - titlePage.strokeWidth }) //high enough that its outline is above the window too
+        Matter.Body.setPosition(body[0], { x, y })
         Matter.Body.setVelocity(body[0], { x: 0, y: 0 })
         Matter.Body.setAngularVelocity(body[0], 0)
     },
@@ -506,7 +517,7 @@ const titlePage = {
     // keys light up while held
     //*********************************************************************
     isTyping() { //in a text box, or choosing a new key in the controls menu
-        return !!input.focus || !!document.activeElement?.matches("input:not([type=checkbox]):not([type=radio]), textarea")
+        return !!input.focus || input.isTyping(document.activeElement)
     },
     keyNames: ["up", "down", "left", "right", "fire", "field", "nextGun", "previousGun", "pause", "fullscreen"],
     keyName(code) {
@@ -525,7 +536,7 @@ window.addEventListener("keydown", (event) => {
     if (!simulation.onTitlePage) return
     titlePage.wake()
     const name = titlePage.keyName(event.code)
-    if (name && !titlePage.isTyping()) titlePage.press(name, true)
+    if (name && !input.focus && !input.menuUsesKey(event)) titlePage.press(name, true)
 })
 window.addEventListener("keyup", (event) => {
     if (!simulation.onTitlePage) return
@@ -548,6 +559,10 @@ document.body.addEventListener("mousemove", (event) => {
     if (titlePage.isOn) titlePage.wake()
 })
 window.addEventListener("blur", () => { //keys let go in another window never send keyup here
+    if (!simulation.onTitlePage) return
+    titlePage.releaseKeys()
+})
+document.addEventListener("fullscreenchange", () => { //entering or leaving fullscreen can drop keyup
     if (!simulation.onTitlePage) return
     titlePage.releaseKeys()
 })

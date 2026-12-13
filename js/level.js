@@ -14,7 +14,7 @@ const level = {
     isFlipping: false,
     uniqueLevels: ["initial", "reservoir", "factory", "interferometer", "reactor", "subway", "final"], //see level.populateLevels:   (initial, ... , (reservoir, factory, or interferometer), reactor, ... , subway, final)    added later
     playableLevels: ["labs", "rooftops", "skyscrapers", "warehouse", "highrise", "office", "aerie", "satellite", "sewers", "testChamber", "pavilion", "lock", "towers", "flocculation", "gravitron", "substructure", "corridor", "furnace", "superstructure", "HVAC", "chute", "refinery"], //, "vault"
-    communityLevels: ["gauntlet", "stronghold", "basement", "crossfire", "vats", "run", "ngon", "house", "perplex", "coliseum", "tunnel", "islands", "temple", "dripp", "biohazard", "yingYang", "staircase", "fortress", "commandeer", "clock", "buttonbutton", "downpour", /* "superNgonBros", */ "underpass", "cantilever", "tlinat", "ruins", "ace", "crimsonTowers", "LaunchSite", "shipwreck", "unchartedCave", "dojo", "arena", "soft", "flappyGon", "rings", "trial", "zenith", "archipelago", "vents", "intervals", "turbine", "terminal", "conduit", "voltage", "lake", "ballast"],
+    communityLevels: ["gauntlet", "stronghold", "basement", "crossfire", "vats", "run", "ngon", "house", "perplex", "coliseum", "tunnel", "islands", "temple", "dripp", "biohazard", "staircase", "fortress", "commandeer", "clock", "buttonbutton", "downpour", /* "superNgonBros", */ "underpass", "ruins", "ace", "crimsonTowers", "LaunchSite", "shipwreck", "unchartedCave", "arena", "soft", "flappyGon", "rings", "trial", "zenith", "archipelago", "vents", "intervals", "turbine", "terminal", "conduit", "voltage", "lake", "ballast"],
     trainingLevels: ["walk", "crouch", "jump", "hold", "throw", "throwAt", "deflect", "heal", "fire", "nailGun", "tech", "shotGun", "superBall", "matterWave", "missile", "stack"], //, "mine", "grenades", "harpoon"
     trainingSecondPart: "nailGun", //the tutorial's basics are the levels before this one, a tutorial run ends here until the player has finished them once, see nextLevel() and localSettings.isTrainingBasicsDone
     communityProgressionLevels: ["stronghold", "ngon", "vats", "perplex", "dripp", "vents", "ballast", "crossfire", "coliseum", "commandeer", "downpour", "LaunchSite", "zenith", "turbine"], //community levels flagged as progression, every other one is a training level, see isTrainingLevel()
@@ -47,13 +47,12 @@ const level = {
                 // simulation.isCheating = true
                 // tech.giveTech("performance")
                 // m.coyoteCycles = 120
-                powerUps.research.changeRerolls(100000)
+                // powerUps.research.changeRerolls(100000)
                 // tech.addJunkTechToPool(0.5)
                 // m.couplingChange(100)
                 //1 standing wave  2 perfect diamagnetism  3 negative mass  4 molecular assembler  5 plasma torch
                 // 6 time dilation  7 metamaterial cloaking  8 pilot wave  9 wormhole 10 grappling hook 11 portal
-                m.setField(6)
-                // m.setField(2)
+                m.setField(2)
                 // simulation.molecularMode = 4;
                 // m.energy = m.maxEnergy = 10
                 m.damageDone *= 30
@@ -65,11 +64,15 @@ const level = {
 
                 // 0 nail gun  1 shotgun  2 super balls 3 wave 4 missiles 5 grenades  6 spores
                 // 7 drones  8 foam  9 harpoon  10 mine  11 laser 12 sword
-                b.giveGuns(0)
-                b.guns[b.inventory[0]].ammo = 1000000 //test the autopilot's block throws
+                b.giveGuns(1)
+                b.giveGuns(5)
+                b.guns[1].ammo = 1000000
+                b.guns[5].ammo = 1000000
 
-                tech.giveTech("optimal stopping")
-                tech.giveTech("needle gun")
+                // tech.giveTech("wave packet")
+                tech.giveTech("empty set")
+                // tech.giveTech("optimal stopping")
+                // tech.giveTech("needle gun")
                 // tech.addJunkTechToPool(0.5)
                 // tech.giveTech("stress concentration")
                 // for (let i = 0; i < 3; i++) tech.giveTech("nail-bot")
@@ -91,9 +94,6 @@ const level = {
                 // spawn.randomGroup(1300, -200, Infinity);
                 // spawn.nodeGroup(1300, -200, 'starter');
                 // for (let i = 0; i < 1; i++) spawn.mantisBoss(1300 + 10 * i, -400)
-                for (let i = 0; i < 1; i++) spawn.penroseBoss4(1100 + 200 * i, -200, 100)
-                for (let i = 0; i < 1; i++) spawn.penroseBoss2(1500 + 200 * i, -200, 100)
-                for (let i = 0; i < 1; i++) spawn.penroseBoss(1800 + 200 * i, -200, 100)
                 // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
                 // for (let i = 0; i < 3; i++) spawn.zoomer3(1300 + 300 * i, -200)
 
@@ -155,6 +155,8 @@ const level = {
             }
             if (!simulation.isCheating && !build.isExperimentRun && !simulation.isTraining && !saveGame.isResuming) {
                 localSettings.runCount += level.levelsCleared //track the number of total runs locally
+                if (level.levelsCleared === 1) localSettings.runsPlayed++ //a run counts once it leaves the initial level
+                localSettings.mostLevelsCleared = Math.max(localSettings.mostLevelsCleared, level.levelsCleared)
                 if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
             }
             saveGame.isResuming = false
@@ -319,6 +321,13 @@ const level = {
             m.damageDone *= 1.4
             simulation.inGameConsole(`<strong>1.40x</strong> <strong class='color-d'>damage</strong> <em>//from austerity</em>`, 360)
         }
+        if (tech.isEmptySet && m.coupling === 0 && powerUps.qubit.count === 0 && powerUps.research.count === 0) {
+            tech.emptySetCount++
+            m.damageDone *= 1.15
+            tech.duplication += 0.03
+            powerUps.setPowerUpMode(); //needed after adjusting duplication chance
+            simulation.inGameConsole(`<strong>1.15x</strong> <strong class='color-d'>damage</strong>, <strong>+3%</strong> <strong class='color-dup'>duplication</strong> <em>//empty set (${Math.pow(1.15, tech.emptySetCount).toFixed(2)}x, +${3 * tech.emptySetCount}%)</em>`, 360)
+        }
         if (tech.isAmalgam && b.inventory.length > 0) {
             const which = b.guns[b.inventory[b.inventory.length - 1]].name
             simulation.inGameConsole(`<span class='color-var'>b</span><span class='color-symbol'>.</span>removeGun<span class='color-symbol'>("${which}")</span> <em>//converted to 3 bots</em>`);
@@ -358,6 +367,7 @@ const level = {
         const isTitle = !door
         if (isTitle) {
             if (typeof seedRng !== "undefined") seedRng.closeInspector()
+            if (typeof levelPoolMenu !== "undefined") levelPoolMenu.close()
             if (level.isTrainingMenuOpen()) return level.closeTrainingMenu() //the community button again closes it
             for (const details of document.querySelectorAll('details[name="front-page-group"]')) details.open = false //one title page menu at a time
         } else {
@@ -374,24 +384,33 @@ const level = {
         const local = names.filter(name => Object.hasOwn(level.localMaps, name))
         const community = names.filter(name => !Object.hasOwn(level.localMaps, name))
         levelPoolMenu.localThumbnails = {} //local levels can change in the level editor
-        const section = (title, list, { showThumbnails = true, action = "" } = {}) => {
+        const section = (label, list, { showThumbnails = true, action = "" } = {}) => {
             if (!list.length && !action) return ""
-            const heading = `<div class="training-picker-title"><span>${title}</span>${action}</div>`
+            const heading = `<div class="training-picker-title"><span class="color-var">${label}</span>${action}</div>`
             if (!list.length) return heading
             const buttons = list.map(name => `<button type="button" class="training-picker-level" data-level="${name}">${showThumbnails ? levelPoolMenu.thumbnail(name) : ""}<span class="level-chip-name">${name}</span></button>`)
             return `${heading}<div class="training-picker-levels${showThumbnails ? "" : " training-picker-tutorial-levels"}">${buttons.join("")}</div>`
         }
-        const importButton = `<button type="button" class="training-picker-button training-picker-import">import</button>`
-        const randomButton = `<button type="button" class="training-picker-button training-picker-random"${names.length ? "" : " disabled"}>random</button>`
-        const exitButton = isTitle ? "" : `<button type="button" class="training-picker-button training-picker-exit">exit</button>`
+        const importButton = `<button type="button" class="le-code-call training-picker-import">import()</button>`
+        const randomButton = `<button type="button" class="le-code-call training-picker-random"${names.length ? "" : " disabled"}>random()</button>`
+        const exitButton = isTitle
+            ? `<button type="button" class="le-code-call level-menu-close training-picker-close" title="close (Esc)" aria-label="close">×</button>`
+            : `<button type="button" class="le-code-call training-picker-exit">exit()</button>`
         const grid = document.getElementById("choose-grid")
         grid.classList.add("choose-grid-no-images")
         grid.classList.remove("choose-grid")
         grid.style.pointerEvents = "auto"
-        grid.innerHTML = `<div class="training-picker">
-            ${levelPoolMenu.toolbar(false, exitButton)}
+        grid.innerHTML = `<div class="training-picker level-code-menu">
+            <div class="level-menu-header">
+                <div class="level-menu-bar">
+                    <span class="level-menu-title"><span class="color-var">community</span>${levelPoolMenu.siteLink}</span>
+                    <span class="level-menu-bar-right">
+                        ${exitButton}
+                    </span>
+                </div>
+            </div>
             ${section("tutorial", level.trainingLevels, { showThumbnails: false })}
-            ${section("local storage", local, { action: importButton })}
+            ${section("local", local, { action: importButton })}
             ${section("community training", community, { action: randomButton })}
             ${section("community progression", level.communityProgressionLevels)}
         </div>`
@@ -404,6 +423,7 @@ const level = {
             if (isTitle) level.closeTrainingMenu()
             level.openEditorImport(isTitle)
         })
+        grid.querySelector(".training-picker-close")?.addEventListener("click", () => level.closeTrainingMenu())
         grid.querySelector(".training-picker-exit")?.addEventListener("click", () => {
             level.closeTrainingMenu() //keep the level paused while fading to the title
             door.isWaitingToLeave = true //the door doesn't reopen the menu while the run fades out
@@ -416,12 +436,11 @@ const level = {
         grid.style.opacity = "1"
         grid.style.visibility = "visible"
     },
-    isTrainingMenuOpen() { //tracks the title page picker and its level pool view
+    isTrainingMenuOpen() { //tracks the title page community/training picker
         const grid = document.getElementById("choose-grid")
         return simulation.onTitlePage && grid.style.visibility === "visible" && !!grid.querySelector(".training-picker")
     },
     closeTrainingMenu() { //hide the picker without resuming gameplay
-        levelPoolMenu.close()
         const grid = document.getElementById("choose-grid")
         grid.style.transitionDuration = "0s" //closes right away like the title page's other menus
         grid.style.opacity = "0"
@@ -722,7 +741,7 @@ const level = {
     trainingText(say) {
         simulation.lastLogTime = 0; //clear previous messages
         simulation.isTextLogOpen = true
-        simulation.inGameConsole(`<span style="font-size: 120%;line-height: 120%;"><span style="color:#51f;">supervised.learning</span>(<span style="color:#777; font-size: 80%;">${(Date.now() / 1000).toFixed(0)} s</span>)<span class='color-symbol'>:</span><br>${say}</span>`, Infinity)
+        simulation.inGameConsole(`<span style="font-size: 120%;line-height: 120%;"><span style="color:#51f;">supervised.learning</span>(<span style="color:#777; font-size: 80%;">${(Date.now() / 1000).toFixed(0)} s</span>)<span class='color-symbol'>:</span><br>${say}</span>`, Infinity, true)
         simulation.isTextLogOpen = false
     },
     trainingBackgroundColor: "#e1e1e1",
@@ -1644,8 +1663,7 @@ const level = {
     },
     populateLevels(trainingStart = "walk") {
         let pick //run a second time if URL is loaded
-        const seedInput = typeof document !== "undefined" ? document.getElementById("seed") : null
-        const typedSeed = seedInput ? String(seedInput.value ?? "").trim() : ""
+        const typedSeed = typeof seedRng !== "undefined" ? seedRng.getSelectedSeed() : ""
         if (typeof seedRng !== "undefined") {
             if (typedSeed && typedSeed !== seedRng.seed) {
                 seedRng.init(typedSeed)
@@ -6331,7 +6349,7 @@ const level = {
                 count = period
                 spawn.bodyRect(x - halfW, y - halfH, width, height)
                 const who = body[body.length - 1]
-                if (this.collisionMask !== undefined) who.collisionFilter.mask = this.collisionMask //set this to change what its blocks bump into
+                if (this.collisionMask !== undefined) who.collisionFilter.mask = who.collisionMask = this.collisionMask //set this to change what its blocks bump into, the block keeps it after it's held
                 Matter.Body.setAngle(who, turn) //lined up with the chute
                 if (speed) Matter.Body.setVelocity(who, { x: speed * Math.cos(angle), y: -speed * Math.sin(angle) })
                 blocks.push(who)
@@ -6379,7 +6397,7 @@ const level = {
             },
         }
     },
-    nest(x, y, name = "random", period = 300, max = 4, radius = 60) { //a mob that doesn't move and makes other mobs while it sees the player, until max of them are alive, name is a spawn mob name or "random" for one of the level's mob types
+    nest(x, y, name = "random", period = 300, max = 4, radius = 60) { //a mob that doesn't move and makes other mobs while it sees the player, until max of them are alive, name is a spawn mob name, a list of names, or "random" for one of the level's mob types
         mobs.spawn(x, y, 6, radius, "rgb(150,40,120)");
         const me = mob[mob.length - 1];
         me.stroke = "transparent"
@@ -6393,9 +6411,10 @@ const level = {
         me.nestPeriod = period
         const anchor = { x, y }
         me.makeChild = function () {
-            const names = name === "random" ? spawn.pickList : [name]
+            const list = Array.isArray(name) ? (name.length ? name : spawn.pickList) : !name || name === "random" ? spawn.pickList : [name]
+            const names = list.filter(pick => typeof spawn[pick] === "function")
+            if (!names.length) return
             const pick = names[Math.floor(Math.random() * names.length)]
-            if (typeof spawn[pick] !== "function") return
             const angle = 2 * Math.PI * Math.random()
             const count = mob.length
             spawn[pick](x + (radius + 20) * Math.cos(angle), y + (radius + 20) * Math.sin(angle))

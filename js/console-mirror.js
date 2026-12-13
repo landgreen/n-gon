@@ -76,6 +76,17 @@ const consoleMirror = {
             consoleMirror.isLogging = false
         }
     },
+    logSetting(html) { //logs a setting change to the in-game console only (skipped on the splash screen and when run from pauseConsole)
+        if (simulation.onTitlePage || pauseConsole.isRunning) return
+        const log = document.getElementById("text-log")
+        if (simulation.paused && log && simulation.lastLogTime <= m.cycle && log.innerHTML && !localSettings.isHideHUD) {
+            simulation.lastLogTime = m.cycle + 1
+            log.style.display = "inline"
+        }
+        consoleMirror.print(html, 240)
+        const pauseLog = document.getElementById("pause-console-log")
+        if (pauseLog && log) pauseLog.innerHTML = log.innerHTML
+    },
 }
 window.addEventListener("error", event => {
     if (consoleMirror.isShownByLoop) { //already shown with its stack by the main loop
@@ -95,6 +106,7 @@ for (const type of ["log", "warn", "error"]) {
 
 //a text box at the bottom of the pause menu's console log that runs javascript like the browser console
 const pauseConsole = {
+    isRunning: false,
     history: [], //commands typed this session, for the up and down arrow keys
     historyIndex: 0,
     draft: "", //what's typed so far, kept when the pause menu is rebuilt
@@ -137,6 +149,7 @@ const pauseConsole = {
         pauseConsole.historyIndex = pauseConsole.history.length
         pauseConsole.draft = ""
         simulation.inGameConsole(`<span class='color-symbol'>&gt;</span> ${consoleMirror.escape(code)}`)
+        pauseConsole.isRunning = true
         try {
             const result = window.eval(code) //indirect eval runs in the global scope, so tech, m, b, spawn, and powerUps all work
             if (result !== undefined) simulation.inGameConsole(`<span class='color-symbol'>&lt;</span> ${consoleMirror.formatValue(result)}`)
@@ -144,11 +157,11 @@ const pauseConsole = {
             const frames = consoleMirror.frames(error && error.stack)
             const end = frames.findIndex(line => line.includes("console-mirror.js") && !line.includes("eval")) //hide the call stack of this console, it's the same every time
             simulation.inGameConsole(`<strong style='color:red;'>ERROR:</strong> ${error && error.stack ? consoleMirror.errorHTML(error, end === -1 ? frames : frames.slice(0, end)) : consoleMirror.formatValue(error)}`)
+        } finally {
+            pauseConsole.isRunning = false
         }
         if (document.getElementById("pause-grid-left").style.display !== "none") { //rebuild the pause menu to show new tech, guns, and the console output
-            const lastLogTime = simulation.lastLogTime //pauseGrid() resets this, which would clear the output on the next command
             build.pauseGrid()
-            simulation.lastLogTime = lastLogTime
             requestAnimationFrame(() => { //after pauseGrid restores which details are open
                 const details = document.getElementById("console-log-details")
                 if (details) details.open = true

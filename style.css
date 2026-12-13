@@ -1,7 +1,11 @@
 :root {
-    --build-bg-color: #aeb6c2;
+    --ui-hue: 275;
+    --ui-chroma: 1;
+    --build-bg-color: oklch(76.0% calc(0.0213 * var(--ui-chroma)) var(--ui-hue));
     --card-color: #fafcfd;
-    --hover-card-color: #e5e5ed;
+    --hover-card-color: oklch(92.4% calc(0.0108 * var(--ui-chroma)) var(--ui-hue));
+    --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
 }
 
 /* * {
@@ -17,6 +21,7 @@ textarea {
 } */
 
 body {
+    /* keep Helvetica/Arial metrics on body so fixed-width nowrap tech cards don't clip across OSes */
     font-family: "Helvetica", "Arial", sans-serif;
     margin: 0;
     overflow: hidden;
@@ -38,8 +43,8 @@ body {
 
 select {
     font-size: 1em;
-    border: 1px #333 solid;
-    border-radius: 6px;
+    border: 1px var(--le-ink) solid;
+    border-radius: 0;
     /* padding: 0px 5px; */
     /* appearance: none; */
     /* font-family: sans-serif; */
@@ -50,10 +55,12 @@ select {
 
 /* clickable things get the pointer cursor, text fields keep the browser's text cursor */
 button,
-input[type="checkbox"],
-input[type="checkbox"]+label,
 input[type="range"] {
     cursor: pointer;
+}
+
+::selection {
+    background-color: var(--le-text-select);
 }
 
 button:disabled {
@@ -63,13 +70,13 @@ button:disabled {
 input {
     padding: 0px 4px;
     font-size: 0.8em;
-    border: 1px #333 solid;
-    border-radius: 4px;
+    border: 1px var(--le-ink) solid;
+    border-radius: 0;
 }
 
 a {
     text-decoration: none;
-    color: #08c;
+    color: var(--le-link);
 }
 
 .music-link-unavailable {
@@ -99,16 +106,17 @@ em {
 }
 
 #splash [data-key].pressed {
-    fill: rgb(0, 200, 255);
+    fill: var(--le-on-status);
     transition: none;
 }
 
-#splash [data-key="fire"].pressed {
-    fill: rgb(0, 140, 220);
+*:focus:not(:focus-visible) {
+    outline: none;
 }
 
-*:focus {
-    outline: none;
+*:focus-visible {
+    outline: 2px solid var(--le-on-bar);
+    outline-offset: 1px;
 }
 
 table {
@@ -127,20 +135,134 @@ td {
 
 .key-input-train {
     padding: 0px 5px;
-    border: 2px solid #444;
-    color: #444;
+    border: 1.5px solid var(--le-key-border);
+    color: var(--le-key-ink);
     border-radius: 4px;
-    background-color: #d0d0d0;
+    background-color: var(--le-key-bg);
     text-align: center;
     font-weight: 400;
 }
 
-.key-input {
+.control-drawer {
+    width: fit-content;
+    min-width: 260px;
+    max-width: calc(100vw - 24px);
+    padding: 8px 10px 10px;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    line-height: 1.75;
+    user-select: none;
+}
+
+/* lines never wrap, a menu too narrow for them scrolls sideways */
+.control-drawer,
+.pause-details.pause-control-drawer {
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+}
+
+/* styled this way the scrollbar always shows when there's more to see, macOS hides the standard one until you scroll */
+.control-drawer::-webkit-scrollbar,
+.pause-control-drawer::-webkit-scrollbar {
+    height: 8px;
+}
+
+.control-drawer::-webkit-scrollbar-thumb,
+.pause-control-drawer::-webkit-scrollbar-thumb {
+    background-color: var(--le-on);
+}
+
+.control-drawer .le-code,
+.pause-control-drawer .le-code {
+    width: max-content;
+    min-width: 100%;
+}
+
+.settings-code-drawer .le-prop.control-key {
+    margin: 0 -4px;
+    padding: 0 4px 0 calc(2ch + 4px);
+    border-radius: 0;
     cursor: pointer;
-    padding: 3px 8px;
-    border: 2px solid #333;
-    background-color: #fff;
+    user-select: none;
+}
+
+/* a name and its key, keys line up on their right side and a long one grows left into the gap
+wide enough for the longest name, fullscreen:, next to a one letter key */
+.control-bind {
+    display: inline-flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1ch;
+    min-width: calc(12ch + 29px);
+}
+
+.control-key:hover {
+    background-color: var(--le-hover);
+}
+
+.control-key.is-listening {
+    background-color: var(--le-on);
+}
+
+.control-key.is-listening .key-input {
+    background-color: var(--le-on-bar);
+    border-color: var(--le-on-ink);
+    color: #fff;
+}
+
+.control-key-fixed {
+    cursor: default;
+    pointer-events: none;
+}
+
+.control-key-fixed > * {
+    opacity: 0.5;
+}
+
+#control-testing[style*="hidden"],
+#pause-control-testing[style*="hidden"] {
+    display: none;
+}
+
+.settings-code-drawer .le-comment {
+    color: var(--le-settings-comment);
+    font-style: italic;
+    font-size: 0.88em;
+}
+
+.key-input {
+    flex: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 29px;
+    height: 28px;
+    padding: 0 7px;
+    border: 1.5px solid var(--le-key-border);
+    border-radius: 5px;
+    background-color: var(--le-key-bg);
+    color: var(--le-key-ink);
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 1;
     text-align: center;
+    white-space: nowrap;
+}
+
+.control-key:hover .key-input {
+    filter: brightness(0.94);
+}
+
+.control-key:active .key-input {
+    transform: translateY(1px);
+}
+
+#control-hint.is-listening,
+#pause-control-hint.is-listening {
+    color: var(--le-on-ink);
+    font-style: normal;
 }
 
 .pause-table {
@@ -159,7 +281,6 @@ td {
     display: inline-block;
     min-width: 1.15em;
     padding: 0px 4px;
-    border-width: 1.5px;
     line-height: 1.25;
     font-size: 0.9em;
 }
@@ -172,7 +293,7 @@ td {
 }
 
 .key-used {
-    color: #777;
+    color: var(--le-label);
     font-size: 80%;
 }
 
@@ -182,31 +303,33 @@ summary {
 }
 
 .SVG-button {
-    border: 1.5px #333 solid;
-    border-radius: 8px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
     background-color: #fff;
     cursor: pointer;
 }
 
 .SVG-button:hover {
-    background-color: #eee;
-}
-
-/* a toggle that's on, like experiment mode's show all, the experiment background gray */
-.SVG-button.is-on,
-.SVG-button.is-on:hover {
-    background-color: var(--build-bg-color);
+    background-color: var(--le-hover);
 }
 
 .SVG-button-splash {
-    border: 2px #333 solid;
-    border-radius: 8px;
+    box-sizing: border-box;
+    height: 47px;
+    padding: 0 10px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
     background-color: #fff;
+    color: #333;
+    font-family: "Helvetica", "Arial", sans-serif;
+    font-size: 30px;
+    line-height: 1;
+    cursor: pointer;
     transition: opacity 5s ease-in;
 }
 
 .SVG-button-splash:hover {
-    background-color: #eee;
+    background-color: var(--le-hover);
 }
 
 /* the title page buttons stack up from the bottom right corner in index.html's order, narrowest on top, a hidden button takes no space */
@@ -251,13 +374,6 @@ summary {
     border: 1px #333 solid;
 }
 
-#flex-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-}
-
 .choose-grid {
     position: absolute;
     top: 50%;
@@ -281,10 +397,10 @@ summary {
 }
 
 .choose-grid-no-images {
-    border-radius: 8px;
-    border: 10px solid #444;
-    gap: 10px;
-    background-color: #444;
+    border-radius: 0;
+    border: 6px solid var(--le-ink);
+    gap: 6px;
+    background-color: var(--le-ink);
     position: absolute;
     top: 50%;
     left: 50%;
@@ -306,7 +422,7 @@ summary {
 }
 
 
-#choose-grid::-webkit-scrollbar {
+#choose-grid:not(:has(.training-picker))::-webkit-scrollbar {
     display: none;
 }
 
@@ -330,39 +446,22 @@ summary {
 }
 
 .autopilot-settings {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.1em;
     margin-top: 0.4em;
-    font-size: 0.85em;
-    line-height: 1.35;
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+    line-height: 1.45;
+    user-select: none;
+    --le-code-pad: 2px;
 }
 
-.autopilot-settings label {
-    cursor: pointer;
-    min-width: 0;
-}
-
-.autopilot-settings-group {
-    grid-column: 1 / -1;
-    margin-top: 0.5em;
-    border-bottom: 1px solid #bbb;
-    color: #777;
-    font-size: 0.9em;
-}
-
-.autopilot-settings-reset {
-    grid-column: 1 / -1;
-    justify-self: end;
-    margin-top: 0.4em;
-    font-size: 0.9em;
-    cursor: pointer;
+.autopilot-settings .le-prop {
+    padding-left: 1.5ch;
 }
 
 /* the power up choice the autopilot is about to pick, darker than a hover so it stands out */
 .choose-grid-module.autopilot-hover,
 .autopilot-hover .card-text {
-    background-color: #c5c5d3;
+    background-color: var(--le-autopilot-hover);
 }
 
 .choose-grid-module[onclick],
@@ -434,6 +533,27 @@ summary {
     overflow: hidden;
 }
 
+/* top block of the left pause column (status and details menus), matching the cards and right sort bar's 1px outline */
+.pause-panel {
+    min-width: 0;
+    background-color: var(--le-paper);
+    border: 1px solid var(--le-ink);
+    border-top: none;
+    padding-bottom: 5px;
+}
+
+.pause-panel:has(#console-log-details[open]) {
+    padding-bottom: 0;
+}
+
+.pause-panel > .pause-grid-module {
+    background-color: transparent;
+}
+
+#pause-grid-left > .pause-grid-module {
+    background-color: var(--le-paper);
+}
+
 .pause-grid-module:has(> .card-text) {
     margin-top: -1px;
 }
@@ -452,8 +572,8 @@ summary {
     /* if a row doesn't fit on one line the right side wraps instead of getting cut off */
 }
 
-.pause-setting input {
-    margin-left: 0px;
+:root:not(:fullscreen) .pause-fullscreen {
+    display: none;
 }
 
 .pause-hint {
@@ -462,7 +582,6 @@ summary {
 
 .pause-hint .key-input-train {
     padding: 0px 4px;
-    border-width: 1.5px;
 }
 
 #pause-console {
@@ -470,19 +589,33 @@ summary {
     align-items: center;
     gap: 5px;
     margin-top: 5px;
-    font-family: monospace;
+    font-family: var(--font-mono);
 }
 
 #pause-console-input {
     flex: 1;
     min-width: 0;
     padding: 3px 6px;
-    font-family: monospace;
-    font-size: 0.85em;
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-paper);
     color: #000;
-    background-color: #fff;
-    border: 1px solid #999;
-    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+}
+
+#pause-console-input::placeholder {
+    color: var(--le-muted);
+}
+
+#pause-console-input:hover {
+    background-color: var(--le-sheet);
+}
+
+#pause-console-input:focus {
+    outline: none;
+    background-color: var(--le-sheet);
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
 }
 
 .sort {
@@ -493,49 +626,118 @@ summary {
     background-color: var(--card-color);
 }
 
-/* the pause menu's sort bar is one line, the search box fills what's left */
+/* the pause menu's sort bar is one flush line, matching experiment mode, the search box fills what's left */
 #pause-grid-right .sort {
     display: flex;
-    align-items: center;
-    column-gap: 4px;
+    align-items: stretch;
+    gap: 1px;
+    padding: 0;
+    border: 1px solid var(--le-ink);
+    border-top: none;
+    background-color: var(--le-ink);
+}
+
+#pause-grid-right .experiment-sort-btn {
+    flex: 0 0 auto;
+    padding: 4px 3px;
+    font-size: 0.56em;
 }
 
 #pause-sort-input {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
+    padding: 3px 6px;
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-paper);
+    color: var(--le-code-number);
+    font-family: var(--font-mono);
+    font-size: 0.7em;
+    line-height: 1.15;
 }
 
-/* the experiment sort bar wraps like text, the search box stretches to the end of its row */
-.experiment-start-box .sort {
+#pause-sort-input::placeholder {
+    color: var(--le-muted);
+}
+
+#pause-sort-input:hover {
+    background-color: var(--le-sheet);
+}
+
+#pause-sort-input:focus {
+    outline: none;
+    background-color: var(--le-sheet);
+}
+
+/* flush three-row experiment search bar and off-white borderless search input */
+.experiment-sort {
+    display: grid;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 1px;
+    background-color: var(--le-ink);
+}
+
+.experiment-sort-row {
     display: flex;
-    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 1px;
+    background-color: var(--le-ink);
+}
+
+.experiment-sort-btn {
+    flex: 1 0 auto;
+    display: inline-flex;
     align-items: center;
-    column-gap: 6px;
-    row-gap: 4px;
-    padding-top: 4px;
-    padding-bottom: 4px;
+    justify-content: center;
+    padding: calc(1.5px * var(--experiment-bar-scale, 1)) calc(5px * var(--experiment-bar-scale, 1));
+    border: none;
+    border-radius: 0;
+    background-color: #fff;
+    color: #000;
+    font: inherit;
+    font-size: 0.6em;
+    line-height: 1.15;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.experiment-sort-btn:hover {
+    background-color: var(--le-hover);
 }
 
 #sort-input {
-    flex: 1 1 5em;
+    flex: 1 1 0;
     min-width: 0;
+    padding: calc(1.5px * var(--experiment-bar-scale, 1)) calc(7px * var(--experiment-bar-scale, 1));
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-paper);
+    color: var(--le-code-number);
+    font-family: var(--font-mono);
+    font-size: 0.65em;
+    line-height: 1.15;
 }
 
-.sort-button {
-    border: 1px #333 solid;
-    border-radius: 0.4em;
-    background-color: #fff;
-    font-size: 0.5em;
-    /* padding: 0.3em; */
-
+#sort-input::placeholder {
+    color: var(--le-muted);
 }
 
-.sort-button:hover {
-    background-color: #eee;
+#sort-input:hover {
+    background-color: var(--le-sheet);
+}
+
+#sort-input:focus {
+    outline: none;
+    background-color: var(--le-sheet);
 }
 
 .pause-eject .card-text {
     animation: techColorCycle 1s linear infinite alternate;
+}
+
+/* match macOS rubber-band overscroll to experiment mode's background without touching body.style.backgroundColor */
+html:has(#experiment-grid[style*="grid"]) {
+    background-color: var(--build-bg-color);
 }
 
 #experiment-grid {
@@ -553,6 +755,7 @@ summary {
     align-content: start;
     /* grid-auto-rows: minmax(auto, auto); */
     position: relative;
+    overflow: clip; /* hides .experiment-menu's -16px top extension during overscroll without breaking sticky */
     /* bottom: 0px; */
     z-index: 10;
     font-size: 1.3em;
@@ -585,7 +788,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     contain-intrinsic-block-size: auto 108px;
 }
 
-/* show all is off, tech you can't take yet and JUNK tech you haven't picked are hidden */
+/* hide is on, tech you can't take yet and JUNK tech you haven't picked are hidden */
 #experiment-grid.hide-unavailable .experiment-grid-disabled,
 #experiment-grid.hide-unavailable .experiment-junk:not(.build-tech-selected) {
     display: none;
@@ -609,27 +812,104 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 }
 
 .experiment-start-box {
-    background-color: var(--card-color);
+    --experiment-bar-scale: 1.33;
+    --experiment-shadow: oklch(29.1% calc(0.0434 * var(--ui-chroma)) var(--ui-hue) / 0.14);
+    grid-column: 1 / -1;
     position: sticky;
     top: 0;
     z-index: 10;
-    align-self: start;
-    width: 276px;
-    line-height: 200%;
     display: flex;
-    flex-direction: column;
+    align-items: flex-start;
     justify-content: center;
+    padding: 0 0 calc(8px * var(--experiment-bar-scale));
+    font-size: calc(1em * var(--experiment-bar-scale));
+    pointer-events: none;
+}
+
+.experiment-menu {
+    display: grid;
+    grid-template-columns: 0.9fr 1fr;
+    gap: 1px;
+    width: calc(495px * var(--experiment-bar-scale));
+    max-width: 100%;
+    margin-top: -16px;
+    padding-top: 16px; /* extend above the top edge so the shadow starts flush with the ceiling */
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--le-ink);
+    border-top: 0;
+    border-radius: 0;
+    box-shadow: 0 2px 8px var(--experiment-shadow);
+    background-color: var(--le-ink);
+    pointer-events: auto;
+}
+
+.experiment-actions {
+    display: grid;
+    grid-template-columns: 2.35fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 1px;
+    background-color: var(--le-ink);
+}
+
+.experiment-action-btn {
+    display: flex;
     align-items: center;
-    border: 2px #333 solid;
-    border-top: 0px;
-    border-radius: 10px;
-    border-top-left-radius: 0px;
-    /* border-bottom-left-radius: 0px; */
-    border-top-right-radius: 0px;
-    padding: 0.2em 0px;
-    /* height: 210px; */
-    box-shadow: 8px 8px 6px rgba(0, 0, 50, 0.15);
-    /* opacity: 0.1; */
+    justify-content: center;
+    border: none;
+    border-radius: 0;
+    background-color: #fff;
+    color: var(--le-ink);
+    font: inherit;
+    line-height: 1.1;
+    cursor: pointer;
+}
+
+.experiment-action-btn:hover {
+    background-color: var(--le-hover);
+}
+
+.experiment-start-btn {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    padding: 0 calc(10px * var(--experiment-bar-scale));
+    font-size: 2.55em;
+    font-weight: 400;
+    line-height: 1;
+}
+
+#experiment-show-all {
+    grid-column: 2;
+    grid-row: 1;
+    padding: calc(6px * var(--experiment-bar-scale)) calc(8px * var(--experiment-bar-scale));
+    font-size: 0.7em;
+    white-space: nowrap;
+}
+
+#experiment-show-all.is-on {
+    background-color: var(--le-on);
+    color: var(--le-on-ink);
+}
+
+#experiment-show-all.is-on:hover {
+    background-color: var(--le-on-hover);
+}
+
+.experiment-reset-btn {
+    grid-column: 2;
+    grid-row: 2;
+    padding: calc(6px * var(--experiment-bar-scale)) calc(8px * var(--experiment-bar-scale));
+    font-size: 0.7em;
+    white-space: nowrap;
+}
+
+.experiment-reset-btn:disabled {
+    color: var(--le-off);
+    cursor: default;
+}
+
+.experiment-reset-btn:disabled:hover {
+    background-color: #fff;
 }
 
 .card-background {
@@ -644,7 +924,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 .card-text {
     background-color: var(--card-color);
     padding: 7px 1em;
-    border: 1px solid #444;
+    border: 1px solid var(--le-ink);
     font-size: 0.92em;
     min-height: 92px; /* title and two description lines */
     /* border-radius: 5px; */
@@ -700,7 +980,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 }
 
 .choose-grid-no-images > .card-background + .stopping-reward {
-    margin-top: -10px; /* cancel the grid gap between the choice and its reward */
+    margin-top: -6px; /* cancel the grid gap between the choice and its reward */
 }
 
 .stopping-reward {
@@ -708,8 +988,8 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     align-items: center;
     gap: 0.6em;
     padding: 0.35em 0.6em;
-    border: 1px solid #444;
-    border-radius: 5px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
     background-color: var(--card-color);
     font-size: 0.8em;
 }
@@ -826,6 +1106,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 /* keeps 5 columns at 1440px */
 @media (min-width: 1710px) and (max-width: 1950px) {
 
+    .experiment-start-box {
+        --experiment-bar-scale: 1;
+    }
+
     .experiment-grid-module,
     .choose-grid-module,
     .pause-grid-module,
@@ -865,6 +1149,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 /* (min-width: 30em) and (max-width: 80em) */
 @media (max-width: 1709px) {
 
+    .experiment-start-box {
+        --experiment-bar-scale: 0.85;
+    }
+
     .experiment-grid-module,
     .choose-grid-module,
     .pause-grid-module {
@@ -900,11 +1188,28 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     }
 }
 
+@media (max-width: 569px) {
+    #pause-grid-left,
+    #pause-grid-right {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: 0;
+        max-height: 50dvh;
+        box-sizing: border-box;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #pause-grid-right {
+        top: 50dvh;
+    }
+}
+
 /* .card-text */
 .choose-grid-no-images .card-text,
 .choose-grid-no-images .research-card,
 .choose-grid-no-images .cancel-card {
-    border-radius: 5px;
+    border-radius: 0;
 }
 
 .experiment-grid-module:hover .card-text {
@@ -935,10 +1240,8 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     background-color: hsl(193, 100%, 68%);
 }
 
-.experiment-grid-disabled {
-    /* background-color: var(--build-bg-color); */
-    /* color: #000; */
-    opacity: 0.35;
+.experiment-grid-disabled > .card-text {
+    opacity: 0.4;
 }
 
 .experiment-grid-disabled[data-descr] {
@@ -946,26 +1249,31 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 }
 
 .experiment-grid-disabled[data-descr]:hover::after {
-    content: '\a \00a0 \00a0 \00a0 REQUIRES:\a \00a0 \00a0 \00a0 ' attr(data-descr);
+    content: "requires:\A" attr(data-descr);
     white-space: pre-wrap;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    background-color: var(--build-bg-color);
+    inset: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--le-ink);
+    background-color: var(--le-paper);
+    color: var(--le-on-ink);
+    font-size: 0.95em;
+    line-height: 1.45;
     z-index: 1;
     pointer-events: none;
-    opacity: 1;
-    transition: opacity 0.5s ease;
 }
 
 #info {
     pointer-events: none;
     position: absolute;
     bottom: 3px;
-    left: 3px;
+    left: 0;
     z-index: 10;
+    font-family: var(--font-ui);
     font-size: 1.5em;
     transition: opacity 5s ease-in;
     width: 100%;
@@ -977,22 +1285,441 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 
 #info summary {
     width: fit-content;
+    padding-left: 6px;
     pointer-events: auto;
 }
 
 #info .details-div {
     pointer-events: auto;
+    border-left: none;
 }
 
 .details-div {
     padding: 10px;
-    border-radius: 8px;
-    border: 2px #333 solid;
+    border-radius: 0;
+    border: 1px solid var(--le-ink);
     background-color: var(--card-color);
+    color: #000;
 }
 
-#settings-details>.details-div {
+.text-file-drawer {
+    box-sizing: border-box;
+    max-width: calc(100vw - 24px);
+    padding: 8px 12px 10px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--le-on) transparent;
+}
+
+.text-file-drawer hr {
+    border: none;
+    border-top: 1px solid var(--le-rule);
+    margin: 0.6em 0;
+}
+
+.text-file-drawer p {
+    margin: 0.45em 0 0;
+}
+
+.text-file-note {
+    color: var(--le-label);
+}
+
+.text-file-section {
+    margin-top: 0.65em;
+}
+
+.text-file-list {
+    padding-left: 2ch;
+}
+
+.text-file-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2ch;
+    padding-left: 2ch;
+}
+
+.text-file-cols.text-file-cols-down {
+    display: block;
+    column-count: 2;
+}
+
+.text-file-cols-down > * {
+    display: block;
+    break-inside: avoid;
+}
+
+#updates-div {
+    height: 400px;
+    max-width: min(75rem, max(320px, calc(100vw - 210px))); /* stops short of the start, editor, ... buttons in the bottom right */
+    line-height: 1.25;
+}
+
+#updates-div pre {
+    margin: 0;
+    font: inherit;
+    white-space: pre-wrap;
+}
+
+.music-drawer,
+.about-drawer {
+    font-family: var(--font-ui);
+    font-size: 1.25rem;
+}
+
+.music-drawer {
+    width: fit-content;
+    padding: 0;
+    overflow: hidden;
+    user-select: none;
+}
+
+.music-drawer-body {
+    padding: 8px 12px 10px;
+}
+
+.music-drawer .text-file-note {
+    color: var(--le-code-comment);
+    cursor: default;
+}
+
+.music-service-tabs {
+    display: flex;
+    gap: 1px;
+    border-top: 1px solid var(--le-ink);
+    background-color: var(--le-ink);
+    white-space: nowrap;
+}
+
+.music-service-tab {
+    flex: 1 1 auto;
+    padding: 4px 10px;
+    border: none;
+    border-radius: 0;
+    background-color: #fff;
+    color: #000;
+    font: inherit;
+    font-size: 0.85em;
+    line-height: 1.35;
+    cursor: pointer;
+}
+
+.music-service-tab:hover {
+    background-color: var(--le-hover);
+}
+
+.music-service-tab.is-on {
+    background-color: var(--le-on);
+    color: var(--le-on-ink);
+}
+
+.music-service-tab.is-on:hover {
+    background-color: var(--le-on-hover);
+}
+
+.music-service-tab:focus-visible {
+    outline-offset: -2px;
+}
+
+.about-drawer {
+    width: 26rem;
+    max-height: min(358px, calc(100vh - 160px));
+    line-height: normal;
+}
+
+.about-drawer .text-file-cols {
+    padding-left: 1ch;
+    column-gap: 1ch;
+}
+
+.about-logo {
+    display: block;
+    margin: 0.35em 0 0.45em;
+}
+
+.about-logo svg {
+    display: block;
+    width: 100%;
     max-width: 24rem;
+    height: auto;
+    margin: 0 auto;
+}
+
+#info .details-div input:not([type="file"]):not([type="range"]) {
+    padding: 1px 4px;
+    border: none;
+    border-radius: 0;
+    background-color: rgba(255, 255, 255, 0.55);
+    color: var(--le-code-number);
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+}
+
+#info .details-div input:not([type="file"]):not([type="range"]):hover {
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+#info .details-div input:not([type="file"]):not([type="range"]):focus {
+    outline: none;
+    background-color: #fff;
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
+}
+
+#info .details-div select {
+    padding: 1px 4px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
+    background-color: #fff;
+    color: #000;
+    font-size: 0.85em;
+}
+
+#info .details-div select:hover {
+    background-color: var(--le-hover);
+}
+
+#info .details-div select:focus {
+    border-color: var(--le-on-bar);
+}
+
+#info .details-div a {
+    color: var(--le-link);
+}
+
+#info .details-div a:hover {
+    text-decoration: underline;
+}
+
+#info .details-div a.music-link-unavailable {
+    color: var(--le-muted);
+    text-decoration: none;
+    cursor: default;
+}
+
+#settings-details > .details-div {
+    width: fit-content;
+    max-width: calc(100vw - 24px);
+    padding: 8px 10px 10px;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    line-height: 1.55;
+    user-select: none;
+}
+
+.settings-code-drawer .color-var {
+    color: var(--le-code);
+}
+
+.settings-code-drawer .color-symbol {
+    color: var(--le-code-symbol);
+}
+
+.settings-code-drawer .le-code {
+    margin: 0;
+}
+
+.settings-code-drawer .le-prop {
+    padding-left: 2ch;
+    white-space: nowrap;
+}
+
+.le-code-bool,
+.le-code-opt,
+.le-code-call {
+    padding: 0 var(--le-code-pad, 3px); /* room for the hover color, the margins below keep the text where plain code would be */
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.le-code-bool {
+    color: var(--le-code-comment);
+}
+
+.le-code-bool.is-on {
+    color: var(--le-code-number);
+    font-weight: bold;
+}
+
+.le-code-bool.le-mixed {
+    color: hsl(30, 80%, 40%);
+    font-style: italic;
+}
+
+.le-code-bool:hover,
+.le-code-opt:hover,
+.le-code-call:hover {
+    background-color: var(--le-hover);
+}
+
+.settings-fps-list,
+.settings-seed-actions,
+.le-code-opts {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.settings-theme-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 112px;
+    height: 10px;
+    margin: 0 5px 0 1px;
+    padding: 0;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.settings-hue-slider {
+    background: linear-gradient(to right,
+        oklch(68% 0.13 0),
+        oklch(68% 0.13 60),
+        oklch(68% 0.13 120),
+        oklch(68% 0.13 180),
+        oklch(68% 0.13 240),
+        oklch(68% 0.13 300),
+        oklch(68% 0.13 360));
+}
+
+.settings-chroma-slider {
+    background: linear-gradient(to right,
+        oklch(82% 0 var(--ui-hue)),
+        oklch(62% 0.16 var(--ui-hue)));
+}
+
+.settings-theme-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 7px;
+    height: 14px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
+    background-color: #fff;
+    cursor: pointer;
+}
+
+.settings-theme-slider::-moz-range-thumb {
+    width: 7px;
+    height: 14px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
+    background-color: #fff;
+    cursor: pointer;
+}
+
+.settings-theme-val {
+    color: var(--le-code-number);
+    font-variant-numeric: tabular-nums;
+}
+
+.settings-theme-reset[hidden] {
+    display: none;
+}
+
+.pause-details.settings-code-drawer .settings-theme-slider {
+    width: 84px;
+}
+
+.le-code-opt {
+    color: var(--le-off);
+}
+
+.le-code-opt:hover {
+    color: var(--le-code);
+}
+
+.le-code-opt.is-on {
+    background-color: var(--le-on);
+    color: var(--le-on-ink);
+    font-weight: bold;
+}
+
+.le-code-opt.is-on:hover {
+    background-color: var(--le-on-hover);
+}
+
+.le-code-call {
+    color: var(--le-code-call);
+    font-weight: bold;
+}
+
+.le-prop > .le-code-call:first-child,
+.le-history-save > .le-code-call:first-child {
+    margin-left: calc(-1 * var(--le-code-pad, 3px));
+}
+
+/* the comma or bracket after a value sits right against it, like true, not true , */
+.le-code-bool + .color-symbol,
+.le-code-call:not(.le-code-call-fn) + .color-symbol,
+.settings-fps-list + .color-symbol,
+.settings-seed-actions + .color-symbol,
+.le-code-opts + .color-symbol {
+    margin-left: calc(-1 * var(--le-code-pad, 3px));
+}
+
+.le-code-call-fn {
+    padding-right: 1px;
+}
+
+.le-code-paren {
+    color: var(--le-code-call);
+    font-weight: bold;
+}
+
+.le-code-call.is-on {
+    background-color: var(--le-on);
+    color: var(--le-on-ink);
+}
+
+.le-code-call.is-on:hover {
+    background-color: var(--le-on-hover);
+}
+
+.le-code-arg {
+    color: var(--le-code-number);
+    font-weight: normal;
+}
+
+#info .settings-code-drawer #import-save-text,
+#info .settings-code-drawer #seed-input {
+    width: 10ch;
+    padding: 0 3px;
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-sheet);
+    color: var(--le-code-string);
+    font: inherit;
+}
+
+#info .settings-code-drawer #seed-input {
+    width: 5ch;
+}
+
+#info .settings-code-drawer #import-save-text::placeholder,
+#info .settings-code-drawer #seed-input::placeholder {
+    color: var(--le-code-comment);
+}
+
+#info .settings-code-drawer #import-save-text:hover,
+#info .settings-code-drawer #seed-input:hover {
+    background-color: var(--le-hover);
+}
+
+#info .settings-code-drawer #import-save-text:focus,
+#info .settings-code-drawer #seed-input:focus {
+    outline: none;
+    background-color: #fff;
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
 }
 
 #seed-inspector {
@@ -1001,108 +1728,220 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     z-index: 20;
     inset: 0;
     margin: auto;
-    width: min(640px, calc(100vw - 32px));
-    max-height: calc(100vh - 80px);
+    width: fit-content;
+    min-width: min(360px, calc(100vw - 32px));
+    max-width: min(740px, calc(100vw - 32px));
+    max-height: calc(100vh - 64px);
     box-sizing: border-box;
-    padding: 6px;
-    border: 2px solid var(--le-ink);
-    border-radius: 8px;
-    box-shadow: 8px 8px 6px var(--le-shadow);
+    padding: 0 12px 10px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
     background-color: var(--card-color);
-    color: #000;
-    font-family: monospace;
-    font-size: 13px;
-    line-height: 1.35;
+    color: var(--le-code);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.5;
     overflow-y: auto;
+    overflow-x: hidden;
     scrollbar-width: thin;
     scrollbar-color: var(--le-on) transparent;
     cursor: auto;
     user-select: none;
 }
 
-#seed-inspector:popover-open {
-    display: block;
+.seed-inspector-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 -12px 4px;
+    padding: 8px 10px 6px 12px;
+    background-color: var(--card-color);
 }
 
-#seed-inspector::backdrop {
-    background: rgba(0, 0, 0, 0.25);
+.seed-inspector-close {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    width: 36px;
+    min-height: 36px;
+    margin: -8px -10px -6px 0;
+    padding: 0;
+    border-radius: 0;
+    color: var(--le-label);
+    font-family: var(--font-ui);
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1;
+}
+
+.seed-inspector-close:hover {
+    color: var(--le-ink);
+}
+
+.seed-inspector-seed {
+    color: var(--le-code-string);
+}
+
+.seed-inspector-input-row,
+.seed-inspector-action-row {
+    padding-left: 2ch;
+    white-space: nowrap;
+}
+
+.seed-inspector-action-row:has(> [hidden]) {
+    display: none;
+}
+
+.seed-inspector-action-row + .seed-inspector-body:not(:empty) {
+    margin-top: 6px;
+}
+
+#seed-inspector-input {
+    width: 6ch;
+    padding: 0 3px;
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-sheet);
+    color: var(--le-code-string);
+    font: inherit;
+}
+
+#seed-inspector-input::placeholder {
+    color: var(--le-code-comment);
+}
+
+#seed-inspector-input:hover {
+    background-color: var(--le-hover);
+}
+
+#seed-inspector-input:focus {
+    outline: none;
+    border: none;
+    background-color: #fff;
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
+}
+
+#seed-inspector .color-var {
+    color: var(--le-code);
+}
+
+#seed-inspector .color-symbol {
+    color: var(--le-code-symbol);
+}
+
+#seed-inspector .le-comment {
+    color: var(--le-code-comment);
+    font-style: italic;
+    font-size: 0.92em;
+}
+
+.seed-inspector-body {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--le-on) transparent;
+    user-select: text;
+}
+
+.seed-section + .seed-section {
+    margin-top: 6px;
+}
+
+.seed-prop {
+    padding-left: 2ch;
+    white-space: nowrap;
+}
+
+.seed-line {
+    padding-left: 4ch;
+    white-space: pre;
+}
+
+.seed-num {
+    color: var(--le-code-number);
+}
+
+.seed-level {
+    color: var(--le-code-call);
+    font-weight: 600;
+}
+
+.seed-val {
+    color: var(--le-code);
+}
+
+.seed-tier {
+    color: var(--le-label);
+}
+
+.seed-boss {
+    color: var(--le-code-keyword);
+}
+
+.seed-constraint {
+    color: var(--le-warn);
+}
+
+.seed-pre {
+    margin: 0;
+    padding-left: 2ch;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre;
+}
+
+.seed-inspector-footer {
+    margin-top: 2px;
+}
+
+#seed-inspector:popover-open {
+    display: block;
 }
 
 #seed-inspector ::selection {
     background-color: var(--le-text-select);
 }
 
-body:has(#level-pool:popover-open) #choose-grid:has(.training-picker) {
-    display: none;
-}
-
-body.level-pool-open #choose-grid {
-    display: none;
-}
-
 .training-picker-title,
 .level-pool-header {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 0.5em;
+    gap: 0.75em;
 }
 
-/* descriptions in the level menus */
-.level-pool-note {
-    font-size: 0.8em;
-    color: #888;
-}
-
-.level-route {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-.level-route-order {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
-    font-size: 1rem;
-    min-width: 0;
-}
-
-/* a dash and the step after it wrap together */
-.level-route-step {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.level-route-dash,
-.level-route-locked {
-    color: #aaa;
-}
-
-.level-route-random {
-    white-space: nowrap;
+.training-picker-title > .le-code-call,
+.level-pool-header > .le-code-call {
+    flex-shrink: 0;
 }
 
 .level-pool-zone {
-    min-height: 1.9em;
+    min-height: 2.1em;
     transition: background-color 0.1s;
 }
 
 .level-pool-target {
-    outline: 1px dashed #333;
+    outline: 1.5px dashed var(--le-on-bar);
     outline-offset: 1px;
-    background-color: var(--hover-card-color);
+    background-color: var(--le-hover);
+}
+
+.level-pool-zone:has(> .level-pool-empty) {
+    padding: 0;
+    border: 1px dashed var(--le-rule);
 }
 
 .level-pool-empty {
     grid-column: 1 / -1;
     align-self: center;
     text-align: center;
-    color: #4a525e;
+    color: var(--le-label);
 }
 
 .level-chip {
@@ -1116,11 +1955,11 @@ body.level-pool-open #choose-grid {
 
 /* levels waiting outside the pool */
 .level-chip-out {
-    color: #666;
+    color: var(--le-soft);
 }
 
 .level-chip-out:hover {
-    color: #000;
+    color: var(--le-on-ink);
 }
 
 .level-chip-dragging {
@@ -1147,6 +1986,10 @@ body.level-pool-open #choose-grid {
     padding: 3px 8px 4px;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.level-chip-thumbnail + .level-chip-name {
+    border-top: 1px solid var(--le-rule-light);
 }
 
 .level-pool-shake {
@@ -1227,7 +2070,7 @@ body.level-pool-open #choose-grid {
     z-index: 2;
     width: 100%;
     height: 100%;
-    background-color: #e2e9ec;
+    background-color: var(--le-title-bg);
     opacity: 1;
     transition: opacity 3s;
     pointer-events: none;
@@ -1245,7 +2088,7 @@ body.level-pool-open #choose-grid {
     user-select: none;
     pointer-events: none;
     padding: 0px 5px 0px 5px;
-    border-radius: 5px;
+    border-radius: 0;
 }
 
 #field {
@@ -1261,7 +2104,7 @@ body.level-pool-open #choose-grid {
     user-select: none;
     pointer-events: none;
     padding: 0px 5px 0px 5px;
-    border-radius: 5px;
+    border-radius: 0;
 }
 
 /* #damage-num {
@@ -1293,7 +2136,7 @@ body.level-pool-open #choose-grid {
     /*border: 2px solid rgba(0, 0, 0, 0.4);*/
     color: #222;
     padding: 0px 5px 0px 5px;
-    border-radius: 5px;
+    border-radius: 0;
     opacity: 0.35;
     background-color: rgba(255, 255, 255, 0.4);
 }
@@ -1301,9 +2144,9 @@ body.level-pool-open #choose-grid {
 .constraint-module {
     line-height: 160%;
     padding: 20px;
-    border-radius: 5px;
+    border-radius: 0;
     font-size: 1.2em;
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-weight: 800;
     text-align: center;
     color: #624;
@@ -1321,7 +2164,7 @@ body.level-pool-open #choose-grid {
     user-select: none;
     pointer-events: none;
     padding: 5px 10px 5px 10px;
-    border-radius: 8px;
+    border-radius: 0;
     color: #624;
     opacity: 0.35;
     background-color: rgba(255, 215, 241, 0.4);
@@ -1371,14 +2214,14 @@ body.level-pool-open #choose-grid {
     bottom: 10px;
     left: 10px;
     padding: 10px;
-    border-radius: 4px;
+    border-radius: 0;
     line-height: 140%;
     color: #555;
     background-color: rgba(255, 255, 255, 0.5);
     pointer-events: none;
     user-select: none;
     font-size: 1.2em;
-    font-family: monospace;
+    font-family: var(--font-mono);
     overflow-wrap: anywhere;
 }
 
@@ -1392,10 +2235,6 @@ body.level-pool-open #choose-grid {
 
 .color-symbol {
     color: hsl(290, 100%, 40%);
-}
-
-.color-gun {
-    color: hsl(218, 100%, 58%);
 }
 
 .color-paused {
@@ -1512,10 +2351,9 @@ button [data-help] {
     padding: 7px 10px;
     color: #444;
     background-color: rgb(255, 255, 255);
-    border: 1.5px solid #555;
-    border-radius: 8px;
-    box-shadow: 4px 4px 6px rgba(0, 0, 50, 0.15);
-    font: 14px/1.35 Arial, Helvetica, sans-serif;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
+    font: 14px/1.35 var(--font-ui);
     pointer-events: none;
 }
 
@@ -1807,18 +2645,6 @@ button [data-help] {
     letter-spacing: 1px;
 }
 
-.energylop {
-    text-decoration: underline;
-    font-weight: 100;
-    letter-spacing: -1px;
-}
-
-.color-alt {
-    text-decoration: underline;
-    font-weight: 100;
-    letter-spacing: -1px;
-}
-
 .faded {
     opacity: 0.7;
     font-size: 90%;
@@ -1850,19 +2676,6 @@ button [data-help] {
     margin-bottom: -0.5em;
     margin-top: -0.3em;
     /* margin-bottom: -0.35em; */
-}
-
-.circle-grid-skin {
-    width: 1.3em;
-    height: 1.3em;
-    border-radius: 50%;
-    display: inline-block;
-    background-color: #eee;
-    opacity: 1;
-    border: 0.08em solid #222;
-    position: absolute;
-    top: -0.05em;
-    left: 0em;
 }
 
 .circle-grid-skin-eye {
@@ -1903,17 +2716,6 @@ button [data-help] {
     border: 0.05em #fff solid;
     opacity: 0.85;
     margin-bottom: -1px;
-}
-
-.heal-circle-energy {
-    width: 0.95em;
-    height: 0.95em;
-    border-radius: 50%;
-    display: inline-block;
-    background-color: #ff0;
-    border: 0.05em #000 solid;
-    opacity: 0.85;
-    margin-bottom: -2px;
 }
 
 .ammo-circle {
@@ -2077,7 +2879,7 @@ button [data-help] {
 .non-demolition-menu {
     float: right;
     border: 1px #333 solid;
-    border-radius: 6px;
+    border-radius: 0;
     background-color: #fff;
     cursor: pointer;
 }
@@ -2108,7 +2910,7 @@ button [data-help] {
 }
 
 .non-demolition-option-selected {
-    background-color: #e2e9ec;
+    background-color: var(--le-on);
 }
 
 .flicker {
@@ -2142,20 +2944,8 @@ button [data-help] {
 .box {
     padding: 3px 8px 3px 8px;
     border: 2px solid #444;
-    border-radius: 4px;
+    border-radius: 0;
     background-color: rgba(255, 255, 255, 0.5);
-}
-
-.wrapper {
-    display: grid;
-    grid-template-columns: 360px 10px;
-    align-self: center;
-    justify-content: center;
-}
-
-.grid-box {
-    align-self: center;
-    justify-self: center;
 }
 
 .right {
@@ -2370,11 +3160,6 @@ button [data-help] {
     animation: 1.5s ease 1s normal forwards 1 fadein;
 }
 
-.fade-in-faster {
-    opacity: 0;
-    animation: 2s ease 0.5s normal forwards 1 fadein;
-}
-
 @keyframes fadein {
     0% {
         opacity: 0;
@@ -2456,12 +3241,12 @@ button [data-help] {
     line-height: 150%;
     background-color: #fff;
     padding: 15px 0 14px 0;
-    border-radius: 5px;
+    border-radius: 0;
 }
 
-/* both tabs occupy the same frame */
 #choose-grid:has(.training-picker) {
     display: block;
+    z-index: 13; /* above #splash-buttons */
 }
 
 #choose-grid:has(.training-picker),
@@ -2474,15 +3259,19 @@ button [data-help] {
     height: calc(100% - 36px);
     max-height: none;
     box-sizing: border-box;
-    overflow: auto;
-    scrollbar-width: none;
-    padding: 0 10px 10px;
-    border: 2px solid #333;
-    border-radius: 8px;
-    background-color: var(--card-color);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--le-on) transparent;
+    padding: 0 12px 12px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
+    background-color: var(--le-paper);
     color: #000;
-    font-size: 1rem;
-    line-height: 130%;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.45;
+    user-select: none;
 }
 
 #level-pool {
@@ -2498,133 +3287,118 @@ button [data-help] {
     z-index: 20;
 }
 
-/* the buttons stay in reach while the levels scroll */
-.level-menu-toolbar {
+.level-code-menu .color-var {
+    color: var(--le-code);
+}
+
+.level-code-menu .color-symbol {
+    color: var(--le-code-symbol);
+}
+
+.level-code-menu .le-comment {
+    color: var(--le-label);
+    font-style: italic;
+    font-size: 0.92em;
+}
+
+.level-code-menu .le-code-call:disabled {
+    color: var(--le-off);
+    cursor: default;
+}
+
+.level-code-menu .le-code-call:disabled:hover {
+    background-color: transparent;
+}
+
+.level-menu-header {
     position: sticky;
     top: 0;
     z-index: 1;
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-areas: "tabs actions link" "description description description";
-    align-items: start;
-    gap: 4px 8px;
-    padding: 10px 0 4px;
-    background-color: var(--card-color);
+    margin: 0 -12px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--le-rule);
+    background-color: var(--le-paper);
 }
 
-.level-menu-toolbar:not(:has(.level-menu-actions)) {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: "tabs link" "description description";
+.level-menu-title > .color-var {
+    color: var(--le-ink);
+    font-size: 1.15em;
+    font-weight: 700;
 }
 
-@media (max-width: 740px) {
-    .level-menu-toolbar {
-        grid-template-columns: auto minmax(0, 1fr);
-        grid-template-areas: "tabs link" "description description" "actions actions";
-    }
+.level-menu-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+}
+
+.level-menu-bar-right {
+    display: inline-flex;
+    align-self: stretch;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.level-menu-site {
+    margin-left: 2ch;
 }
 
 .level-menu-site-link {
-    grid-area: link;
-    place-self: center end;
-    color: #05749b;
-    font-size: 0.8em;
-    line-height: 1.15;
-    text-align: right;
+    color: var(--le-link);
 }
 
-.level-menu-description {
-    grid-area: description;
+.level-menu-site-link:hover {
+    text-decoration: underline;
 }
 
-.level-menu-actions {
-    grid-area: actions;
-    justify-self: end;
-    grid-auto-flow: column;
-    grid-auto-columns: auto;
-}
-
-.level-menu-actions,
-.level-menu-tabs {
-    display: grid;
-    gap: 1px;
-    border: 1px solid #444;
-    background-color: #444;
-}
-
-.level-menu-tabs {
-    grid-area: tabs;
-    justify-self: start;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.training-picker-button,
-.level-pool-button,
-.level-menu-tab {
-    border: none;
+.level-menu-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    width: 40px;
+    margin: -10px -12px -10px 0;
+    padding: 0;
+    border-left: 1px solid var(--le-rule);
     border-radius: 0;
-    min-height: calc(17px + 0.85lh); /* 85% of the former line height plus 20px padding */
-    padding: 0 4px;
-    color: #000;
-    background-color: var(--card-color);
-    font: inherit;
-    font-size: 1.1em;
-    cursor: pointer;
+    color: var(--le-label);
+    font-family: var(--font-ui);
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1;
 }
 
-.level-menu-actions > button,
-.level-menu-tab {
-    padding-inline: 10px;
-    font-size: 1.1rem;
-    flex-shrink: 0;
-}
-
-@media (max-width: 400px) {
-    .level-menu-tab {
-        padding-inline: 6px;
-        font-size: 0.95rem;
-    }
-}
-
-.training-picker-button:hover:not(:disabled),
-.level-pool-button:hover,
-.level-menu-tab:hover {
-    background-color: var(--hover-card-color);
-}
-
-.level-menu-tab[aria-current="true"] {
-    background-color: #333;
-    color: #fff;
-    cursor: default;
-}
-
-.training-picker-button:disabled {
-    color: #aaa;
-    cursor: default;
+.level-menu-close:hover {
+    color: var(--le-ink);
 }
 
 .training-picker-title,
 .level-pool-header {
-    margin: 12px 0 4px;
-    font-size: 1.1em;
+    margin: 18px 0 6px;
 }
 
-.training-picker-title .training-picker-button,
-.level-pool-header .level-pool-button,
-.level-route > .level-pool-button {
-    border: 1px solid #444;
-    min-height: 0;
-    padding: 2px 9px;
-    font-size: 0.825rem;
-    flex-shrink: 0;
+.level-menu-header + .training-picker-title,
+.level-menu-header + .level-pool-header {
+    margin-top: 12px;
+}
+
+.training-picker-title .color-var,
+.level-pool-header .color-var {
+    color: var(--le-ink);
+    font-weight: 600;
 }
 
 .training-picker-levels,
 .level-pool-zone {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 1px;
-    border: 1px solid #444;
+    gap: 0;
+    padding: 1px 0 0 1px;
+    border: none;
+    background-color: transparent;
 }
 
 @media (max-width: 560px) {
@@ -2638,15 +3412,16 @@ button [data-help] {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
 }
 
-/* each card draws its right and bottom lines into the gaps, so a short last row has no dark cells */
+/* each card draws its own 1px border collapsed onto its neighbors, so empty trailing slots stay transparent */
 .training-picker-level,
 .level-chip {
+    box-sizing: border-box;
+    margin: -1px 0 0 -1px;
     padding: 0;
-    border: none;
+    border: 1px solid var(--le-ink);
     border-radius: 0;
     overflow: hidden;
     background-color: var(--card-color);
-    box-shadow: 1px 0 0 #444, 0 1px 0 #444;
     font: inherit;
     font-size: 0.825em;
     text-align: center;
@@ -2660,12 +3435,18 @@ button [data-help] {
 
 .training-picker-level:is(:hover, :focus-visible),
 .level-chip:is(:hover, :focus-visible) {
-    background-color: var(--hover-card-color);
+    background-color: var(--le-on);
+    color: var(--le-on-ink);
+}
+
+.training-picker-level:is(:hover, :focus-visible) .level-chip-thumbnail + .level-chip-name,
+.level-chip:is(:hover, :focus-visible) .level-chip-thumbnail + .level-chip-name {
+    border-top-color: var(--le-on-bar);
 }
 
 .training-picker-level:focus-visible,
 .level-chip:focus-visible {
-    outline: 2px solid #333;
+    outline: 2px solid var(--le-on-bar);
     outline-offset: -2px;
 }
 
@@ -2675,18 +3456,9 @@ button [data-help] {
     gap: 0;
 }
 
-.difficulty-options-heading {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: space-between;
-    color: #fff;
-    text-align: center;
-    padding: 4px;
-}
-
 .difficulty-option,
 .difficulty-confirm {
-    border: 1px solid #444;
+    border: 1px solid var(--le-ink);
     border-radius: 0;
     margin-top: -1px;
     margin-right: -1px;
@@ -2729,24 +3501,6 @@ button [data-help] {
     margin-top: 5px;
 }
 
-/*Round the exposed corners of each section, including an incomplete last row.*/
-.difficulty-option:first-child {
-    border-top-left-radius: 10px;
-}
-
-.difficulty-option:nth-child(2) {
-    border-top-right-radius: 10px;
-}
-
-.difficulty-option:nth-child(odd):nth-last-child(-n+2) {
-    border-bottom-left-radius: 10px;
-}
-
-.difficulty-option:last-child,
-.difficulty-option:nth-child(even):nth-last-child(2) {
-    border-bottom-right-radius: 10px;
-}
-
 .difficulty-option:disabled {
     background-color: #eee;
     cursor: default;
@@ -2764,7 +3518,7 @@ button [data-help] {
     /* width: 450px; */
     margin-top: 5px;
     font-size: 1em;
-    border-radius: 10px;
+    border-radius: 0;
 }
 
 .difficulty-readout {
@@ -2773,8 +3527,8 @@ button [data-help] {
     height: 18px;
     margin-bottom: 5px;
     background-color: #fff;
-    border: 1px solid #444;
-    border-radius: 10px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
     overflow: hidden;
 }
 
@@ -2834,7 +3588,7 @@ the gaps show the border color through, so the lines are only between options an
     /* small enough that every option fits on one line at the narrowest pause column */
     padding: 0px;
     overflow: hidden;
-    background-color: #333;
+    background-color: var(--le-ink);
 }
 
 .pause-difficulty-section {
@@ -2847,7 +3601,7 @@ the gaps show the border color through, so the lines are only between options an
     display: flex;
     align-items: center;
     padding: 4px 6px;
-    background-color: #e2e9ec;
+    background-color: var(--card-color);
     line-height: 130%;
     white-space: normal;
 }
@@ -2866,29 +3620,116 @@ the gaps show the border color through, so the lines are only between options an
 }
 
 .pause-details {
-    background-color: #e2e9ec;
-    border: 1px solid #333;
-    border-radius: 5px;
+    background-color: var(--card-color);
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
     padding: 7px;
     margin-bottom: 10px;
     /* box-shadow: 4px 4px 4px hsla(240, 0%, 17%, 0.14); */
 }
+
+.pause-var-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.pause-var-row > :first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.pause-var-section {
+    margin-top: 1.4em;
+}
+
+.pause-details.settings-code-drawer {
+    padding: 6px 6px 7px;
+    font-family: var(--font-mono);
+    font-size: 1.2em;
+    line-height: 1.45;
+    user-select: none;
+}
+
+.pause-details.settings-code-drawer .le-prop {
+    padding-left: 1.2ch;
+}
+
+.pause-details.settings-code-drawer .settings-fps-list {
+    gap: 1px;
+}
+
+.pause-details.settings-code-drawer {
+    --le-code-pad: 2px;
+}
+
+.pause-details.settings-code-drawer .le-code-null {
+    color: var(--le-code-comment);
+}
+
+#pause-ui-theme-reset:not([hidden]) {
+    display: block;
+}
+
+.pause-details.pause-control-drawer {
+    font-size: 1.2em;
+    line-height: 1.75;
+}
+
+.pause-details.pause-control-drawer .le-prop {
+    padding-left: 0.8ch;
+}
+
+.pause-control-drawer .control-bind {
+    gap: 0.5ch;
+    min-width: calc(11.5ch + 1.8125em);
+}
+
+.pause-control-drawer .control-key .le-comment {
+    margin-left: 0.7ch;
+}
+
+.pause-details.pause-control-drawer .le-prop.control-key {
+    display: flex;
+    align-items: baseline;
+    margin: 0 -3px;
+    padding: 0 3px 0 calc(0.8ch + 3px);
+}
+
+.pause-details.pause-control-drawer .le-comment {
+    font-size: 0.82em;
+}
+
+.pause-details.pause-control-drawer .key-input {
+    min-width: 1.8125em;
+    height: 1.65em;
+    padding: 0 0.44em;
+    border-radius: 5px;
+    font-size: 1em;
+}
 /* level editor, see js/level-editor.js
 the panels show while body has .level-editor, the HUD it replaces is hidden */
-/* blueprint theme, near gray drafting paper with lavender gray for on and selected, and the map's selection cyan for focus */
+/* blueprint theme, near gray drafting paper driven by --ui-hue (default 275) and --ui-chroma (default 1) */
 :root {
-    --le-ink: #35343c; /* outlines, charcoal with a trace of lavender, was a blue slate #2f4350 */
-    --le-paper: #e6e6ea; /* gray with a barely there hint of lavender, the left panel and status bar, was the pause menu's blue gray #e2e9ec, then lavender #e3e2eb */
-    --le-sheet: #f0f0f3; /* code views and the import code, a paler paper */
-    --le-hover: var(--hover-card-color); /* the game's card hover, already a pale lavender gray */
-    --le-accent: rgb(0, 170, 255); /* levelEditor.colors.select */
-    --le-on: #c9c8da; /* on, selected, and the current history step, lavender gray, set but not eye catching, steel teal was #b9cfcf #abc4c4 #1d3333 #4b7f80 */
-    --le-on-hover: #bdbbd1;
-    --le-on-ink: #2a2840;
-    --le-on-bar: #6a6698; /* the edge on the selected row */
-    --le-on-status: #b9b7d0; /* --le-on on the gray status bar, a little deeper so it reads as the same lavender as on the white panels */
-    --le-on-status-hover: #adabc6;
-    --le-label: #6a6973;
+    --le-ink: oklch(32.9% calc(0.0140 * var(--ui-chroma)) var(--ui-hue)); /* outlines, charcoal with a trace of theme hue */
+    --le-paper: oklch(92.6% calc(0.0054 * var(--ui-chroma)) var(--ui-hue)); /* gray with a barely there tint, the left panel and status bar */
+    --le-sheet: oklch(95.6% calc(0.0040 * var(--ui-chroma)) var(--ui-hue)); /* code views and the import code, a paler paper */
+    --le-title-bg: oklch(91.5% calc(0.0055 * var(--ui-chroma)) var(--ui-hue)); /* title page background and #fade-out */
+    --le-hover: var(--hover-card-color); /* the game's card hover */
+    --le-on: oklch(83.9% calc(0.0249 * var(--ui-chroma)) var(--ui-hue)); /* on, selected, and the current history step */
+    --le-on-hover: oklch(80.1% calc(0.0308 * var(--ui-chroma)) var(--ui-hue));
+    --le-on-ink: oklch(29.1% calc(0.0434 * var(--ui-chroma)) var(--ui-hue));
+    --le-on-bar: oklch(53.5% calc(0.0776 * var(--ui-chroma)) var(--ui-hue)); /* the edge on the selected row */
+    --le-on-status: oklch(78.9% calc(0.0352 * var(--ui-chroma)) var(--ui-hue)); /* --le-on on the gray status bar and pressed title keys */
+    --le-on-status-hover: oklch(75.2% calc(0.0385 * var(--ui-chroma)) var(--ui-hue));
+    --le-key-bg: oklch(90.5% calc(0.0163 * var(--ui-chroma)) var(--ui-hue)); /* keycaps in controls and hints */
+    --le-key-border: oklch(41.4% calc(0.0514 * var(--ui-chroma)) var(--ui-hue));
+    --le-key-ink: oklch(35.4% calc(0.0448 * var(--ui-chroma)) var(--ui-hue));
+    --le-autopilot-hover: oklch(82.8% calc(0.0194 * var(--ui-chroma)) var(--ui-hue));
+    --le-settings-comment: oklch(77.1% calc(0.0155 * var(--ui-chroma)) var(--ui-hue));
+    --le-label: oklch(52.5% calc(0.0156 * var(--ui-chroma)) var(--ui-hue));
     /* the grays, darkest to lightest */
     --le-soft: #555; /* secondary text, like the analysis' values */
     --le-muted: #777; /* hints and explanations */
@@ -2896,22 +3737,22 @@ the panels show while body has .level-editor, the HUD it replaces is hidden */
     --le-off: #aaa; /* disabled, undone, and crossed out */
     --le-rule: #bbb; /* light lines, the dashed line under a value, the code boxes */
     --le-rule-light: #ccc; /* the lightest lines, disabled buttons and the history list */
-    --le-shadow: rgba(42, 40, 64, 0.13); /* --le-on-ink, see through */
-    --le-text-select: rgba(106, 102, 152, 0.3); /* --le-on-bar, see through */
+    --le-text-select: oklch(53.5% calc(0.0776 * var(--ui-chroma)) var(--ui-hue) / 0.3); /* --le-on-bar, see through */
     /* code colors, the inspector and the js views share them, plain parts are charcoal and gray, values get the color */
-    --le-code: #3a3944; /* keys and plain code */
-    --le-code-symbol: #9b9aa6; /* { } : , faded */
-    --le-code-number: #554f9e; /* and true, false, null, a deeper --le-on */
-    --le-code-string: #7b62c9; /* vibrant lavender */
-    --le-code-keyword: #84527a; /* soft plum */
-    --le-code-call: #2f2e38; /* bold */
-    --le-code-comment: #9b9aa6;
+    --le-code: oklch(35.0% calc(0.0190 * var(--ui-chroma)) var(--ui-hue)); /* keys and plain code */
+    --le-code-symbol: oklch(69.1% calc(0.0174 * var(--ui-chroma)) var(--ui-hue)); /* { } : , faded */
+    --le-code-number: oklch(47.3% calc(0.1240 * var(--ui-chroma)) var(--ui-hue)); /* and true, false, null, a deeper --le-on */
+    --le-code-string: oklch(57.0% calc(0.1539 * var(--ui-chroma)) calc(var(--ui-hue) + 4)); /* string values */
+    --le-code-keyword: oklch(50.9% calc(0.0870 * var(--ui-chroma)) calc(var(--ui-hue) + 46)); /* analogous accent */
+    --le-code-call: oklch(30.6% calc(0.0179 * var(--ui-chroma)) var(--ui-hue)); /* bold */
+    --le-code-comment: oklch(69.1% calc(0.0174 * var(--ui-chroma)) var(--ui-hue));
     /* the analysis and errors, a little muted, levelEditor.colors uses the same on the map */
     --le-fix: #c62a2a;
     --le-warn: #c26a00;
-    --le-note: #554f9e; /* --le-code-number */
+    --le-note: var(--le-code-number);
     --le-ok: #2f8a55;
-    --le-status-height: calc(26px * 1.2); /* .le-status is 26px at zoom: 1.2, media rules below match its zoom */
+    --le-link: oklch(52.3% calc(0.1887 * var(--ui-chroma)) var(--ui-hue));
+    --le-status-height: calc(21px * 1.2); /* .le-status is 21px at zoom: 1.2, media rules below match its zoom */
 }
 .le-panel {
     display: none;
@@ -2923,10 +3764,11 @@ the panels show while body has .level-editor, the HUD it replaces is hidden */
     scrollbar-width: thin;
     scrollbar-color: var(--le-on) transparent;
     padding: 6px;
-    border: 2px solid var(--le-ink);
-    border-radius: 8px;
+    border: 1px solid var(--le-ink);
+    border-radius: 0;
     background-color: var(--card-color);
     color: #000;
+    font-family: var(--font-ui);
     font-size: 13px;
     line-height: 1.35;
     cursor: auto;
@@ -2946,14 +3788,15 @@ body.level-editor .le-panel {
     right: 0;
     bottom: 0;
     box-sizing: border-box;
-    zoom: 1.2; /* bigger, easier to read, it's 31px tall */
-    height: 26px;
+    zoom: 1.2; /* bigger, easier to read, it's 25px tall */
+    height: 21px;
     padding: 0 0 0 10px; /* history on the right is flush with the window's edge */
     align-items: center;
     gap: 42px; /* tab hide, grid, zoom, tools, and the mouse on the left, issues and history on the right */
     border-top: 1px solid var(--le-ink);
     background-color: var(--le-paper);
     color: #000;
+    font-family: var(--font-ui);
     font-size: 12px;
     cursor: auto;
     user-select: none;
@@ -2973,7 +3816,7 @@ body.level-editor .le-status {
 
 @media (max-width: 1049px) {
     :root {
-        --le-status-height: 26px;
+        --le-status-height: 21px;
     }
     .le-status {
         zoom: 1;
@@ -2983,7 +3826,7 @@ body.level-editor .le-status {
 
 @media (max-width: 889px) {
     :root {
-        --le-status-height: calc(26px * 0.9);
+        --le-status-height: calc(21px * 0.9);
     }
     .le-status {
         zoom: 0.9;
@@ -2994,7 +3837,7 @@ body.level-editor .le-status {
 
 @media (max-width: 774px) {
     :root {
-        --le-status-height: calc(26px * 0.8);
+        --le-status-height: calc(21px * 0.8);
     }
     .le-status {
         zoom: 0.8;
@@ -3004,7 +3847,7 @@ body.level-editor .le-status {
 
 @media (max-width: 674px) {
     :root {
-        --le-status-height: calc(26px * 0.7);
+        --le-status-height: calc(21px * 0.7);
     }
     .le-status {
         zoom: 0.7;
@@ -3101,7 +3944,33 @@ body.level-editor .le-status {
 /* the drawings grow with the buttons, the same width kept from their viewBox */
 .le-status .le-segment .le-tool-icon {
     width: auto;
-    height: 18px;
+    height: 15px;
+}
+
+/* borderless flat inline number inputs in the status bar, flush with the bar's height */
+.le-status .le-number {
+    box-sizing: border-box;
+    align-self: stretch;
+    padding: 0 4px;
+    border: none;
+    border-radius: 0;
+    background-color: rgba(255, 255, 255, 0.55);
+    color: var(--le-code-number);
+    text-align: center;
+}
+
+.le-status .le-number:hover {
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.le-status .le-number:focus {
+    outline: none;
+    background-color: #fff;
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
+}
+
+.le-status .le-key-cap .key-input-train {
+    line-height: 1.15;
 }
 
 .le-status input,
@@ -3118,7 +3987,7 @@ body.level-editor .le-status {
     flex: 0 10000 110px; /* fixed, so the bar doesn't move as the mouse does, a narrow bar squeezes it out before the buttons get cut off */
     min-width: 0;
     overflow: hidden;
-    font-family: monospace;
+    font-family: var(--font-mono);
 }
 
 .le-status-mouse-x,
@@ -3149,7 +4018,7 @@ body.level-editor .le-status {
 }
 
 .le-status-problems {
-    font-family: monospace;
+    font-family: var(--font-mono);
 }
 
 .le-status-problems.le-status-fix {
@@ -3158,7 +4027,7 @@ body.level-editor .le-status {
 
 /* the in game console sits above the status bar */
 body.level-editor #text-log {
-    bottom: 42px;
+    bottom: 36px;
 }
 
 /* the explorer's search, it lists only what matches */
@@ -3167,17 +4036,27 @@ body.level-editor #text-log {
     display: block;
     width: 100%;
     margin-bottom: 6px;
-    padding: 1px 4px;
-    font-family: monospace;
+    padding: 3px 6px;
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-paper);
+    color: #000;
+    font-family: var(--font-mono);
     font-size: 11px;
+}
+
+.le-explore-search:hover {
+    background-color: var(--le-sheet);
 }
 
 .le-explore-search:focus {
     outline: none;
+    background-color: var(--le-sheet);
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
 }
 
 .le-explore-search::placeholder {
-    color: var(--le-rule-light);
+    color: var(--le-muted);
 }
 
 .le-align-icon {
@@ -3241,11 +4120,6 @@ body.level-editor #text-log {
 
 .le-hotkey:active strong {
     transform: translateY(1px);
-}
-
-/* settings full test ignores, grayed out while it runs */
-.le-inactive {
-    opacity: 0.45;
 }
 
 /* full test is the main button, a little taller and bigger, quick test was beside it */
@@ -3354,9 +4228,9 @@ body.level-editor #text-log {
     overflow: auto;
     background-color: var(--le-sheet);
     border: none;
-    border-radius: 0 0 6px 6px;
-    font-family: monospace;
-    font-size: 9.5px;
+    border-radius: 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
@@ -3375,9 +4249,10 @@ body.level-editor.le-panels-hidden .le-status {
     left: 10px; /* where tab hide was in the status bar */
     bottom: 10px;
     padding: 2px 8px;
-    border-radius: 4px;
+    border-radius: 0;
     background-color: rgba(255, 255, 255, 0.6);
     color: var(--le-muted);
+    font-family: var(--font-ui);
     font-size: 12px;
     pointer-events: none;
 }
@@ -3409,7 +4284,7 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
     display: none;
 }
 
-/* explorer, every element by type, see explorerHtml() */
+/* explorer, entrance and exit flat at the top, then elements folded by group, see explorerHtml() */
 .le-explore-group>summary {
     display: flex;
     align-items: center;
@@ -3427,6 +4302,14 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
 .le-explore-row {
     display: flex;
     padding-left: 12px;
+}
+
+.le-explorer>.le-explore-row {
+    padding-left: 0;
+}
+
+.le-explorer>.le-explore-row+.le-explore-group {
+    margin-top: 3px;
 }
 
 .le-explore-row.le-selected {
@@ -3447,11 +4330,11 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
     text-align: left;
     border: none;
     background: none;
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 11px;
 }
 
-.le-explore-group .le-button:not(.le-explore-name) {
+.le-explorer .le-button:not(.le-explore-name) {
     width: 34px;
     padding: 0 3px;
     font-size: 11px;
@@ -3463,7 +4346,7 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
     gap: 0;
 }
 
-.le-explore-group .le-button:not(.le-explore-name)+.le-button {
+.le-explorer .le-button:not(.le-explore-name)+.le-button {
     border-left: none;
 }
 
@@ -3503,37 +4386,39 @@ body.level-editor.le-invincible #defense-bar {
 }
 
 body.level-editor.le-invincible #level-editor-left {
-    top: 9px;
-    max-height: calc((100vh - var(--le-status-height)) / 1.1 - 18px); /* 9px top + 9px above the status bar, before the 1.1 zoom */
-}
-
-/* the left and right panels and the code panel cast the experiment menu's shadow (.experiment-start-box), lavender, the status bar doesn't */
-#level-editor-left,
-#level-editor-right,
-#level-editor-code {
-    box-shadow: 8px 8px 6px var(--le-shadow);
+    top: 0;
+    border-top: none;
+    max-height: calc((100vh - var(--le-status-height) + 1px) / 1.1); /* top to status bar, before the 1.1 zoom */
 }
 
 .le-panel ::selection {
     background-color: var(--le-text-select);
 }
 
-/* under the health bar, blueprint paper, the open menus inside are the lighter card color */
+/* under the health bar, blueprint paper, flush with the left edge like the pause menu, the open menus inside are the lighter card color */
 #level-editor-left {
     zoom: 1.1; /* everything in it 10% bigger, easier to read, top, left, and sizes are before the zoom */
     top: 40px;
-    left: 9px;
+    left: 0;
     width: 260px; /* 8px wider for the padding, so the menus inside keep their width */
-    max-height: calc((100vh - var(--le-status-height)) / 1.1 - 49px); /* 40px top + 9px above the status bar, before the 1.1 zoom */
+    max-height: calc((100vh - var(--le-status-height) + 1px) / 1.1 - 40px); /* 40px top to status bar, before the 1.1 zoom */
     padding: 10px;
+    border: 1px solid var(--le-ink);
+    border-left: none;
+    border-radius: 0;
     background-color: var(--le-paper);
 }
 
 #level-editor-right {
-    top: 10px;
-    right: 10px;
+    top: 0;
+    right: 0;
     width: 270px;
-    font-family: monospace;
+    max-height: calc(100vh - var(--le-status-height) + 1px);
+    border: 1px solid var(--le-ink);
+    border-top: none;
+    border-right: none;
+    border-radius: 0;
+    font-family: var(--font-mono);
 }
 
 /* like the pause menu's left column, no lines between menus, an open one's inside is a box */
@@ -3550,7 +4435,7 @@ body.level-editor.le-invincible #level-editor-left {
 .le-details {
     background-color: var(--card-color); /* lighter than the gray panel around it */
     border: 1px solid var(--le-ink);
-    border-radius: 5px;
+    border-radius: 0;
     padding: 7px;
     margin-bottom: 6px;
 }
@@ -3701,25 +4586,15 @@ body.level-editor.le-invincible #level-editor-left {
     white-space: nowrap;
 }
 
-/* the add menu's level elements, mobs, power ups, and code, untitled, stacked flush in one box with a line between */
-.le-details:has(> .le-add-part) {
-    padding: 0;
-    overflow: hidden;
-}
-
-.le-add-part {
+.le-add-box {
     --le-pad: 0px;
 }
 
-.le-add-part+.le-add-part {
-    border-top: 1px solid var(--le-ink);
-}
-
-.le-add-part> :first-child {
+.le-add-box> :first-child {
     border-top-width: 0;
 }
 
-.le-add-part> :last-child {
+.le-add-box> :last-child {
     border-bottom-width: 0;
 }
 
@@ -3826,11 +4701,6 @@ body.level-editor.le-invincible #level-editor-left {
     text-overflow: ellipsis;
 }
 
-/* export, the local levels, and import, apart from each other */
-.le-details .le-gap-above {
-    margin-top: 14px;
-}
-
 /* levels, edge to edge like the add menu's lists, the bottom of load, n-vote is on its title's row */
 .le-details:has(.le-load-group) {
     overflow: hidden;
@@ -3880,6 +4750,7 @@ body.level-editor.le-invincible #level-editor-left {
 }
 
 .le-help-text code {
+    font-family: var(--font-mono);
     font-size: 11px;
 }
 
@@ -3918,24 +4789,6 @@ body.level-editor.le-invincible #level-editor-left {
     grid-column: span 3;
 }
 
-.le-grid.le-sixths .le-button.le-wide {
-    grid-column: span 6;
-}
-
-/* the inspector's action buttons, flips a quarter, vertices, constraint, and delete a half */
-.le-grid.le-quarters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.le-grid.le-quarters .le-button.le-half {
-    grid-column: span 2;
-}
-
-/* a button across the whole grid, like add to level pool */
-.le-grid .le-button.le-wide {
-    grid-column: 1 / -1;
-}
-
 /* the inspector's bottom buttons, each line split evenly however many there are */
 .le-grid.le-even {
     grid-template-columns: none;
@@ -3960,12 +4813,12 @@ body.level-editor.le-invincible #level-editor-left {
    -x reaches the sides, -top and -bottom also the top or bottom, rounded like its inside corners */
 .le-details {
     --le-pad: 7px;
-    --le-inner-radius: 4px;
+    --le-inner-radius: 0px;
 }
 
 #level-editor-right {
     --le-pad: 6px;
-    --le-inner-radius: 6px;
+    --le-inner-radius: 0px;
 }
 
 .le-flush-x {
@@ -3978,10 +4831,6 @@ body.level-editor.le-invincible #level-editor-left {
 .le-flush-x .le-grid {
     border-left-width: 0;
     border-right-width: 0;
-}
-
-.le-list:not(.le-rich-list) {
-    padding: 3px 6px; /* like the customizable lists next to it */
 }
 
 .le-flush-top {
@@ -4037,21 +4886,12 @@ body.level-editor.le-invincible #level-editor-left {
     margin: 0;
 }
 
-.le-row.le-gap {
-    margin-top: 20px;
-}
-
 .le-block-icon {
     display: inline-block;
     width: 0.7em;
     height: 0.6em;
     margin-bottom: -0.05em;
     background-color: rgba(140, 140, 140, 0.85);
-}
-
-.le-number.le-short {
-    width: 20px;
-    padding: 1px 2px;
 }
 
 /* a code element, written out, click it to edit */
@@ -4068,27 +4908,15 @@ body.level-editor.le-invincible #level-editor-left {
     cursor: text;
 }
 
-.le-link-list {
-    max-width: 100%;
-    font: inherit;
-}
-
-.le-list {
-    width: 100%;
-    margin-top: 4px;
-    border: 1px solid var(--le-ink);
-    border-radius: 0;
-    background-color: #fff;
-    font: inherit;
-}
-
-/* power up by name and mob by name, the options show orbs and mob pictures where the browser lets a select hold more than text */
+/* mob and boss pools, the options show mob pictures where the browser lets a select hold more than text */
 .le-rich-list,
 .le-rich-list::picker(select) {
     appearance: base-select;
 }
 
 .le-rich-list::picker(select) {
+    min-width: max-content;
+    max-height: 60vh;
     border: 1px solid var(--le-ink);
     border-radius: 0;
     background-color: #fff;
@@ -4110,10 +4938,6 @@ body.level-editor.le-invincible #level-editor-left {
     display: none;
 }
 
-.le-rich-list::picker(select) {
-    max-height: 60vh;
-}
-
 .le-mob-icon {
     flex: none;
     display: block;
@@ -4125,18 +4949,13 @@ body.level-editor.le-invincible #level-editor-left {
     grid-template-columns: repeat(7, 1fr);
 }
 
-/* button, scale, toggle at the top of the info box, tighter so they fit next to a long id */
-.le-segment.le-tight .le-button {
-    padding-left: 3px;
-    padding-right: 3px;
-}
-
 /* the row above the list buttons: the last four picked from the lists, it starts as fill, draw path, exit fill, and text */
 .le-shapes.le-draws {
     grid-template-columns: repeat(4, 1fr);
 }
 
-.le-shapes.le-draws+.le-grid { /* joins the list buttons under it */
+.le-add-box>.le-shapes+.le-grid,
+.le-add-box>.le-grid+.le-draws {
     margin-top: 0;
     border-top: none;
 }
@@ -4173,13 +4992,6 @@ body.level-editor.le-invincible #level-editor-left {
     font-size: 12px;
 }
 
-/* the editor's key caps are a pale lavender gray, lighter than on, the pause menu's are plain gray */
-.le-key-cap .key-input-train {
-    border-color: #4a4766;
-    background-color: #dfdeea;
-    color: #3a3852;
-}
-
 .le-panel summary .le-key-cap {
     float: right;
 }
@@ -4187,7 +4999,7 @@ body.level-editor.le-invincible #level-editor-left {
 .le-number {
     width: 40px;
     padding: 1px 4px;
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
 }
 
@@ -4232,7 +5044,7 @@ body.level-editor.le-invincible #level-editor-left {
 }
 
 .le-site-link .site-link-name {
-    color: #7c4dff;
+    color: var(--le-link);
 }
 
 .le-site-note {
@@ -4294,21 +5106,24 @@ body.level-editor.le-invincible #level-editor-left {
     margin-top: 0;
 }
 
-/* load is two boxes with the panel's gray between them: the local levels, then new, import, export, and the written levels */
+/* add and load each have two rounded boxes with the panel's gray between them */
+.le-details:has(>.le-add-box),
 .le-details:has(>.le-load-box) {
     background-color: transparent;
     border: none;
     padding: 0;
 }
 
+.le-add-box,
 .le-load-box {
     background-color: var(--card-color);
     border: 1px solid var(--le-ink);
-    border-radius: 5px;
+    border-radius: 0;
     padding: var(--le-pad);
     overflow: hidden; /* the flush rows inside keep its rounded corners */
 }
 
+.le-add-box+.le-add-box,
 .le-load-box+.le-load-box {
     margin-top: 6px;
 }
@@ -4395,9 +5210,7 @@ body.le-scrubbing {
     user-select: none;
 }
 
-.le-prop input.le-value,
-.le-seed-input,
-.le-version-name {
+.le-prop input.le-value {
     padding: 0;
     border: none;
     border-bottom: 1px dashed var(--le-rule);
@@ -4405,36 +5218,42 @@ body.le-scrubbing {
     background: transparent;
     font: inherit;
     color: var(--le-code-number);
-}
-
-.le-prop input.le-value {
     max-width: calc(100% - 14ch);
 }
 
-.le-prop input.le-value:focus,
-.le-seed-input:focus,
-.le-version-name:focus {
+.le-prop:has([data-swatch]) input.le-value { /* a color's swatch takes room too, so its closing quote stays in view */
+    max-width: calc(100% - 20ch);
+}
+
+.le-prop input.le-value:focus {
     outline: none;
     border-bottom: 1px solid var(--le-on-bar);
 }
 
+.le-prop input.le-rotate-arg {
+    padding: 0 2px;
+    border-bottom: none;
+    background-color: var(--le-sheet);
+    text-align: center;
+}
+
+.le-prop input.le-rotate-arg:hover {
+    background-color: var(--le-hover);
+}
+
+.le-prop input.le-rotate-arg:focus {
+    border-bottom: none;
+    background-color: #fff;
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
+}
+
 .le-prop input.le-text,
-.le-seed-input,
-.le-version-name,
 .le-quote {
     color: var(--le-code-string);
 }
 
-.le-prop input[type="checkbox"] {
-    margin: 0;
-}
-
-/* checkboxes in the dark lavender, not the browser's bright blue */
-.le-panel input[type="checkbox"] {
-    accent-color: var(--le-on-bar);
-}
-
-.le-prop select:not(.le-list) { /* like a value, its color with a dashed line under it, the arrow says it's a list */
+.le-prop select,
+select.le-switch { /* like a value, its color with a dashed line under it, the arrow says it's a list */
     padding: 0 1px;
     border: none;
     border-bottom: 1px dashed var(--le-rule);
@@ -4445,9 +5264,50 @@ body.le-scrubbing {
     cursor: pointer;
 }
 
-.le-prop select:not(.le-list):focus {
+.le-prop select[data-key="mobTier"] {
+    min-height: 1.3em;
+}
+
+.le-prop select:focus,
+select.le-switch:focus {
     outline: none;
     border-bottom: 1px solid var(--le-on-bar);
+}
+
+select.le-switch:hover {
+    background-color: var(--le-hover);
+}
+
+select.le-switch.le-mixed {
+    color: hsl(30, 80%, 40%);
+    font-style: italic;
+}
+
+.le-prop select.le-inline-add {
+    width: 6.2ch;
+    min-height: 0;
+    line-height: 1.3;
+    vertical-align: baseline;
+    color: var(--le-code-call);
+}
+
+.le-prop select.le-inline-add:hover {
+    background-color: var(--le-hover);
+}
+
+.le-prop select.le-inline-add.le-rich-list::picker-icon {
+    font-size: 0.75em;
+    margin-left: 2px;
+    color: var(--le-soft);
+}
+
+@supports (field-sizing: content) {
+    .le-prop select,
+    .le-prop select.le-inline-add,
+    select.le-switch {
+        width: auto;
+        field-sizing: content;
+    }
 }
 
 .le-comment {
@@ -4463,7 +5323,7 @@ body.le-scrubbing {
     height: 14px;
     padding: 0;
     border: 1px solid var(--le-faint);
-    border-radius: 3px;
+    border-radius: 0;
     vertical-align: middle;
     cursor: pointer;
 }
@@ -4476,8 +5336,38 @@ body.le-scrubbing {
     border: none;
 }
 
-.le-spots {
-    margin: 4px 0 2px;
+.le-prop.le-spot-row,
+.le-sub-props > .le-prop {
+    padding-left: 4ch;
+}
+
+.le-spot-remove,
+.le-spot-jump {
+    padding: 0 2px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.le-spot-remove {
+    color: var(--le-faint);
+}
+
+.le-spot-remove:hover {
+    background-color: var(--le-hover);
+    color: var(--le-fix);
+}
+
+.le-spot-jump {
+    color: var(--le-code-comment);
+}
+
+.le-spot-jump:hover {
+    background-color: var(--le-hover);
+    color: var(--le-code);
 }
 
 /* collides: [player map body], names in the mask are code colored, the rest are crossed out, click toggles */
@@ -4512,7 +5402,20 @@ body.le-scrubbing {
     font-style: italic;
 }
 
-/* veto: [hydraBoss], vetoed mobs and bosses are crossed out like collides' names, in the list under it too */
+.le-mask .le-chip:last-of-type {
+    margin-right: 0;
+}
+
+.le-chip-x {
+    margin-left: 2px;
+    color: var(--le-faint);
+}
+
+.le-link-chip:hover .le-chip-x {
+    color: var(--le-fix);
+}
+
+/* veto: [hydraBoss] list▾, vetoed mobs and bosses are crossed out like collides' names, in the inline list too */
 .le-chip .le-mob-icon {
     display: inline-block;
     vertical-align: middle;
@@ -4520,9 +5423,8 @@ body.le-scrubbing {
     opacity: 0.5;
 }
 
-.le-veto-list {
-    margin-top: 2px;
-    padding: 1px 6px;
+.le-chip.le-on .le-mob-icon {
+    opacity: 1;
 }
 
 .le-rich-list option.le-vetoed {
@@ -4532,6 +5434,11 @@ body.le-scrubbing {
 
 .le-rich-list option.le-vetoed .le-mob-icon {
     opacity: 0.4;
+}
+
+.le-rich-list option.le-picked {
+    color: var(--le-code-number);
+    font-weight: 600;
 }
 
 /* vertex editing */
@@ -4548,7 +5455,7 @@ body.le-scrubbing {
     margin-top: 2px;
     padding: 2px 4px;
     border: 1px dashed var(--le-rule);
-    border-radius: 4px;
+    border-radius: 0;
     background: transparent;
     font: inherit;
     font-size: 12px;
@@ -4578,11 +5485,7 @@ body.level-editor #level-editor-code:not(.le-open) {
     transform: translate(-50%, -50%);
     z-index: 3;
     width: min(900px, calc(100vw - 32px));
-    font-family: monospace;
-}
-
-#level-editor-code.le-seed-panel {
-    width: min(640px, calc(100vw - 32px));
+    font-family: var(--font-mono);
 }
 
 /* the code panel's box is see-through over a pre with its text in colors, like the info box's code box */
@@ -4599,7 +5502,7 @@ body.level-editor #level-editor-code:not(.le-open) {
     margin: 0;
     padding: 6px;
     border: 1px solid var(--le-rule);
-    border-radius: 4px;
+    border-radius: 0;
     font: inherit;
     font-size: 12px;
     line-height: 1.35;
@@ -4656,7 +5559,7 @@ body.level-editor #level-editor-code:not(.le-open) {
     padding: 6px;
     overflow-y: auto;
     border: 1px solid var(--le-rule);
-    border-radius: 4px;
+    border-radius: 0;
     background: #fff;
     font-size: 12px;
     line-height: 1.5;
@@ -4672,45 +5575,13 @@ body.level-editor #level-editor-code:not(.le-open) {
     font-style: italic;
 }
 
-.le-seed-bar {
-    gap: 6px;
-    margin-bottom: 6px;
-}
-
-.le-name-note {
-    font-weight: normal;
-}
-
-.le-seed-label {
-    font-weight: bold;
-    color: var(--le-muted);
-}
-
-.le-seed-input {
-    width: 120px;
-}
-
-.le-seed-pre {
-    margin: 0;
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 1.45;
-    white-space: pre;
-    overflow-x: auto;
-    user-select: text;
-}
-
-.le-seed-pre.le-seed-random {
-    color: var(--le-faint);
-    font-style: italic;
-}
-
 /* the import warning, a pasted level's javascript before it runs, see confirmImport() */
 .le-import-warning {
     color: var(--le-fix);
 }
 
 .le-import-flags code {
+    font-family: var(--font-mono);
     color: var(--le-fix);
 }
 
@@ -4750,10 +5621,37 @@ body.level-editor #level-editor-code:not(.le-open) {
     color: var(--le-off);
 }
 
+.le-history-save {
+    display: flex;
+    align-items: baseline;
+    margin: 2px 0;
+    font-size: 12px;
+}
+
 .le-version-name {
     flex: 1;
     min-width: 0;
-    font-size: 11px;
+    padding: 0 3px;
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-sheet);
+    font: inherit;
+    color: var(--le-code-string);
+}
+
+.le-version-name::placeholder {
+    color: var(--le-code-comment);
+}
+
+.le-version-name:hover {
+    background-color: var(--le-hover);
+}
+
+.le-version-name:focus {
+    outline: none;
+    border-bottom: none;
+    background-color: #fff;
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
 }
 
 .le-analysis-line,
@@ -4766,7 +5664,7 @@ body.level-editor #level-editor-code:not(.le-open) {
     border-radius: 0;
     background: none;
     text-align: left;
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 11px;
     line-height: 1.35;
 }
@@ -4817,7 +5715,7 @@ button.le-history-line:hover {
     border-radius: 0;
     background: none;
     text-align: left;
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 11px;
     color: var(--le-code-string);
     cursor: pointer;

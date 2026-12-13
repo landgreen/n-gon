@@ -1078,11 +1078,17 @@ const b = {
         })
     },
     clusterExplode(where, size) { //can occur after grenades detonate
+        const sizeScale = size / 300
         b.delayedExplosions(count => {
             count += 8
             if (!(count % 10)) {
                 const unit = Vector.rotate({ x: 1, y: 0 }, 6.28 * Math.random())
-                b.explosion(Vector.add(where, Vector.mult(unit, size * (count * 0.0045 + 0.04 * Math.random()))), size * (0.45 + Math.random() * 0.5), `hsla(${360 * Math.random()},100%,66%,0.6)`, 0.2); //makes bullet do explosive damage at end
+                const pos = Vector.add(where, Vector.mult(unit, size * (count * 0.0045 + 0.04 * Math.random())))
+                if (tech.isWavePacket) {
+                    b.grenadeWave(pos, 1.6 * sizeScale, 2.15 * sizeScale)
+                } else {
+                    b.explosion(pos, size * (0.45 + Math.random() * 0.5), `hsla(${360 * Math.random()},100%,66%,0.6)`, 0.2); //makes bullet do explosive damage at end
+                }
             }
             return count < 160
         })
@@ -1091,34 +1097,55 @@ const b = {
         const color = `hsla(${360 * Math.random()},100%,66%,0.6)`
         const off = 6 * Math.random()
         const curl = Math.random() < 0.5 ? -1 : 1;
+        const sizeScale = size / 300
         b.delayedExplosions(count => {
             count++
             if (!(count % 3)) {
                 const unit = Vector.rotate({ x: 1, y: 0 }, curl * 6.28 * count / 27 + off)
-                b.explosion(Vector.add(where, Vector.mult(unit, size * 0.7)), size * 0.65, color, 0.5); //makes bullet do explosive damage at end
+                const pos = Vector.add(where, Vector.mult(unit, size * 0.7))
+                if (tech.isWavePacket) {
+                    b.grenadeWave(pos, 1.5 * sizeScale, 1.2 * sizeScale)
+                } else {
+                    b.explosion(pos, size * 0.65, color, 0.5); //makes bullet do explosive damage at end
+                }
             }
             return count < 29
         })
     },
     fireFlower(where, size) { //can occur after grenades detonate
         const range = size * Math.sqrt(b.explosionRange())
+        const sizeScale = size / 300
         b.delayedExplosions(count => {
             if (count === 0) {
-                const color = `hsla(${360 * Math.random()},100%,66%,0.6)`
-                b.explosion(where, size, color, 0.5);
+                if (tech.isWavePacket) {
+                    b.grenadeWave(where, 1.6 * sizeScale, 0.75 * sizeScale)
+                } else {
+                    const color = `hsla(${360 * Math.random()},100%,66%,0.6)`
+                    b.explosion(where, size, color, 0.5);
+                }
             }
             if (count === 8) {
                 const color = `hsla(${360 * Math.random()},100%,66%,0.6)`
                 for (let i = 0, len = 6; i < len; i++) {
                     const unit = Vector.rotate({ x: 1, y: 0 }, 6.28 * i / len)
-                    b.explosion(Vector.add(where, Vector.mult(unit, 1.1 * range)), size * 0.65, color, 0.5); //makes bullet do explosive damage at end
+                    const pos = Vector.add(where, Vector.mult(unit, 1.1 * range))
+                    if (tech.isWavePacket) {
+                        b.grenadeWave(pos, 1.6 * sizeScale, 0.45 * sizeScale)
+                    } else {
+                        b.explosion(pos, size * 0.65, color, 0.5); //makes bullet do explosive damage at end
+                    }
                 }
             }
             if (count === 16) {
                 const color = `hsla(${360 * Math.random()},100%,66%,0.6)`
                 for (let i = 0, len = 10; i < len; i++) {
                     const unit = Vector.rotate({ x: 1, y: 0 }, 6.28 * i / len)
-                    b.explosion(Vector.add(where, Vector.mult(unit, 1.3 * range)), size * 0.5, color, 0.5); //makes bullet do explosive damage at end
+                    const pos = Vector.add(where, Vector.mult(unit, 1.3 * range))
+                    if (tech.isWavePacket) {
+                        b.grenadeWave(pos, 1.5 * sizeScale, 0.35 * sizeScale)
+                    } else {
+                        b.explosion(pos, size * 0.5, color, 0.5); //makes bullet do explosive damage at end
+                    }
                 }
             }
             return count < 16
@@ -1131,9 +1158,12 @@ const b = {
             b.fireFlower(this.position, this.explodeRad)
         } else if (tech.isClusterExplode) {
             b.clusterExplode(this.position, this.explodeRad)
+        } else if (tech.isWavePacket) {
+            b.wavePacketBurst(this.position, this.explodeRad)
         } else {
             b.explosion(this.position, this.explodeRad); //makes bullet do explosive damage at end
         }
+        if (tech.isWavePacket && tech.isBlockExplode) b.chainWaveBlocks(this.position, this.explodeRad)
         if (tech.fragments) b.targetedNail(this.position, tech.fragments * Math.floor(2 + 1.5 * Math.random()))
     },
     grenade() {
@@ -1201,7 +1231,12 @@ const b = {
                 };
                 bullet[me].bounce = function (away) {
                     this.bouncesLeft--
-                    b.explosion(this.position, 0.8 * this.explodeRad) //no fireworks, fragments, or other grenade end effects
+                    if (tech.isWavePacket) {
+                        const size = (0.8 * this.explodeRad) / 300
+                        b.grenadeWave(this.position, 1.5 * size, 1.4 * size)
+                    } else {
+                        b.explosion(this.position, 0.8 * this.explodeRad) //no fireworks, fragments, or other grenade end effects
+                    }
                     //kick away from what it hit so it always bounces some, capped at about 500 high
                     const speed = Vector.dot(this.velocity, away)
                     const along = Vector.sub(this.velocity, Vector.mult(away, speed))
@@ -1277,6 +1312,7 @@ const b = {
                 this.force.x += this.thrust.x;
                 this.force.y += this.thrust.y;
                 if (Matter.Query.collides(this, map).length || Matter.Query.collides(this, body).length) {
+                    if (tech.isWavePacket) Matter.Body.setPosition(this, Vector.sub(this.position, this.velocity)) //keep wave packet burst out of walls
                     this.endCycle = 0; //explode if touching map or blocks
                 }
             };
@@ -5252,16 +5288,19 @@ const b = {
             },
         })
     },
-    isoWave360Solo(where, end = 60 * Math.sqrt(tech.bulletsLastLonger), speed = tech.waveBeamSpeed, isStun = false) {//fire one 360 circular wave at a time,   the gun uses a more efficient method for firing several at a time
+    isoWave360Solo(where, end = 60 * Math.sqrt(tech.bulletsLastLonger), speed = tech.waveBeamSpeed, isStun = false, dmg = 1, velocity = null, drag = 0.94) {//fire one 360 circular wave at a time,   the gun uses a more efficient method for firing several at a time
         let reflectCount = tech.waveReflections //waveReflections counts legs, so bound state reflects 1 time per stack
         if (tech.waveReflections > 1) end *= 0.8
+        const stunCycles = isStun === true ? 180 : (isStun || 0)
+        const vel = velocity ? { x: velocity.x, y: velocity.y } : null
+        if (vel) where = { x: where.x, y: where.y } //don't mutate a caller's live position object
         if (tech.isBulletTeleport) {
             const angle = 6 * Math.sin(simulation.cycle * 0.00434) + 2 * Math.sin(simulation.cycle * 0.00711)
             const r = Math.min(8 * end, 500) * Math.sin(simulation.cycle * 0.0073) + 70 * Math.sin(simulation.cycle * 0.0277)
             const unit = Vector.rotate({ x: 1, y: 0 }, angle) //6.28 * Math.random()
             where = Vector.add(where, Vector.mult(unit, r))
         }
-        simulation.ephemera.push({
+        const wave = {
             name: "wave",
             isProjectile: true,
             position: where,
@@ -5272,12 +5311,19 @@ const b = {
                 ctx.beginPath();
                 ctx.arc(this.position.x, this.position.y, this.radius, 0, 2 * Math.PI);
                 if (!m.isTimeDilated) {
+                    const px = this.position.x
+                    const py = this.position.y
+                    const rad = this.radius
                     for (let j = 0, len = mob.length; j < len; j++) {
                         const who = mob[j]
                         if (!who.isShielded) {
-                            const dist = Vector.magnitude(Vector.sub(this.position, who.position))
+                            const dx = px - who.position.x
+                            const dy = py - who.position.y
+                            const distSq = dx * dx + dy * dy
                             const r = who.radius + 30
-                            if (dist + r > this.radius && dist - r < this.radius) {
+                            const outer = rad + r
+                            const inner = rad - r
+                            if (distSq < outer * outer && (inner <= 0 || distSq > inner * inner)) {
                                 //make them shake around
                                 if (!who.isBadTarget) {
                                     who.force.x += 0.003 * (Math.random() - 0.5) * who.mass
@@ -5296,8 +5342,8 @@ const b = {
                                     ctx.lineTo(vertices[0].x + vibe * (Math.random() - 0.5), vertices[0].y + vibe * (Math.random() - 0.5));
                                 }
                                 //damage
-                                let damage = 4.6 * tech.wavePacketDamage * tech.waveBeamDamage * (tech.isBulletTeleport ? 1.43 : 1) //damage is lower for large radius mobs, since they feel the waves longer
-                                if (isStun) mobs.statusStun(who, 180) //seismic wave
+                                let damage = 4.6 * dmg * tech.wavePacketDamage * tech.waveBeamDamage * (tech.isBulletTeleport ? 1.43 : 1) //damage is lower for large radius mobs, since they feel the waves longer
+                                if (stunCycles) mobs.statusStun(who, stunCycles) //seismic wave (180) or shock wave (30)
                                 who.locatePlayer();
                                 who.damage(damage / Math.sqrt(who.radius));
 
@@ -5305,12 +5351,17 @@ const b = {
                             }
                         }
                     }
+                    const bodyOuter = rad + 20
+                    const bodyInner = rad - 20
+                    const bodyOuterSq = bodyOuter * bodyOuter
+                    const bodyInnerSq = bodyInner > 0 ? bodyInner * bodyInner : 0
                     for (let j = 0, len = body.length; j < len; j++) {
-                        if (!body[j].isInvulnerable && !body[j].isNotHoldable && !body[j].isStatic) {
-                            const dist = Vector.magnitude(Vector.sub(this.position, body[j].position))
-                            const r = 20
-                            if (dist + r > this.radius && dist - r < this.radius) {
-                                const who = body[j]
+                        const who = body[j]
+                        if (!who.isInvulnerable && !who.isNotHoldable && !who.isStatic) {
+                            const dx = px - who.position.x
+                            const dy = py - who.position.y
+                            const distSq = dx * dx + dy * dy
+                            if (distSq < bodyOuterSq && (bodyInner <= 0 || distSq > bodyInnerSq)) {
                                 //make them shake around
                                 who.force.x += 0.01 * (Math.random() - 0.5) * who.mass
                                 who.force.y += (0.01 * (Math.random() - 0.5) - simulation.g * 0.25) * who.mass //remove force of gravity
@@ -5335,12 +5386,22 @@ const b = {
 
 
 
+                    if (vel) {
+                        this.position.x += vel.x
+                        this.position.y += vel.y
+                        vel.x *= drag
+                        vel.y *= drag
+                    }
                     this.radius += speed
                     this.count++
                     if (this.count > this.end) {
                         reflectCount--
                         if (reflectCount > 0) { //toggle shrink or grow states
                             speed *= -1
+                            if (vel) {
+                                vel.x *= -1
+                                vel.y *= -1
+                            }
                             this.count = 2
                         } else {
                             simulation.removeEphemera(this)
@@ -5351,7 +5412,130 @@ const b = {
                 ctx.lineWidth = 2
                 ctx.stroke()
             },
-        })
+        }
+        if (vel) {
+            wave.flipVertical = function () {
+                vel.y *= -1
+            }
+        }
+        simulation.ephemera.push(wave)
+    },
+    grenadeWave(where, radiusScale = 1, dmgScale = 1) { //one isotropic wave scaled by grenade explosive tech
+        const radius = tech.explosiveRadius * (tech.isSmallExplosion ? 0.7 : 1) * Math.sqrt(tech.bulletsLastLonger)
+        const dmg = dmgScale * tech.explosiveRadius * (tech.isSmallExplosion ? 1.7 : 1)
+        b.isoWave360Solo(
+            { x: where.x, y: where.y },
+            28 * radiusScale * radius,
+            tech.waveBeamSpeed,
+            tech.isStun ? 30 : 0,
+            dmg
+        )
+    },
+    wavePacket(where, velocity, fuse, waveEnd, waveDmg, frictionAir = 0.055, gravity = 0.0003, armDelay = 0, stunCycles = 0, phononAngle = null) {
+        const me = bullet.length;
+        bullet[me] = Bodies.circle(where.x, where.y, 5, b.fireAttributes(phononAngle ?? 0, false));
+        Matter.Body.setDensity(bullet[me], 0.0002);
+        Matter.Body.setVelocity(bullet[me], velocity);
+        bullet[me].restitution = 0.8;
+        bullet[me].friction = 0.05;
+        bullet[me].frictionAir = frictionAir;
+        bullet[me].minDmgSpeed = 0;
+        bullet[me].endCycle = simulation.cycle + fuse;
+        const armCycle = simulation.cycle + armDelay;
+        bullet[me].beforeDmg = function () {
+            if (simulation.cycle >= armCycle) this.endCycle = 0; //pop immediately on mob contact once armed
+        };
+        bullet[me].onEnd = function () {
+            if (phononAngle !== null) {
+                const a = this.angle; //tracks b.flipVertical() automatically since inertia is Infinity
+                const origin = { x: this.position.x - 50 * Math.cos(a), y: this.position.y - 50 * Math.sin(a) };
+                b.phononWaveSolo(origin, a, waveEnd, 1.7, 0.32 * tech.wavePacketDamage, waveDmg);
+            } else {
+                b.isoWave360Solo(
+                    { x: this.position.x, y: this.position.y },
+                    waveEnd,
+                    tech.waveBeamSpeed,
+                    stunCycles,
+                    waveDmg,
+                    { x: this.velocity.x * 0.4, y: this.velocity.y * 0.4 }
+                );
+            }
+        };
+        bullet[me].do = function () {
+            if (gravity) this.force.y += this.mass * gravity;
+            const remaining = this.endCycle - simulation.cycle;
+            if (remaining > 0 && remaining <= 6) {
+                ctx.beginPath();
+                ctx.arc(this.position.x, this.position.y, 5 + remaining * 2, 0, 2 * Math.PI);
+                ctx.strokeStyle = "rgba(0, 20, 20, 0.35)";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+        };
+        Composite.add(engine.world, bullet[me]);
+    },
+    wavePacketBurst(where, explodeRad = 300, isChain = false) {
+        const size = explodeRad / 300;
+        const radiusScale = tech.explosiveRadius * (tech.isSmallExplosion ? 0.7 : 1);
+        const dmgScale = tech.explosiveRadius * (tech.isSmallExplosion ? 1.7 : 1);
+        const scatterScale = (tech.isSmallExplosion ? 0.75 : 1) * Math.min(1.25, Math.sqrt(size));
+        const stunCycles = tech.isStun ? 30 : 0;
+        const baseCount = isChain ? 6 : 11;
+        const count = Math.max(4, Math.round(baseCount * Math.sqrt(Math.min(1, size))));
+        const waveEnd = 28 * size * radiusScale * Math.sqrt(tech.bulletsLastLonger);
+        const waveDmg = 0.3 * size * dmgScale;
+        const baseAngle = 2 * Math.PI * Math.random();
+        for (let i = 0; i < count; i++) {
+            const angle = baseAngle + (2 * Math.PI * i) / count + 0.25 * (Math.random() - 0.5);
+            const speed = (14 + 10 * Math.random()) * scatterScale;
+            const fuse = Math.floor(4 + 18 * Math.random()); //4-22 cycle wide staggered burst
+            b.wavePacket(
+                { x: where.x + 8 * Math.cos(angle), y: where.y + 8 * Math.sin(angle) },
+                { x: speed * Math.cos(angle), y: speed * Math.sin(angle) - 3 },
+                fuse,
+                waveEnd,
+                waveDmg,
+                0.05,
+                0.001,
+                4, //arm delay so packets scatter before popping on mob contact
+                stunCycles
+            );
+        }
+    },
+    chainWaveBlocks(where, explodeRad) { //chain reaction: blocks caught in a wave-packet grenade burst scatter their own packets
+        const chainRadius = explodeRad * tech.explosiveRadius * (tech.isSmallExplosion ? 0.7 : 1);
+        const chainRadiusSq = chainRadius * chainRadius;
+        for (let i = body.length - 1; i > -1; i--) {
+            const who = body[i];
+            if (!who.isNotHoldable && !who.isStatic && !who.isInvulnerable && !who.isImmutable && !b.isMineBlock(who)) {
+                const dx = where.x - who.position.x;
+                const dy = where.y - who.position.y;
+                if (dx * dx + dy * dy < chainRadiusSq) {
+                    if (who === m.holdingTarget) m.drop();
+                    const blockRad = 20 + 300 * Math.pow(who.mass, 0.25);
+                    const pos = { x: who.position.x, y: who.position.y };
+                    const onLevel = level.onLevel;
+                    Matter.Composite.remove(engine.world, who);
+                    body.splice(i, 1);
+                    let delay = 15 + Math.floor(18 * Math.random());
+                    simulation.ephemera.push({
+                        name: "wave",
+                        isProjectile: true,
+                        position: pos,
+                        do() {
+                            if (m.isTimeDilated) return;
+                            if (onLevel !== level.onLevel) {
+                                simulation.removeEphemera(this);
+                            } else if (--delay < 0) {
+                                simulation.removeEphemera(this);
+                                b.wavePacketBurst(this.position, blockRad, true);
+                                b.chainWaveBlocks(this.position, blockRad);
+                            }
+                        }
+                    });
+                }
+            }
+        }
     },
     iceIX(speed = 0, dir = m.angle + Math.PI * 2 * Math.random(), where = {
         x: m.pos.x + 30 * Math.cos(m.angle),
@@ -7528,8 +7712,14 @@ const b = {
     // ********************************         Bots        *********************************************
     // **************************************************************************************************
     // **************************************************************************************************
-    totalBots() {
-        return tech.dynamoBotCount + tech.foamBotCount + tech.soundBotCount + tech.nailBotCount + tech.laserBotCount + tech.boomBotCount + tech.orbitBotCount + tech.plasmaBotCount + tech.missileBotCount
+    totalBots(tempWeight = 0) {
+        let total = tech.dynamoBotCount + tech.foamBotCount + tech.soundBotCount + tech.nailBotCount + tech.laserBotCount + tech.boomBotCount + tech.orbitBotCount + tech.plasmaBotCount + tech.missileBotCount
+        if (tempWeight) {
+            for (let i = 0; i < bullet.length; i++) {
+                if (bullet[i].botType && bullet[i].endCycle !== Infinity && bullet[i].endCycle > simulation.cycle) total += tempWeight
+            }
+        }
+        return total
     },
     hasBotUpgrade() {
         return tech.isNailBotUpgrade + tech.isFoamBotUpgrade + tech.isBoomBotUpgrade + tech.isLaserBotUpgrade + tech.isOrbitBotUpgrade + tech.isDynamoBotUpgrade + tech.isSoundBotUpgrade
@@ -9317,6 +9507,41 @@ const b = {
                                     this.endCycle = 0
                                 }
                             }
+                        }
+                    } else if (tech.isWavePacket) {
+                        const isCrouch = m.crouch;
+                        const spread = (isCrouch ? 0.22 : 0.65) * tech.riflingSpread;
+                        const number = Math.max(1, Math.round((isCrouch ? 7 : 10) * tech.rifling));
+                        const where = {
+                            x: m.pos.x + 30 * Math.cos(m.angle),
+                            y: m.pos.y + 30 * Math.sin(m.angle)
+                        };
+                        const speedScale = Math.pow(tech.rifling, -0.35);
+                        const waveEnd = (isCrouch ? 50 : 28) * Math.sqrt(tech.bulletsLastLonger);
+                        const waveDmg = (isCrouch ? 4.2 : 0.45) * (tech.isShotgunReversed ? 1.5 : 1) / Math.sqrt(Math.min(1, tech.rifling));
+                        const frictionAir = isCrouch ? 0.035 : 0.08;
+                        for (let i = 0; i < number; i++) {
+                            const angle = m.angle + spread * (Math.random() - 0.5);
+                            const speed = (isCrouch ? (44 + 14 * Math.random()) : (42 + 16 * Math.random())) * speedScale;
+                            const fuse = isCrouch
+                                ? Math.floor((30 * (i + Math.random())) / number) //0-30 cycle wide staggered flight (~50-960px) before forward phonon waves
+                                : Math.floor(4 + (18 * (i + Math.random())) / number); //4-22 cycle wide staggered burst
+                            const phononAngle = isCrouch ? angle + 0.25 * (Math.random() - 0.5) : null;
+                            b.wavePacket(
+                                where,
+                                {
+                                    x: 0.35 * player.velocity.x + speed * Math.cos(angle),
+                                    y: 0.35 * player.velocity.y + speed * Math.sin(angle)
+                                },
+                                fuse,
+                                waveEnd,
+                                waveDmg,
+                                frictionAir,
+                                0.0003,
+                                0,
+                                0,
+                                phononAngle
+                            );
                         }
                     } else if (tech.isNeedles) {
                         const spread = (m.crouch ? 0.03 : 0.05) * tech.riflingSpread

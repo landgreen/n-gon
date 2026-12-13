@@ -742,16 +742,15 @@ Object.assign(autopilot, { //autopilot starts as the stand in from js/autopilot-
     stuckAfter: 150, //cycles without getting anywhere before it tries something else
     settingDefaults: null, //every setting's starting value, from setup()
     isSettingsOpen: false, //the settings in the pause menu are folded away until opened, and stay how they were left
-    settingList: [ //{ key, text } a checkbox, { group } a heading
-        { group: "what it does" },
-        { key: "choose", text: "chooses" }, //tech.isAutopilotChoose, its text is in settingsHTML()
-        { key: "hunt", text: "goes for other power ups and mobs" },
-        { key: "isCarryBlocks", text: "carries blocks to buttons" },
-        { key: "isExplore", text: "explores when there's no way" },
-        { key: "isSmoothCombat", text: "keeps moving while it shoots" },
-        { key: "isDrawPath", text: "draws its path" },
-        { key: "isStuckView", text: "shows why it's stuck" },
-        { key: "isTalking", text: "says what it's doing" },
+    settingList: [ //{ key, label, text } a true/false toggle, { group } a comment heading
+        { key: "choose", label: "choose", text: "n-gon chooses tech, field, and gun for you" }, //tech.isAutopilotChoose
+        { key: "hunt", label: "hunt", text: "goes for other power ups and mobs" },
+        { key: "isCarryBlocks", label: "carryBlocks", text: "carries blocks to buttons" },
+        { key: "isExplore", label: "explore", text: "explores when there's no way" },
+        { key: "isSmoothCombat", label: "smoothCombat", text: "keeps moving while it shoots" },
+        { key: "isDrawPath", label: "drawPath", text: "draws its path" },
+        { key: "isStuckView", label: "stuckView", text: "shows why it's stuck" },
+        { key: "isTalking", label: "talking", text: "says what it's doing" },
     ],
     getSetting(key) {
         if (key === "choose") return !!tech.isAutopilotChoose
@@ -766,19 +765,33 @@ Object.assign(autopilot, { //autopilot starts as the stand in from js/autopilot-
         else autopilot[key] = !!value
         if (autopilot.isOn) autopilot.isPlanDirty = true
     },
+    toggleSetting(key, button) {
+        if (!simulation.paused || simulation.isChoosing) return
+        const next = !autopilot.getSetting(key)
+        autopilot.setSetting(key, next)
+        if (button) {
+            button.classList.toggle("is-on", next)
+            button.setAttribute("aria-pressed", String(next))
+            button.textContent = next ? "true" : "false"
+        }
+    },
     resetSettings() {
         if (!simulation.paused || simulation.isChoosing) return
         for (const key in autopilot.settingDefaults) autopilot.setSetting(key, autopilot.settingDefaults[key])
         build.generatePauseRight()
     },
-    settingsHTML() { //a checkbox for every setting, folded away in a details menu
-        let html = `<details class="autopilot-settings-details" onclick="event.stopPropagation()" ontoggle="autopilot.isSettingsOpen = this.open" ${autopilot.isSettingsOpen ? "open" : ""}><summary>settings</summary><div class="autopilot-settings">`
+    settingsHTML() { //a true/false toggle for every setting, folded away in a details menu
+        let html = `<details class="autopilot-settings-details" onclick="event.stopPropagation()" ontoggle="autopilot.isSettingsOpen = this.open" ${autopilot.isSettingsOpen ? "open" : ""}><summary>settings</summary><div class="autopilot-settings settings-code-drawer"><div class="le-code"><span class="color-symbol">{</span>`
         for (const s of autopilot.settingList) {
-            const text = s.key === "choose" ? `<strong>n-gon</strong> <strong class='color-choice' data-help='choice'><span>ch</span><span>oo</span><span>ses</span></strong> ${powerUps.orb.tech()} ${powerUps.orb.field()} ${powerUps.orb.gun()} for you` : s.text
-            if (s.group) html += `<div class="autopilot-settings-group">${s.group}</div>`
-            else html += `<label><input type="checkbox" onchange="autopilot.setSetting('${s.key}', this.checked)" ${autopilot.getSetting(s.key) ? "checked" : ""}> ${text}</label>`
+            if (s.group) {
+                html += `<div class="le-prop le-comment">// ${s.group}</div>`
+            } else {
+                const isOn = !!autopilot.getSetting(s.key)
+                const tip = s.text.replace(/"/g, "&quot;")
+                html += `<div class="le-prop"><span class="color-var" title="${tip}">${s.label || s.key}</span><span class="color-symbol">:</span> <button type="button" class="le-code-bool${isOn ? " is-on" : ""}" onclick="autopilot.toggleSetting('${s.key}', this); this.blur()" aria-pressed="${isOn}" title="click to toggle">${isOn ? "true" : "false"}</button><span class="color-symbol">,</span></div>`
+            }
         }
-        return html + `<button type="button" class="autopilot-settings-reset" onclick="autopilot.resetSettings()">defaults</button></div></details>`
+        return html + `<div class="le-prop"><button type="button" class="le-code-call" onclick="autopilot.resetSettings(); this.blur()" title="reset autopilot settings to defaults">defaults()</button><span class="color-symbol">,</span></div><span class="color-symbol">}</span></div></div></details>`
     },
     //*********************************************************************
     // the stuck view, why it isn't getting anywhere, drawn while it's stuck when the setting is on

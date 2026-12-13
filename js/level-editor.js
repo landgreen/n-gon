@@ -19,6 +19,7 @@ Object.assign(levelEditor, {
     isTimeFrozen: false, //applyTimeScale() froze it, so it knows to wake everything
     debugDraw: new Set(), //simulation menu's draw toggles, like "wireframe" and "bounds"
     grid: 25, //snap size, hold alt to place freely
+    rotateDegrees: 90, //default angle for the inspector's rotate(90) call, updated as you type
     isGridShown: true,
     isSmartSnap: true, //edges and middles snap to other elements' edges and middles, the status bar's snap button, remembered
     snapReach: 8, //screen pixels, how close an edge has to be to snap
@@ -42,9 +43,9 @@ Object.assign(levelEditor, {
     savedAutopilot: null, //the on and draft settings to restore after using the full test button
     vertex: null, //{ id, active, error } while editing a map or block's vertices, active is the clicked vertex, error is why typed vertices didn't work
     pathDraw: null, //{ points, handles, forId, forKey } while drawing a path, see the drawPath command, forId is the element whose ref prop forKey gets the path when it's done (drawRef)
-    hiddenTypes: new Set(), //the explorer's hide, hidden elements aren't built while editing, tests show them
+    hiddenGroups: new Set(), //the explorer's hide, hidden elements aren't built while editing, tests show them
     hiddenIds: new Set(),
-    lockedTypes: new Set(), //the explorer's lock, the mouse goes through locked elements, the explorer still selects them
+    lockedGroups: new Set(), //the explorer's lock, the mouse goes through locked elements, the explorer still selects them
     lockedIds: new Set(),
     problems: new Map(), //element id: the analysis lines about it, outlined in the level
     isAnalysisShown: false, //the inspector shows the analysis, see inspectAnalysis()
@@ -76,7 +77,7 @@ Object.assign(levelEditor, {
     inspectedRows: "", //which props it shows, see shownRows()
     nameError: "", //why the last name typed wasn't used, shown under the level's properties
     exploreSearch: "", //the explorer's search box
-    exploreLimits: {}, //type: how many the explorer lists, 100 to start, show more adds 100
+    exploreLimits: {}, //group: how many the explorer lists, 100 to start, show more adds 100
     addTab: "", //which of the add menu's lists is open, one at a time, "" is none, see addLists()
     recentAdds: [], //the add args in the row above the list buttons, picked from the lists, empty is the defaults, see recentAddSlots()
     recentAddNext: 0, //which slot of that row the next new pick replaces
@@ -97,6 +98,7 @@ Object.assign(levelEditor, {
             }
         }
         if (simulation.isStartingGame || levelEditor.isActive) return
+        build.syncEditorThemeColors()
         const recent = levelData.store.getRecent()
         const data = recent || levelData.blank(levelData.freeName("untitled"))
         levelData.store.save(data)
@@ -146,6 +148,7 @@ Object.assign(levelEditor, {
         levelEditor.whole = null
         levelEditor.codeEditing = null //a code draft belongs to the level it was opened in, switching levels closes it
         levelEditor.run("closeCode")
+        levelEditor.closeSeedInspector(false)
         levelEditor.codeDraft = null
         levelEditor.hiddenIds.clear() //ids are only the same within a level
         levelData.forced.clear()
@@ -235,6 +238,7 @@ Object.assign(levelEditor, {
         levelEditor.restoreLoadout()
         levelEditor.restoreAutopilot()
         levelEditor.run("closeCode")
+        levelEditor.closeSeedInspector()
         levelEditor.flush()
         clearTimeout(levelEditor.problemTimer)
         levelEditor.setCamera(false, false)
@@ -567,6 +571,7 @@ Object.assign(levelEditor, {
     },
     setData(data) { //switch to another level
         levelEditor.run("closeCode") //finish editing the outgoing level before saving it
+        levelEditor.closeSeedInspector()
         levelEditor.flush()
         const isNew = !levelData.store.has(data.name)
         levelData.store.save(data)
@@ -714,6 +719,7 @@ Object.assign(levelEditor, {
         if (!isKeepingHistory) levelEditor.isHistoryOpen = false //and the history, restoring a version keeps it
         levelEditor.selection = ids
         if (levelEditor.vertex && !(ids.length === 1 && ids[0] === levelEditor.vertex.id)) levelEditor.vertex = null //selecting something else ends vertex editing
+        if (levelEditor.picking && !(ids.length === 1 && ids[0] === levelEditor.picking.id)) levelEditor.picking = null
         levelEditor.renderRight()
     },
     selectedParts() { //what's selected that's in the level, not code, flip, align, and draw order skip code
@@ -729,14 +735,14 @@ Object.assign(levelEditor, {
         return !levelEditor.isSingleton(el) && !levelElements.isCode(el)
     },
     isLocked(el) { //the explorer's lock, the mouse goes through it
-        return levelEditor.lockedTypes.has(el.type) || levelEditor.lockedIds.has(el.id)
+        return levelEditor.lockedGroups.has(levelEditor.explorerGroup(el)) || levelEditor.lockedIds.has(el.id)
     },
     isHideable(el) { //not the spawn and exit, the level needs them, or code, code after it could need it
         const type = levelElements.types[el.type]
         return !!type && type.group !== "core" && !type.isCode
     },
     isHidden(el) { //the explorer's hide, not built while editing
-        return levelEditor.isHideable(el) && (levelEditor.hiddenTypes.has(el.type) || levelEditor.hiddenIds.has(el.id))
+        return levelEditor.isHideable(el) && (levelEditor.hiddenGroups.has(levelEditor.explorerGroup(el)) || levelEditor.hiddenIds.has(el.id))
     },
     runAnalysis() { //with what the editor measures while the level runs, and what the explorer hides
         return levelAnalysis.run(levelEditor.data, { isLive: true, hidden: levelEditor.data.elements.filter(levelEditor.isHidden) })
@@ -996,6 +1002,11 @@ Object.assign(levelEditor, {
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur() //finishes typing in the inspector
         const point = levelEditor.mouse()
         if (levelEditor.pathDraw) return levelEditor.pathClick(point, event.button)
+        if (levelEditor.picking?.isSpot) { //placing boss spots, a left click adds one, a right click stops
+            if (event.button === 0) return levelEditor.placeBossSpot(point)
+            levelEditor.picking = null
+            return levelEditor.renderRight()
+        }
         if (levelEditor.picking) return levelEditor.pick(levelEditor.elementAt(point, !levelEditor.picking.isLink))
         const isDraw = event.button === 2 || event.ctrlKey //the right button or ctrl drag draws, for a trackpad, a click without dragging selects
         const drag = { button: event.button, isDraw, start: point, screen: { x: simulation.mouse.x, y: simulation.mouse.y }, before: JSON.stringify(levelEditor.data) }
@@ -1231,6 +1242,19 @@ Object.assign(levelEditor, {
             return [el.id]
         })
     },
+    placeBossSpot(point) { //click on the canvas in place() mode, snaps to grid (alt frees) and stays in place mode for more spots
+        const el = levelEditor.picking && levelData.find(levelEditor.data, levelEditor.picking.id)
+        if (!el || !Array.isArray(el.spots)) {
+            levelEditor.picking = null
+            return levelEditor.renderRight()
+        }
+        const p = levelEditor.snapPoint(point)
+        levelEditor.edit(`${levelEditor.describe([el])} add spot ${levelEditor.formatValue(p.x)}, ${levelEditor.formatValue(p.y)}`, () => {
+            el.spots.push([p.x, p.y])
+            return [el.id]
+        })
+        levelEditor.renderRight()
+    },
     pick(el) {
         const picking = levelEditor.picking
         const isPickable = levelEditor.canPick(el)
@@ -1453,6 +1477,7 @@ Object.assign(levelEditor, {
         panels: { //hide the panels to see the level like a player does
             label: "hide or show the editor panels", keys: ["tab"], run() {
                 levelEditor.isPanelsHidden = !levelEditor.isPanelsHidden
+                if (levelEditor.isPanelsHidden) levelEditor.closeSeedInspector()
                 levelEditor.updatePanels()
             },
         },
@@ -1569,8 +1594,8 @@ Object.assign(levelEditor, {
                 levelEditor.renderLeft()
             },
         },
-        test: { //start restarts the level at the spawn with blocks back in place, and mobs and power ups if the box is checked, stop restarts it without them
-            label: "quick test: back to the entrance with blocks where they started, mobs and power ups if checked, again to stop", run() {
+        test: { //start restarts the level at the spawn with blocks back in place, and mobs and power ups if mobs is on, stop restarts it without them
+            label: "quick test: back to the entrance with blocks where they started, mobs and power ups if mobs is on, again to stop", run() {
                 levelEditor.isTesting = !levelEditor.isTesting || levelEditor.isFullTest
                 if (levelEditor.isFullTest) return levelEditor.stopFullTest()
                 levelEditor.renderLeft()
@@ -1579,15 +1604,11 @@ Object.assign(levelEditor, {
         },
         seedInspector: { //pure forecast of what a seed gives this map, see levelEditor.seedForecast()
             label: "seed inspector: preview what a seed gives this map in tests and training runs, its mobs, boss, and starting gun, and the gun, field, and tech choices", run(seedText) {
+                if ((seedText === undefined || seedText === null || seedText === "") && typeof seedRng !== "undefined" && seedRng.isInspectorOpen()) {
+                    seedRng.closeInspector()
+                    return
+                }
                 levelEditor.openSeedInspector(seedText)
-            },
-        },
-        seedAction: { //the seed inspector's generate and clear buttons
-            label: "seed", run(action) {
-                const input = document.querySelector("#level-editor-code #le-seed-inspect-input")
-                if (!input) return
-                input.value = action === "generate" ? seedRng.generateSeed() : ""
-                input.dispatchEvent(new Event("change"))
             },
         },
         fullTest: { //the export JS, everything a run would do
@@ -1598,7 +1619,8 @@ Object.assign(levelEditor, {
                     if (error) return levelEditor.showCodeError(error)
                     levelEditor.clearCodeError()
                 }
-                levelEditor.run("closeCode") //commits any pending seed edit and prevents a hidden panel from swallowing Escape
+                levelEditor.run("closeCode") //prevents a hidden panel from swallowing Escape
+                levelEditor.closeSeedInspector() //commits any pending seed edit and closes the popover before Escape stops fullTest
                 levelEditor.setCamera(false, false) //a run has a player
                 levelEditor.isFullTest = true
                 levelEditor.isPanelsHidden = true //see the level like a player, tab shows them, stopping shows them again
@@ -1616,6 +1638,7 @@ Object.assign(levelEditor, {
         deselect: {
             label: "deselect", keys: ["escape"], run() {
                 levelEditor.drag = null
+                if (typeof seedRng !== "undefined" && seedRng.isInspectorOpen()) return seedRng.closeInspector() //esc closes the seed popover first
                 const code = document.getElementById("level-editor-code")
                 if (code?.classList?.contains?.("le-open")) return levelEditor.run("closeCode") //esc closes the modal panel first
                 if (levelEditor.isHistoryOpen) return levelEditor.run("history", false) //then the history
@@ -1707,7 +1730,8 @@ Object.assign(levelEditor, {
             label: "rotate clockwise, shift for counterclockwise", run(degrees) {
                 const elements = levelEditor.selectedParts()
                 if (!elements.length || !elements.some(levelElements.isRotatable)) return
-                const turn = Number(degrees) || 90
+                const turn = degrees === undefined || degrees === "" ? levelEditor.rotateDegrees : Number(degrees)
+                if (!Number.isFinite(turn) || !turn) return
                 let center
                 if (elements.length === 1) {
                     center = levelElements.pivot(elements[0])
@@ -1960,7 +1984,7 @@ Object.assign(levelEditor, {
         veto: { //a veto list's pick or a crossed out name, "mobVeto:slasher" is the level's mob veto, "veto:hydraBoss" the selected boss's
             label: "crosses it out, or brings it back", run(arg) {
                 const [key, name] = arg.split(":")
-                const isLevel = levelElements.level.props.some(prop => prop.key === key)
+                const isLevel = levelElements.level.props.some(prop => prop.key === key && prop.kind === "veto")
                 const owner = isLevel ? levelEditor.data : levelEditor.selected().length === 1 ? levelEditor.selected()[0] : null
                 const prop = levelEditor.findProp(key, owner)
                 if (!prop || prop.kind !== "veto") return
@@ -1968,6 +1992,49 @@ Object.assign(levelEditor, {
                 if (isVetoing && levelElements.vetoBlocks(prop, owner[key], name)) return levelEditor.renderRight()
                 levelEditor.edit(`${isLevel ? "level" : levelEditor.describe([owner])}.${key} ${isVetoing ? "+" : "-"} ${name}`, () => {
                     owner[key] = isVetoing ? [...owner[key], name] : owner[key].filter(other => other !== name)
+                    return isLevel ? [] : [owner.id]
+                })
+                levelEditor.renderRight()
+            },
+        },
+        spawnPool: { //a pool list's pick or chip, like "name:starter", "name:tier:tier 1", or "name:clear" on a mob nest
+            label: "adds or removes a possible spawn", run(arg) {
+                const split = arg.indexOf(":")
+                if (split === -1) return
+                const key = arg.slice(0, split)
+                const value = arg.slice(split + 1)
+                const isLevel = levelElements.level.props.some(prop => prop.key === key && prop.kind === "pool")
+                const owner = isLevel ? levelEditor.data : levelEditor.selected().length === 1 ? levelEditor.selected()[0] : null
+                const prop = levelEditor.findProp(key, owner)
+                if (!prop || prop.kind !== "pool") return
+                const who = isLevel ? "level" : levelEditor.describe([owner])
+                if (value === "clear") {
+                    if (!owner[key].length) return levelEditor.renderRight()
+                    levelEditor.edit(`${who}.${key} = ${prop.empty || "random"}`, () => {
+                        owner[key] = []
+                        return isLevel ? [] : [owner.id]
+                    })
+                    return levelEditor.renderRight()
+                }
+                if (value.startsWith("tier:")) {
+                    const tierLabel = value.slice(5)
+                    const tier = prop.tiers().find(([label]) => label === tierLabel)
+                    if (!tier) return levelEditor.renderRight()
+                    const tierNames = tier[1]
+                    const allIn = tierNames.every(name => owner[key].includes(name))
+                    levelEditor.edit(`${who}.${key} ${allIn ? "-" : "+"} ${tierLabel}`, () => {
+                        owner[key] = allIn
+                            ? owner[key].filter(name => !tierNames.includes(name))
+                            : [...owner[key], ...tierNames.filter(name => !owner[key].includes(name))]
+                        return isLevel ? [] : [owner.id]
+                    })
+                    return levelEditor.renderRight()
+                }
+                const allowed = prop.tiers().some(([, names]) => names.includes(value))
+                if (!allowed && !owner[key].includes(value)) return levelEditor.renderRight()
+                const isAdding = !owner[key].includes(value)
+                levelEditor.edit(`${who}.${key} ${isAdding ? "+" : "-"} ${value}`, () => {
+                    owner[key] = isAdding ? [...owner[key], value] : owner[key].filter(other => other !== value)
                     return isLevel ? [] : [owner.id]
                 })
                 levelEditor.renderRight()
@@ -1997,16 +2064,19 @@ Object.assign(levelEditor, {
         preset: { //a common shape from levelElements.presets, as map, or block when the right button draws blocks, in the middle of the view, or drag it onto the level
             label: "shape", run: name => levelEditor.place(levelEditor.creation("preset", name)),
         },
-        addSpot: { //another place the selected boss could spawn, drag it where it goes
-            label: "another place it could spawn", run() {
+        placeSpot: { //click anywhere on the map to place alternate boss spawn spots, esc or right click stops
+            label: "click on the map to place boss spots, esc or right click stops", run() {
                 const el = levelEditor.selected()[0]
-                if (!el || !Array.isArray(el.spots)) return
-                const last = el.spots.length ? el.spots[el.spots.length - 1] : [el.x, el.y]
-                const spot = [last[0] + 300, last[1]]
-                levelEditor.edit(`${levelEditor.describe([el])} add spot ${levelEditor.formatValue(spot[0])}, ${levelEditor.formatValue(spot[1])}`, () => {
-                    el.spots.push(spot)
-                    return [el.id]
-                })
+                levelEditor.picking = levelEditor.picking?.isSpot ? null : (el && Array.isArray(el.spots) ? { id: el.id, isSpot: true } : null)
+                levelEditor.renderRight()
+            },
+        },
+        focusSpot: { //pan the camera to one of the selected boss's extra spots
+            label: "go to this spot", run(index) {
+                const el = levelEditor.selected()[0]
+                const spot = el && Array.isArray(el.spots) && el.spots[Number(index)]
+                if (!spot) return
+                levelEditor.pan = { x: spot[0] - m.pos.x, y: spot[1] - m.pos.y }
             },
         },
         removeSpot: {
@@ -2017,6 +2087,7 @@ Object.assign(levelEditor, {
                     el.spots.splice(Number(index), 1)
                     return [el.id]
                 })
+                levelEditor.renderRight()
             },
         },
         blockForce: { //a force on the selected blocks or constrained buzzsaws, its settings show in the info box, off keeps them for next time
@@ -2117,6 +2188,7 @@ Object.assign(levelEditor, {
                     levelElements.tidyLinks(el)
                     return [el.id]
                 })
+                levelEditor.renderRight()
             },
         },
         //explorer
@@ -2129,23 +2201,23 @@ Object.assign(levelEditor, {
                 levelEditor.select([el.id])
             },
         },
-        hide: { //"type:map" or "id:12", hidden elements aren't built while editing
+        hide: { //"group:map" or "id:12", hidden elements aren't built while editing
             label: "hide while editing, tests show it", run(arg) {
-                const ids = levelEditor.toggleView(levelEditor.hiddenTypes, levelEditor.hiddenIds, arg)
+                const ids = levelEditor.toggleView(levelEditor.hiddenGroups, levelEditor.hiddenIds, arg)
                 levelEditor.select(levelEditor.selection.filter(id => !levelEditor.isHidden(levelData.find(levelEditor.data, id))))
                 if (!levelEditor.isTesting && !levelEditor.isFullTest) levelEditor.refresh(ids)
                 levelEditor.countProblems() //the analysis notes hidden elements
             },
         },
-        lock: { //"type:map" or "id:12", the mouse goes through locked elements
+        lock: { //"group:map" or "id:12", the mouse goes through locked elements
             label: "the mouse goes through it, the explorer still selects it", run(arg) {
-                levelEditor.toggleView(levelEditor.lockedTypes, levelEditor.lockedIds, arg)
+                levelEditor.toggleView(levelEditor.lockedGroups, levelEditor.lockedIds, arg)
                 levelEditor.select(levelEditor.selection.filter(id => !levelEditor.isLocked(levelData.find(levelEditor.data, id))))
             },
         },
-        exploreMore: { //a type with more than 100 elements shows 100 more each click
-            label: "show more", run(typeName) {
-                levelEditor.exploreLimits[typeName] = (levelEditor.exploreLimits[typeName] || 100) + 100
+        exploreMore: { //a group with more than 100 elements shows 100 more each click
+            label: "show more", run(groupId) {
+                levelEditor.exploreLimits[groupId] = (levelEditor.exploreLimits[groupId] || 100) + 100
                 levelEditor.renderExplorer()
             },
         },
@@ -2253,11 +2325,6 @@ Object.assign(levelEditor, {
         closeCode: {
             label: "close", run() {
                 const panel = document.getElementById("level-editor-code")
-                if (panel.classList?.contains?.("le-seed-panel")) {
-                    const input = panel.querySelector?.("#le-seed-inspect-input")
-                    input?.blur() //a pending edit commits through the input's change handler
-                    panel.classList.remove("le-seed-panel")
-                }
                 levelEditor.keepCodeDraft()
                 levelEditor.whole = null
                 levelEditor.codeEditing = null
@@ -2387,6 +2454,7 @@ Object.assign(levelEditor, {
                 if (changes.length && !confirm(`delete ${name}?\n\nchanged since it was made:\n${changes.slice(0, 6).join("\n")}${changes.length > 6 ? `\n… ${changes.length - 6} more` : ""}`)) return
                 if (name === levelEditor.data.name) {
                     levelEditor.run("closeCode")
+                    levelEditor.closeSeedInspector(false)
                     clearTimeout(levelEditor.saveTimer)
                     levelEditor.saveTimer = null //switching levels must not save the deleted level again
                 }
@@ -2441,7 +2509,7 @@ Object.assign(levelEditor, {
     keyDown(event) {
         levelEditor.isFree = event.altKey
         levelEditor.isShift = event.shiftKey
-        if (!levelEditor.isActive || simulation.paused || levelEditor.isTyping(event.target)) return
+        if (!levelEditor.isActive || simulation.paused || levelEditor.isTyping(event.target) || event.target.closest?.("#seed-inspector")) return
         const combo = levelEditor.keyCombo(event)
         if (!combo.includes("mod+") && Object.values(input.key).includes(event.code)) return //a key the player set for the game, like jump, stays a game key
         for (const name of Object.keys(levelEditor.commands)) {
@@ -2542,9 +2610,11 @@ Object.assign(levelEditor, {
         if (levelEditor.debugDraw.size) levelEditor.drawDebug()
         const point = levelEditor.mouse()
         const drag = levelEditor.drag
-        const hover = drag || levelEditor.pathDraw || !levelEditor.isMouseOnCanvas ? null : levelEditor.elementAt(point, !!levelEditor.picking && !levelEditor.picking.isLink)
+        const hover = drag || levelEditor.pathDraw || levelEditor.picking?.isSpot || !levelEditor.isMouseOnCanvas ? null : levelEditor.elementAt(point, !!levelEditor.picking && !levelEditor.picking.isLink)
         levelEditor.hoverId = hover ? hover.id : null
-        if (levelEditor.picking) { //what can be picked, and the one under the mouse
+        if (levelEditor.picking?.isSpot) {
+            if (levelEditor.isMouseOnCanvas) levelEditor.drawSpotPreview(point)
+        } else if (levelEditor.picking) { //what can be picked, and the one under the mouse
             for (const el of levelEditor.data.elements) if (levelEditor.canPick(el)) levelEditor.outline(el, levelEditor.colors.pick, el === hover ? 3 : 1.5, el === hover ? [] : [6, 4])
         }
         if (levelEditor.isGridShown) levelEditor.drawGrid()
@@ -2860,6 +2930,38 @@ Object.assign(levelEditor, {
             y += levelEditor.px(16)
         })
     },
+    drawSpotPreview(point) { //dashed boss circle + connector following the cursor while placing spots
+        const el = levelData.find(levelEditor.data, levelEditor.picking.id)
+        if (!el || !Array.isArray(el.spots)) return
+        const p = levelEditor.snapPoint(point)
+        const radius = el.type === "secondaryBoss" ? 85 : 80
+        const label = levelElements.nameOf(el.type)
+        ctx.save()
+        ctx.setLineDash([12, 8])
+        ctx.beginPath()
+        ctx.moveTo(el.x, el.y)
+        ctx.lineTo(p.x, p.y)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = "rgba(160,0,60,0.55)"
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, radius, 0, 2 * Math.PI)
+        ctx.fillStyle = "rgba(200,0,60,0.12)"
+        ctx.fill()
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.font = `${el.type === "secondaryBoss" ? 27 : 32}px monospace`
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.fillStyle = "rgba(0,0,0,0.65)"
+        ctx.fillText(`${label} ${el.spots.length + 2}`, p.x, p.y)
+        ctx.font = `${levelEditor.px(12)}px monospace`
+        ctx.textAlign = "left"
+        ctx.textBaseline = "alphabetic"
+        ctx.fillStyle = "rgba(0,0,0,0.7)"
+        ctx.fillText(`${levelEditor.formatValue(p.x)}, ${levelEditor.formatValue(p.y)} · click to place, esc to stop`, p.x + levelEditor.px(14), p.y - levelEditor.px(10))
+        ctx.restore()
+    },
     drawGrid() {
         let step = levelEditor.grid
         while (step * simulation.zoom < 10) step *= 4 //lines at least 10 pixels apart
@@ -3026,7 +3128,7 @@ Object.assign(levelEditor, {
                 //<div class="le-grid le-two le-run le-flush-x">${levelEditor.button("test", levelEditor.isTesting ? `${stop} stop` : `${play} quick test`, "", levelEditor.isTesting)}${levelEditor.button("fullTest", isExport ? `${stop} stop` : `${play} full test`, "", isExport)}</div>
                 //and guns, after invincible, full test always gives every gun now: ${levelEditor.button("testGuns", "guns", "", levelEditor.isTestGuns, "start full test with every gun and full ammo, changing this restarts the test")}
                 //and mobs, only quick test used it, the last button after guns: ${levelEditor.button("testSpawning", "mobs", "", levelEditor.isTestSpawning || isExport, `quick test spawns mobs and power ups${isExport ? ", full test always does" : ""}`, { disabled: isExport })}
-                return `<div class="le-grid le-two le-test-settings le-flush-x le-flush-top">${levelEditor.button("seedInspector", "seed inspector", "", false, undefined, { className: "le-run" })}${levelEditor.button("fullTest", `<span class="le-run-label">${isExport ? `${stop} stop` : `${play} test`}</span>${levelEditor.keyCap("fullTest")}`, "", isExport, undefined, { className: "le-run" })}</div>
+                return `<div class="le-grid le-two le-test-settings le-flush-x le-flush-top">${levelEditor.button("seedInspector", "seed inspector", "", typeof seedRng !== "undefined" && seedRng.isInspectorOpen(), undefined, { className: "le-run" })}${levelEditor.button("fullTest", `<span class="le-run-label">${isExport ? `${stop} stop` : `${play} test`}</span>${levelEditor.keyCap("fullTest")}`, "", isExport, undefined, { className: "le-run" })}</div>
             ${isExport ? `<div class="le-grid le-one le-flush-x">${levelEditor.button("testAutopilot", "autopilot", "", autopilot.isRequested())}</div>` : ""}
             <div class="le-grid le-time le-flush-x">${levelEditor.button("timeStop", "stop time", "", levelEditor.isTimeStopped, `everything but the player freezes, you can still edit, a speed starts it again${exportNote}`, { disabled: isExport })}${[0.1, 0.5, 1, 2].map(scale => levelEditor.button("timeScale", `${scale}×`, scale, !levelEditor.isTimeStopped && levelEditor.timeScale === scale, `game speed${exportNote}`, { disabled: isExport })).join("")}</div>
             <div class="le-grid le-sixths le-flush-x le-flush-bottom">${levelEditor.button("experiment", "experiment", "", false, levelEditor.loadoutTip(), { className: "le-half" })}${levelEditor.button("invincible", "invincible", "", levelEditor.isInvincible, "the player takes no damage, in test too, the health bars hide", { className: "le-half" })}${levelEditor.debugLayers.map(([name, tip]) => levelEditor.button("debugDraw", name, name, levelEditor.debugDraw.has(name), tip + exportNote, { disabled: isExport, className: "le-third" })).join("")}</div>`
@@ -3037,16 +3139,13 @@ Object.assign(levelEditor, {
             title: "add",
             render: () => { //spots, a boss, and a 2nd boss are all a level needs for mobs, and starting, random, and debris for power ups, they show the power ups they can be
                 const main = { startingPowerUps: ["gun", "tech", "ammo", "heal"], randomPowerUp: ["heal", "ammo"], debris: ["block", "heal", "ammo"] }
-                return `<div class="le-add-part">
+                return `<div class="le-add-box">
                         <div class="le-shapes le-flush-x">${levelElements.presets.map((preset, i) => (i === 6 ? levelEditor.button("drawType", levelEditor.keyCap("drawType"), "", false, levelEditor.tip("drawType"), { className: "le-shape le-draw-type" }) : "") + levelEditor.button("preset", levelEditor.shapeIcon(preset.name), preset.name, false, levelEditor.shapeTip(preset.name), { className: "le-shape" })).join("")}</div>
-                    </div>
-                    <div class="le-add-part">
                         <div class="le-grid le-tall le-flush-x">${["mobSpot", "boss", "secondaryBoss"].map(name => levelEditor.addButton(name, `${levelElements.types[name].label}<br>${levelEditor.mobExamplesHtml(name)}`)).join("")}</div>
-                    </div>
-                    <div class="le-add-part">
                         <div class="le-grid le-tall le-flush-x">${Object.entries(main).map(([name, orbs]) => levelEditor.addButton(name, `${levelElements.types[name].label}<br><span class="le-options">[${orbs.map(levelEditor.orb).join("")}]</span>`)).join("")}</div>
+                        <div class="le-shapes le-draws le-flush-x">${levelEditor.recentAddsHtml()}</div>
                     </div>
-                    <div class="le-add-part" data-add-lists>${levelEditor.addLists()}</div>`
+                    <div class="le-add-box" data-add-lists>${levelEditor.addLists()}</div>`
             },
         },
         {
@@ -3090,7 +3189,7 @@ Object.assign(levelEditor, {
         panel.querySelector('[data-command="applyCode"]').hidden = mode !== "code"
         panel.querySelector('[data-command="codeNext"]').hidden = true //setCodeFocus() shows it
         for (const command of ["importBack", "importNoCode", "importRun"]) panel.querySelector(`[data-command="${command}"]`).hidden = !isConfirm
-        panel.classList.remove("le-seed-panel")
+        levelEditor.closeSeedInspector()
         panel.classList.add("le-open")
         report.scrollTop = 0
         if (isEditable) {
@@ -3103,78 +3202,39 @@ Object.assign(levelEditor, {
         const data = levelEditor.data
         return seedRng.inspectMap(seed, { isTraining: data.isTraining, isEditor: true, mobTier: data.mobTier, loadout: data.loadout, elements: data.elements })
     },
-    refreshSeedInspector() { //keep the open seed inspector in sync when undo/redo, mobTier, training/progression, loadout, or boss spots change
-        const panel = document.getElementById("level-editor-code")
-        if (!panel?.classList?.contains?.("le-open") || !panel.classList.contains("le-seed-panel") || !levelEditor.data) return
-        const input = panel.querySelector?.("#le-seed-inspect-input")
-        const pre = panel.querySelector?.(".le-seed-pre")
-        const textarea = panel.querySelector?.("textarea")
-        if (!input || !pre) return
-        if (document.activeElement !== input) input.value = String(levelEditor.data.seed ?? "")
-        const trimmed = String(input.value ?? "").trim()
-        if (!trimmed) {
-            pre.textContent = "random"
-            pre.classList?.add?.("le-seed-random")
-            if (textarea) textarea.value = "random"
-            return
-        }
-        const updated = levelEditor.seedForecast(trimmed)
-        const nextText = seedRng.formatMapInspect(updated)
-        pre.textContent = nextText
-        pre.classList?.remove?.("le-seed-random")
-        if (textarea) textarea.value = `seed: ${updated.seed}\n\n${nextText}`
+    updateSeedInspectorButton() {
+        const btn = document.querySelector?.('#level-editor-left [data-command="seedInspector"]')
+        if (btn) btn.classList?.toggle?.("le-on", typeof seedRng !== "undefined" && seedRng.isInspectorOpen())
     },
-    openSeedInspector(seedText) { //text popup forecasting a seed without mutating live game state
+    closeSeedInspector(commit = true) {
+        if (typeof seedRng !== "undefined" && seedRng.isInspectorOpen()) seedRng.closeInspector(commit)
+    },
+    refreshSeedInspector() { //keep the open seed inspector in sync when undo/redo, mobTier, training/progression, loadout, or boss spots change
+        if (typeof seedRng !== "undefined") seedRng.refreshInspector?.()
+    },
+    openSeedInspector(seedText) { //shared #seed-inspector popover, scoped to this map's seed and map forecast
         const data = levelEditor.data
-        const initial = String((seedText !== undefined && seedText !== null && seedText !== "" ? seedText : data?.seed) ?? "").trim()
-        const isRandom = !initial
-        const report = isRandom ? null : levelEditor.seedForecast(initial)
-        const text = seedRng.formatMapInspect(report)
-        const copyText = isRandom ? "random" : `seed: ${report.seed}\n\n${text}`
-        const html = `<div class="le-row le-seed-bar">
-                <label class="le-seed-label" for="le-seed-inspect-input">seed</label>
-                <input id="le-seed-inspect-input" class="le-value le-seed-input" type="text" value="${levelEditor.escape(initial)}" placeholder="random" spellcheck="false" autocomplete="off">
-                <span class="le-segment">
-                    ${levelEditor.button("seedAction", "generate", "generate", false, "generate a new random seed for this level")}${levelEditor.button("seedAction", "clear", "clear", false, "clear the level's seed so it starts random")}
-                </span>
-            </div>
-            <pre class="le-seed-pre${isRandom ? " le-seed-random" : ""}">${levelEditor.escape(text)}</pre>`
-        levelEditor.openPanel("seed inspector", copyText, html)
-        const panel = document.getElementById("level-editor-code")
-        panel.classList.add("le-seed-panel")
-        panel.querySelector("[data-code-name]").innerHTML = `seed inspector <span class="le-name-note">- for tests and training runs, not progression runs</span>`
-        const reportEl = panel.querySelector(".le-report")
-        const bar = reportEl.querySelector(".le-seed-bar")
-        const input = bar.querySelector("#le-seed-inspect-input")
-        const pre = reportEl.querySelector(".le-seed-pre")
-        const textarea = panel.querySelector("textarea")
-        const refresh = nextSeed => {
-            const trimmed = String(nextSeed ?? "").trim()
-            if (!trimmed) {
-                pre.textContent = "random"
-                pre.classList.add("le-seed-random")
-                textarea.value = "random"
-                return ""
-            }
-            const updated = levelEditor.seedForecast(trimmed)
-            const nextText = seedRng.formatMapInspect(updated)
-            pre.textContent = nextText
-            pre.classList.remove("le-seed-random")
-            textarea.value = `seed: ${updated.seed}\n\n${nextText}` //so the panel's copy button copies the seed + live forecast
-            return updated.seed
-        }
+        if (!data || typeof seedRng === "undefined") return
+        const initial = String((seedText !== undefined && seedText !== null && seedText !== "" ? seedText : data.seed) ?? "").trim()
         const commit = value => {
             const trimmed = String(value ?? "").trim()
-            if (panel.classList.contains("le-seed-panel") && levelEditor.data && levelEditor.data.seed !== trimmed) {
+            if (levelEditor.data && levelEditor.data.seed !== trimmed) {
                 levelEditor.setLevelProp("seed", trimmed)
             }
         }
-        input.addEventListener("input", () => {
-            refresh(input.value)
-        })
-        input.addEventListener("change", () => {
-            const trimmed = refresh(input.value)
-            commit(trimmed)
+        seedRng.openInspector(initial, {
+            placeholder: "random",
+            showPrevious: false,
+            title: "seedInspector",
+            note: "// tests &amp; training",
+            noteTitle: "for tests and training runs, not progression runs",
+            generateTitle: "generate a new random seed for this level",
+            clearTitle: "clear the level's seed so it starts random",
+            getValue: () => levelEditor.data?.seed ?? "",
+            getReport: trimmed => trimmed ? levelEditor.seedForecast(trimmed) : null,
+            onCommit: commit, //one undo step per edit, not per keystroke
+            onOpen: () => levelEditor.updateSeedInspectorButton(),
+            onClose: () => levelEditor.updateSeedInspectorButton(),
         })
     },
     confirmImport(parts) { //the import warning: a pasted level's javascript doesn't run until the player reads it and says so, levelEditor.pendingImport is the level
@@ -3410,9 +3470,9 @@ Object.assign(levelEditor, {
         return groups.map(group => ({ ...group, names: group.names.filter(name => levelElements.types[name]) }))
     },
     addTabs: [["elements", "element", () => levelEditor.elementList("elements")], ["powerUps", "power up", () => levelEditor.powerUpList()], ["mobs", "mob", () => levelEditor.mobList()], ["triggers", "trigger", () => levelEditor.elementList("triggers")], ["draw", "draw", () => levelEditor.elementList("draw")], ["bosses", "boss", () => levelEditor.bossList()]], //[name, button text, its list]
-    addLists() { //the recent row, then six buttons in two rows that open their list under them, one at a time, a list's buttons can be clicked or dragged onto the level
+    addLists() { //six buttons in two rows that open their list under them, one at a time, a list's buttons can be clicked or dragged onto the level
         const open = levelEditor.addTabs.find(([name]) => name === levelEditor.addTab)
-        return `<div class="le-shapes le-draws le-flush-x">${levelEditor.recentAddsHtml()}</div><div class="le-grid le-flush-x">${levelEditor.addTabs.map(([name, text]) => levelEditor.button("addTab", text, name, name === levelEditor.addTab, `${name === levelEditor.addTab ? "close" : "open"} the ${text} list`, { className: "le-add-tab" })).join("")}</div>${open ? `<div class="le-add-list">${open[2]()}</div>` : ""}`
+        return `<div class="le-grid le-flush-x">${levelEditor.addTabs.map(([name, text]) => levelEditor.button("addTab", text, name, name === levelEditor.addTab, `${name === levelEditor.addTab ? "close" : "open"} the ${text} list`, { className: "le-add-tab" })).join("")}</div>${open ? `<div class="le-add-list">${open[2]()}</div>` : ""}`
     },
     addGroup(title, items) { //a titled part of a list, or no title for one that doesn't need it
         return `${title ? `<div class="le-label le-load-header">${title}</div>` : ""}<div class="le-grid le-add-grid le-flush-x">${items.join("")}</div>`
@@ -3479,7 +3539,7 @@ Object.assign(levelEditor, {
     escape(text) {
         return String(text).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     },
-    button(command, text, arg = "", isOn = false, title = levelEditor.tip(command), { className = "", disabled = false } = {}) { //className adds classes, like le-half, le-wide, or le-shape
+    button(command, text, arg = "", isOn = false, title = levelEditor.tip(command), { className = "", disabled = false } = {}) { //className adds classes, like le-half, le-third, or le-shape
         return `<button class="le-button${isOn ? " le-on" : ""}${className ? ` ${className}` : ""}" data-command="${command}" data-arg="${levelEditor.escape(arg)}" title="${levelEditor.escape(title)}"${disabled ? " disabled" : ""}>${text}</button>`
     },
     renderLeft() {
@@ -3598,36 +3658,74 @@ Object.assign(levelEditor, {
         })
         levelEditor.select(ids)
     },
-    toggleView(types, ids, arg) { //the explorer's hide and lock, returns the ids it changed
+    explorerGroups: [ //folded explorer groups in order, entrance and exit list flat above them
+        { id: "map", label: "map" },
+        { id: "block", label: "block" },
+        { id: "mob", label: "mob" },
+        { id: "element", label: "element" },
+        { id: "draw", label: "draw" },
+        { id: "powerUp", label: "power up" },
+        { id: "code", label: "code" },
+    ],
+    explorerGroup(el) { //which explorer group an element belongs to ("core" lists flat at the top)
+        const type = levelElements.types[el.type]
+        if (!type) return "element"
+        if (type.group === "core") return "core"
+        if (el.type === "map" || el.type === "block") return el.type
+        if (type.group === "mob") return "mob"
+        if (type.isDrawing) return "draw"
+        if (type.group === "powerUp") return "powerUp"
+        if (type.isCode || type.group === "code") return "code"
+        return "element"
+    },
+    toggleView(groups, ids, arg) { //the explorer's hide and lock, returns the ids it changed
         const [kind, key] = String(arg).split(":")
-        const value = kind === "type" ? key : Number(key)
-        const set = kind === "type" ? types : ids
+        const value = kind === "group" ? key : Number(key)
+        const set = kind === "group" ? groups : ids
         if (set.has(value)) set.delete(value)
         else set.add(value)
         levelEditor.renderExplorer()
-        return levelEditor.data.elements.filter(el => kind === "type" ? el.type === key : el.id === value).map(el => el.id)
+        return levelEditor.data.elements.filter(el => kind === "group" ? levelEditor.explorerGroup(el) === key : el.id === value).map(el => el.id)
     },
-    explorerHtml() { //every element by type, each type folds, with hide and lock for the type and each element
+    explorerHtml() { //entrance and exit flat at the top, then elements folded by group, with hide and lock for each group and element
         const data = levelEditor.data
         if (!data) return ""
         const open = levelEditor.openSections()
-        const types = [...new Set([...levelElements.buildOrder.flatMap(group => levelElements.groups[group]), ...data.elements.map(el => el.type)])]
-        return types.map(typeName => {
-            const list = data.elements.filter(el => el.type === typeName)
+        const search = levelEditor.exploreSearch.trim().toLowerCase()
+        const toggles = (arg, canHide, isHidden, isLocked) => `${canHide ? levelEditor.button("hide", "hide", arg, isHidden) : ""}${levelEditor.button("lock", "lock", arg, isLocked)}`
+        const rowText = el => {
+            const type = levelElements.types[el.type]
+            return type && type.isCode ? levelElements.codeTitle(el) : levelElements.summary(el)
+        }
+        const matchesSearch = (el, groupLabel) => {
+            if (!search) return true
+            const type = levelElements.types[el.type]
+            const label = type ? type.label : el.type
+            return `${groupLabel} ${el.type} ${label} ${rowText(el)} #${el.id}`.toLowerCase().includes(search)
+        }
+        const rowHtml = el => `<div class="le-explore-row${levelEditor.selection.includes(el.id) ? " le-selected" : ""}">
+                <button class="le-button le-explore-name" data-command="jumpTo" data-arg="${el.id}" title="select it and go to it">${levelEditor.escape(rowText(el))} <span class="le-id">#${el.id}</span></button>${toggles(`id:${el.id}`, levelEditor.isHideable(el), levelEditor.hiddenIds.has(el.id), levelEditor.lockedIds.has(el.id))}</div>`
+        const byGroup = new Map([["core", []], ...levelEditor.explorerGroups.map(group => [group.id, []])])
+        for (const el of data.elements) byGroup.get(levelEditor.explorerGroup(el)).push(el)
+        const coreOrder = levelElements.groups.core
+        const core = byGroup.get("core")
+            .slice()
+            .sort((a, b) => coreOrder.indexOf(a.type) - coreOrder.indexOf(b.type))
+            .filter(el => matchesSearch(el, ""))
+            .map(rowHtml)
+            .join("")
+        const groups = levelEditor.explorerGroups.map(group => {
+            const list = byGroup.get(group.id)
             if (!list.length) return ""
-            const type = levelElements.types[typeName]
-            const label = type ? type.label : typeName
-            const canHide = levelEditor.isHideable(list[0])
-            const toggles = (arg, isHidden, isLocked) => `${canHide ? levelEditor.button("hide", "hide", arg, isHidden) : ""}${levelEditor.button("lock", "lock", arg, isLocked)}`
-            const search = levelEditor.exploreSearch.trim().toLowerCase()
-            const matches = search ? list.filter(el => `${label} ${levelElements.summary(el)} #${el.id}`.toLowerCase().includes(search)) : list
+            const matches = list.filter(el => matchesSearch(el, group.label))
             if (!matches.length) return ""
-            const shown = matches.slice(0, levelEditor.exploreLimits[typeName] || 100) //a big level's maps would be a long list, show more lists more
-            const rows = shown.map(el => `<div class="le-explore-row${levelEditor.selection.includes(el.id) ? " le-selected" : ""}">
-                <button class="le-button le-explore-name" data-command="jumpTo" data-arg="${el.id}" title="select it and go to it">${levelEditor.escape(type && type.isCode ? levelElements.codeTitle(el) : levelElements.summary(el))} <span class="le-id">#${el.id}</span></button>${toggles(`id:${el.id}`, levelEditor.hiddenIds.has(el.id), levelEditor.lockedIds.has(el.id))}</div>`).join("")
-            const more = matches.length > shown.length ? `<div class="le-row">${levelEditor.button("exploreMore", `show more (${matches.length - shown.length} left)`, typeName)}</div>` : ""
-            return `<details class="le-explore-group" data-section="explore-${typeName}"${open[`explore-${typeName}`] || search ? " open" : ""}><summary><span class="le-explore-type">${levelEditor.escape(label)} <span class="le-id">${search ? `${matches.length} of ` : ""}${list.length}</span></span>${toggles(`type:${typeName}`, levelEditor.hiddenTypes.has(typeName), levelEditor.lockedTypes.has(typeName))}</summary>${rows}${more}</details>`
+            const shown = matches.slice(0, levelEditor.exploreLimits[group.id] || 100) //a big level's maps would be a long list, show more lists more
+            const rows = shown.map(rowHtml).join("")
+            const more = matches.length > shown.length ? `<div class="le-row">${levelEditor.button("exploreMore", `show more (${matches.length - shown.length} left)`, group.id)}</div>` : ""
+            const canHide = list.some(levelEditor.isHideable)
+            return `<details class="le-explore-group" data-section="explore-${group.id}"${open[`explore-${group.id}`] || search ? " open" : ""}><summary><span class="le-explore-type">${levelEditor.escape(group.label)} <span class="le-id">${search ? `${matches.length} of ` : ""}${list.length}</span></span>${toggles(`group:${group.id}`, canHide, levelEditor.hiddenGroups.has(group.id), levelEditor.lockedGroups.has(group.id))}</summary>${rows}${more}</details>`
         }).join("")
+        return core + groups
     },
     renderExplorer() { //after changes and selecting, only while it's open
         const box = document.querySelector("#level-editor-left [data-explorer]")
@@ -3705,7 +3803,7 @@ Object.assign(levelEditor, {
             <div class="le-analysis-section">//this session</div>
             <div class="le-history-lines le-history-steps" data-history>${levelEditor.historyList()}</div>
             <div class="le-analysis-section">//saved versions</div>
-            <div class="le-row"><input class="le-version-name" data-version-name placeholder="name" spellcheck="false" maxlength="60" aria-label="version name">${levelEditor.button("saveVersion", "save version")}</div>
+            <div class="le-history-save"><button type="button" class="le-code-call le-code-call-fn" data-command="saveVersion" title="${levelEditor.escape(levelEditor.tip("saveVersion"))}">save</button><span class="le-code-paren">(</span><span class="le-quote">"</span><input class="le-version-name" data-version-name placeholder="name" spellcheck="false" autocomplete="off" maxlength="60" aria-label="version name"><span class="le-quote">"</span><span class="le-code-paren">)</span></div>
             <div class="le-history-lines" data-versions>${levelEditor.versionList()}</div>`
     },
     storageText() { //how much of localStorage is used, it's shared with settings and checkpoints
@@ -3720,10 +3818,11 @@ Object.assign(levelEditor, {
         const pairs = items => items.length ? `<div class="le-load-pairs">${items.join("")}</div>` : "" //local levels, untitled, the storage used is on load's title, each with its delete button, apart so the × is clearly its own
         const titled = (title, items) => items.length ? `<div class="le-label le-load-header">${title}</div><div class="le-grid le-load-grid le-flush-x">${items.join("")}</div>` : ""
         levelEditor.flush() //so the level being edited counts
-        const written = (source, names) => names.map(name => levelEditor.button("load", name, `${source}:${name}`))
+        const sorted = names => names.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }))
+        const written = (source, names) => sorted(names).map(name => levelEditor.button("load", name, `${source}:${name}`))
         const hidden = ["template", "testing", "null"]
         document.querySelector("#level-editor-left [data-load-local]").innerHTML =
-            pairs(levelData.store.names().map(name => `<span class="le-pair">${levelEditor.button("load", name, `local:${name}`, name === current)}${levelEditor.button("deleteLevel", "×", name)}</span>`))
+            pairs(sorted(levelData.store.names()).map(name => `<span class="le-pair">${levelEditor.button("load", name, `local:${name}`, name === current)}${levelEditor.button("deleteLevel", "×", name)}</span>`))
         const note = document.querySelector('#level-editor-left [data-section="load"] [data-section-note]')
         if (note) note.innerHTML = levelEditor.storageText()
         document.querySelector("#level-editor-left [data-load-written]").innerHTML =
@@ -3752,7 +3851,6 @@ Object.assign(levelEditor, {
         } else {
             panel.innerHTML = levelEditor.inspectLevel()
         }
-        for (const box of panel.querySelectorAll("[data-mixed]")) box.indeterminate = true //a checkbox for many that don't match, the dash state
         levelEditor.inspected = levelEditor.isHistoryOpen ? "history" : levelEditor.isAnalysisShown ? "analysis" : elements.map(el => `${el.id}:${el.type}`).join()
         levelEditor.inspectedRows = levelEditor.shownRows(elements)
         document.querySelector('#level-editor-status [data-command="history"]')?.classList.toggle("le-on", levelEditor.isHistoryOpen)
@@ -3780,24 +3878,52 @@ Object.assign(levelEditor, {
         const owners = elements.length ? elements : [levelEditor.data]
         return owners.map(owner => levelEditor.propsOf(owner).filter(prop => !prop.isShown || prop.isShown(owner)).map(prop => prop.key).join()).join("|")
     },
+    setBoolButton(button, value, isMixed = false) { //true, false, or mixed in the inspector's code style
+        button.classList.toggle("is-on", !isMixed && !!value)
+        button.classList.toggle("le-mixed", isMixed)
+        button.setAttribute("aria-pressed", isMixed ? "mixed" : String(!!value))
+        button.textContent = isMixed ? "mixed" : value ? "true" : "false"
+        button.title = isMixed ? "mixed, some are on and some are off, click to turn it on for all" : "click to toggle"
+    },
     refreshFields(root = document.getElementById("level-editor-right")) { //new values in the fields, except the one being typed in, the level properties are in the inspector with nothing selected
         for (const input of root.querySelectorAll("[data-key]")) {
+            if (input.matches?.(".le-code-bool")) {
+                if (input.dataset.owner === "many") {
+                    const elements = levelEditor.selected()
+                    const prop = elements.length && levelEditor.findProp(input.dataset.key, elements[0])
+                    if (!prop) continue
+                    const value = levelEditor.manyValue(elements, prop)
+                    levelEditor.setBoolButton(input, value, value === undefined)
+                } else {
+                    const owner = levelEditor.ownerOf(input)
+                    const prop = owner && levelEditor.findProp(input.dataset.key, owner)
+                    if (!prop) continue
+                    levelEditor.setBoolButton(input, levelEditor.propValue(owner, prop))
+                }
+                continue
+            }
             if (input === document.activeElement || input.dataset.owner === "many") continue
             const owner = levelEditor.ownerOf(input)
             const prop = owner && levelEditor.findProp(input.dataset.key, owner)
             if (!prop) continue
             const value = levelEditor.propValue(owner, prop)
-            if (input.type === "checkbox") {
-                input.checked = !!value
-            } else {
-                input.value = levelEditor.formatValue(value)
-                if (input.matches(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
-            }
+            input.value = levelEditor.formatValue(value)
+            if (input.matches(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
             const swatch = input.parentElement.querySelector("[data-swatch]")
             if (swatch) swatch.value = levelEditor.hexColor(value)
         }
         const js = root.querySelector(".le-js-view")
         const elements = levelEditor.selected()
+        if (elements.length === 1 && Array.isArray(elements[0].spots)) {
+            for (const input of root.querySelectorAll("[data-spot]")) {
+                if (input === document.activeElement) continue
+                const [i, axis] = input.dataset.spot.split(":").map(Number)
+                const spot = elements[0].spots[i]
+                if (!spot) continue
+                input.value = levelEditor.formatValue(spot[axis])
+                input.style.width = levelEditor.fieldWidth(input.value)
+            }
+        }
         if (js && elements.length === 1) js.innerHTML = levelEditor.highlight(levelData.elementCode(levelEditor.data, elements[0]))
     },
     ownerOf(input) { //the level for level property fields, or the selected element
@@ -3863,9 +3989,8 @@ Object.assign(levelEditor, {
         const scrub = prop.kind === "number" ? " le-scrub" : "" //drag it left or right to change the number
         return `<span class="color-var${scrub}"${tip ? ` title="${levelEditor.escape(tip)}"` : ""}>${prop.label || prop.key}</span><span class="color-symbol">:</span>`
     },
-    propsCode(owners, props, isWrapped = true) { //their props as fields, wrapped in { } unless the caller adds more inside, like an element's vertices
-        const fields = props.map(prop => levelEditor.fieldFor(owners, prop)).join("")
-        return isWrapped ? `<div class="le-code"><span class="color-symbol">{</span>${fields}<span class="color-symbol">}</span></div>` : fields
+    propsCode(owners, props) { //their props as inline code fields
+        return props.map(prop => levelEditor.fieldFor(owners, prop)).join("")
     },
     fieldFor(owners, prop) { //a prop written like code, for one owner or several, data-owner says which: "level", "many", or the selected element
         const isMany = owners.length > 1
@@ -3876,16 +4001,25 @@ Object.assign(levelEditor, {
         const data = `aria-label="${levelEditor.escape(prop.label || prop.key)}" data-key="${prop.key}"${isMany ? ` data-owner="many"` : owner === levelEditor.data ? ` data-owner="level"` : ""}`
         let input
         if (prop.kind === "bool") {
-            input = `<input type="checkbox" ${data}${value ? " checked" : ""}${isMixed ? ` data-mixed title="mixed, some are on and some are off, click to turn it on for all"` : ""}>` //renderRight() makes a mixed one indeterminate
+            const state = isMixed ? " le-mixed" : value ? " is-on" : ""
+            const text = isMixed ? "mixed" : value ? "true" : "false"
+            const pressed = isMixed ? "mixed" : value ? "true" : "false"
+            const tip = isMixed ? "mixed, some are on and some are off, click to turn it on for all" : "click to toggle"
+            input = `<button type="button" class="le-code-bool${state}" ${data} aria-pressed="${pressed}" title="${tip}">${text}</button>`
         } else if (prop.kind === "select") {
-            input = `<select ${data}>${isMixed || !prop.options.includes(value) ? `<option value="" selected></option>` : ""}${prop.options.map(option => `<option${option === value ? " selected" : ""}>${option}</option>`).join("")}</select>`
+            const empty = isMixed || !prop.options.includes(value) ? `<option value="" selected>${prop.emptyLabel || ""}</option>` : ""
+            input = `<select ${data}>${empty}${prop.options.map(option => `<option${option === value ? " selected" : ""}>${option}</option>`).join("")}</select>`
         } else if (prop.kind === "mask") {
             return levelEditor.maskField(owners, prop)
         } else if (prop.kind === "veto") { //only for one, sharedProps() leaves vetoes out
             return levelEditor.vetoField(owner, prop)
+        } else if (prop.kind === "pool") { //only for one, sharedProps() leaves pools out
+            return levelEditor.poolField(owner, prop)
         } else if (prop.kind === "ref") { //another element by id, from a list or picked by clicking it, only for one, sharedProps() leaves refs out
             const options = levelEditor.data.elements.filter(other => levelElements.isRefTo(owner, prop.key, other))
-            input = `<select ${data}><option value="">null</option>${options.map(other => `<option value="${other.id}"${other.id === value ? " selected" : ""} title="${levelEditor.escape(levelElements.summary(other))}">${other.type} #${other.id}</option>`).join("")}</select>${levelEditor.button("pick", "pick", prop.key, levelEditor.picking && levelEditor.picking.key === prop.key)}${prop.types.includes("path") ? levelEditor.button("drawRef", "draw", prop.key, levelEditor.pathDraw?.forKey === prop.key) : ""}`
+            const pick = levelEditor.codeCall("pick", "pick()", prop.key, !!(levelEditor.picking && levelEditor.picking.key === prop.key))
+            const draw = prop.types.includes("path") ? ` ${levelEditor.codeCall("drawRef", "draw()", prop.key, levelEditor.pathDraw?.forKey === prop.key)}` : ""
+            input = `<select ${data}><option value="">null</option>${options.map(other => `<option value="${other.id}"${other.id === value ? " selected" : ""} title="${levelEditor.escape(levelElements.summary(other))}">${other.type} #${other.id}</option>`).join("")}</select> ${pick}${draw}`
         } else {
             const isText = prop.kind === "text" || prop.kind === "color"
             const text = isMixed ? "" : levelEditor.formatValue(value)
@@ -3905,7 +4039,7 @@ Object.assign(levelEditor, {
         }).join("")
         return `<div class="le-prop le-mask"><span class="color-var" title="${levelEditor.escape(levelElements.tipOf(elements[0].type, prop))}">${prop.label || prop.key}</span><span class="color-symbol">: [</span>${chips}<span class="color-symbol">],</span></div>`
     },
-    vetoField(owner, prop) { //veto: [hydraBoss], crossed out like collides' names, click one to bring it back, the list under it crosses out or brings back what's picked, a tier's last one can't be vetoed
+    vetoField(owner, prop) { //veto: [hydraBoss] list▾, crossed out like collides' names, click one to bring it back, the inline list crosses out or brings back what's picked, a tier's last one can't be vetoed
         const veto = owner[prop.key]
         const icons = levelEditor.mobIcons || {}
         const chips = veto.map(name => `<button class="le-chip" data-command="veto" data-arg="${prop.key}:${levelEditor.escape(name)}" title="vetoed, click to bring it back">${Object.hasOwn(icons, name) ? icons[name] : ""}${levelEditor.escape(name)}</button>`).join("")
@@ -3913,15 +4047,38 @@ Object.assign(levelEditor, {
             const blocked = levelElements.vetoBlocks(prop, veto, name)
             return `<option value="${name}"${veto.includes(name) ? ` class="le-vetoed" title="vetoed, pick it to bring it back"` : ""}${blocked ? ` disabled title="${levelEditor.escape(blocked)}"` : ""}>${icons[name] || ""}<span>${name}</span></option>`
         }).join("")}</optgroup>`).join("")
-        return `<div class="le-prop le-mask">${levelEditor.propKey(owner, prop)}<span class="color-symbol"> [</span>${chips}<span class="color-symbol">],</span></div>
-            <div class="le-prop"><select aria-label="${levelEditor.escape(prop.label || prop.key)}" class="le-list le-rich-list le-veto-list" data-veto="${prop.key}" title="${levelEditor.escape(levelElements.tipOf(owner === levelEditor.data ? "level" : owner.type, prop))}"><option value="">${prop.noun} pool</option>${options}</select></div>`
+        return `<div class="le-prop le-mask">${levelEditor.propKey(owner, prop)}<span class="color-symbol"> [</span>${chips}<span class="color-symbol">]</span> <select aria-label="${levelEditor.escape(prop.label || prop.key)}" class="le-inline-add le-rich-list" data-veto="${prop.key}" title="${levelEditor.escape(levelElements.tipOf(owner === levelEditor.data ? "level" : owner.type, prop))}"><option value="">list</option>${options}</select><span class="color-symbol">,</span></div>`
     },
-    fieldWidth(text) { //as wide as its text, it's monospace
-        return `${Math.min(26, Math.max(2, String(text).length + 0.5))}ch`
+    poolField(owner, prop) { //name: [starter grower] list▾, possible spawns, click one to remove it, empty defaults to random, the inline list adds or removes mobs (or a whole tier)
+        const list = owner[prop.key]
+        const icons = levelEditor.mobIcons || {}
+        const empty = prop.empty || "random"
+        const chips = list.length
+            ? list.map(name => `<button class="le-chip le-on" data-command="spawnPool" data-arg="${prop.key}:${levelEditor.escape(name)}" title="possible spawn, click to remove">${Object.hasOwn(icons, name) ? icons[name] : ""}${levelEditor.escape(name)}</button>`).join("")
+            : `<span class="le-comment" title="empty, defaults to ${levelEditor.escape(empty)}">${levelEditor.escape(empty)}</span>`
+        const options = [
+            ...(list.length ? [`<option value="clear" title="remove all and default to ${levelEditor.escape(empty)}">clear (${levelEditor.escape(empty)})</option>`] : []),
+            ...prop.tiers().map(([label, names]) => {
+                const allIn = names.length > 1 && names.every(name => list.includes(name))
+                const groupAll = names.length > 1 ? `<option value="tier:${levelEditor.escape(label)}"${allIn ? ` class="le-picked" title="all ${levelEditor.escape(label)} ${prop.noun}s are in the list, pick to remove them"` : ` title="add all ${levelEditor.escape(label)} ${prop.noun}s"`}>all ${levelEditor.escape(label)}</option>` : ""
+                return `<optgroup label="${levelEditor.escape(label)}">${groupAll}${names.map(name => {
+                    const isPicked = list.includes(name)
+                    return `<option value="${name}"${isPicked ? ` class="le-picked" title="in list, pick it to remove"` : ` title="pick it to add to possible spawns"`}>${icons[name] || ""}<span>${name}</span></option>`
+                }).join("")}</optgroup>`
+            }),
+        ].join("")
+        return `<div class="le-prop le-mask">${levelEditor.propKey(owner, prop)}<span class="color-symbol"> [</span>${chips}<span class="color-symbol">]</span> <select aria-label="${levelEditor.escape(prop.label || prop.key)}" class="le-inline-add le-rich-list" data-pool="${prop.key}" title="${levelEditor.escape(levelElements.tipOf(owner === levelEditor.data ? "level" : owner.type, prop))}"><option value="">list</option>${options}</select><span class="color-symbol">,</span></div>`
+    },
+    fieldWidth(text) { //as wide as its text, it's monospace, a little extra for the caret, an empty one is 2 wide to click
+        const length = String(text).length
+        return `${length ? Math.min(26, length + 0.25) : 2}ch`
+    },
+    codeHeader(title, comment = "", right = "", isEmpty = false) { //title { // #id   switch▾
+        return `<div class="le-row"><span><span class="le-name">${title}</span> <span class="color-symbol">{</span>${isEmpty ? ` <span class="color-symbol">}</span>` : ""}${comment ? ` <span class="le-comment">// ${comment}</span>` : ""}</span><span class="le-fill"></span>${right}</div>`
     },
     inspectCode(el) { //the code, click it or edit to change it in the code panel
         const runtime = levelData.runtimes.get(el.id)
-        return `${levelEditor.hotkeys(false, true)}<div class="le-row"><span class="le-name">code</span><span class="le-id">#${el.id}</span></div>
+        return `${levelEditor.hotkeys(false, true)}<div class="le-row"><span><span class="le-name">code</span> <span class="le-comment">// #${el.id}</span></span></div>
             <pre class="le-code-view" data-command="editCode" title="edit the code">${levelEditor.escape(el.code) || " "}</pre>
             ${runtime && runtime.error ? `<div class="le-error">//${levelEditor.escape(runtime.error.message)}</div>` : ""}
             <div class="le-actions le-flush-x le-flush-bottom"><div class="le-grid le-even">${levelEditor.button("editCode", "edit code")}</div></div>`
@@ -3936,80 +4093,126 @@ Object.assign(levelEditor, {
         const isMobMode = levelElements.mobModes.includes(el.type)
         const isVertexEditable = levelElements.isVertexEditable(el)
         const shapes = isShape ? levelEditor.switchRow("shape", levelElements.groups.shape, el.type) :
-            isKey ? levelEditor.switchRow("keyColor", levelElements.keyColors, el.color, undefined, name => name, "le-tight") :
+            isKey ? levelEditor.switchRow("keyColor", levelElements.keyColors, el.color) :
                 el.type === "zone" ? levelEditor.switchRow("zoneShape", ["box", "circle"], el.circle ? "circle" : "box") :
                     isBoss ? levelEditor.switchRow("bossType", levelElements.bossModes, el.type, name => levelElements.types[name].tip, name => levelElements.nameOf(name)) :
-                        isMobMode ? levelEditor.switchRow("mobType", levelElements.mobModes, el.type, name => levelElements.types[name].tip, name => name === "smallMobs" ? "small" : levelElements.nameOf(name), "le-tight") :
+                        isMobMode ? levelEditor.switchRow("mobType", levelElements.mobModes, el.type, name => levelElements.types[name].tip, name => name === "smallMobs" ? "small" : levelElements.nameOf(name)) :
                             type?.rounds ? levelEditor.switchRow("round", type.rounds, el.type, name => levelEditor.roundTips[name], name => name === "fill" ? "rect" : name) :
                                 el.type === "laser" ? levelEditor.switchRow("laserStyle", Object.keys(levelElements.laserStyles), el.style, name => name === "arc" ? "electricity, it hits a little wider than a beam" : "a dashed beam") :
-                                    type?.modes ? levelEditor.switchRow("triggerMode", type.modes, el.type, name => levelElements.types[name].tip, name => name, "le-tight") :
+                                    type?.modes ? levelEditor.switchRow("triggerMode", type.modes, el.type, name => levelElements.types[name].tip) :
                                         type?.isGate ? levelEditor.switchRow("gate", Object.keys(levelElements.gates), levelElements.gateName(el), name => levelElements.gates[name].tip) : ""
         const props = type ? type.props : []
         const isVertexMode = levelEditor.vertexElement() === el
-        const shown = props.filter(prop => !prop.isShown || prop.isShown(el))
-        const settings = levelEditor.propsCode([el], shown, false)
+        const hasForceToggle = el.type === "block" || (el.type === "buzzsaw" && levelElements.isConstrained(el))
+        const forceKeys = new Set(["force", "forceAngle", "forceMode", "forcePeriod"])
+        const shown = props.filter(prop => (!prop.isShown || prop.isShown(el)) && !(hasForceToggle && forceKeys.has(prop.key)))
+        const settings = levelEditor.propsCode([el], shown)
         const isTypeSwitch = isShape || isBoss || isMobMode || type?.rounds || type?.modes //a different type writes all different code, so edited code stays what it is
-        const pairs = levelEditor.isDrawing([el]) ? 1 : 0 //to top and to bottom, a quarter each next to vertices, or a half each without it
         return `${levelEditor.hotkeys(levelEditor.isCopyable(el), !(type && type.isSingleton))}
-            <div class="le-row"><span class="le-name">${levelElements.nameOf(el.type)}</span><span class="le-id">#${el.id}</span><span class="le-fill"></span>${el.edited && isTypeSwitch ? "" : shapes}</div>
-            <div class="le-code"><span class="color-symbol">{</span>
+            <div class="le-code">${levelEditor.codeHeader(levelElements.nameOf(el.type), `#${el.id}`, el.edited && isTypeSwitch ? "" : shapes)}
                 ${el.edited ? `<div class="le-prop le-comment le-wrap">//its code is edited, these change it too</div>` : ""}${settings}
                 ${(type?.levelProps || []).map(key => levelEditor.fieldFor([levelEditor.data], levelEditor.findProp(key, levelEditor.data))).join("")}
-                ${isVertexMode ? levelEditor.inspectVertices(el) : el.vertices ? `<div class="le-prop"><span class="color-var">vertices</span><span class="color-symbol">:</span> <span class="le-comment">[${el.vertices.length}]</span><span class="color-symbol">,</span></div>` : ""}
+                ${isVertexEditable ? (isVertexMode ? levelEditor.inspectVertices(el) : `<div class="le-prop">${levelEditor.codeCall("vertices", "vertices()", "", false)}<span class="color-symbol">,</span>${el.vertices ? ` <span class="le-comment">// [${el.vertices.length}]</span>` : ""}</div>`) : ""}
+                ${levelEditor.transformLines([el])}
+                ${levelEditor.orderLine([el])}
+                ${el.type === "block" || el.type === "buzzsaw" ? levelEditor.inspectConstraints(el) : ""}
+                ${hasForceToggle ? levelEditor.inspectForce(el, props.filter(prop => forceKeys.has(prop.key) && (!prop.isShown || prop.isShown(el)))) : ""}
+                ${Array.isArray(el.spots) ? levelEditor.inspectSpots(el) : ""}
+                ${levelElements.isLinkSource(el) ? levelEditor.inspectLinks(el) : ""}
             <span class="color-symbol">}</span></div>
-            ${Array.isArray(el.spots) ? levelEditor.inspectSpots(el) : ""}
-            ${levelElements.isLinkSource(el) ? levelEditor.inspectLinks(el) : ""}
             ${isVertexMode && levelEditor.vertex.error ? `<div class="le-error">//${levelEditor.escape(levelEditor.vertex.error)}</div>` : ""}
             ${runtime && runtime.error ? `<div class="le-error">//${levelEditor.escape(runtime.error.message)}</div>` : ""}
-            ${levelEditor.actionRows([el], [{ //vertices half, to top and to bottom a quarter each, then the turns and flips, then constraint and force
-            quarters: (isVertexEditable ? levelEditor.button("vertices", "vertices", "", isVertexMode, undefined, { className: pairs ? "le-half" : "le-wide" }) : "") +
-                levelEditor.orderButtons([el], isVertexEditable ? "" : "le-half"),
-        }, "turns", el.type === "block" ? levelEditor.button("constrain", "constraint") + levelEditor.button("blockForce", "force", "", !!el.hasForce) : el.type === "buzzsaw" ? levelEditor.button("constrain", "constraint") + (levelElements.isConstrained(el) ? levelEditor.button("blockForce", "force", "", !!el.hasForce) : "") : "", el.group ? levelEditor.button("group", "ungroup", "", true, "it's in a group, picked on its own from the explorer, ungroup takes the whole group apart") : ""])}
+            ${levelEditor.actionRows([
+                el.group ? levelEditor.button("group", "ungroup", "", true, "it's in a group, picked on its own from the explorer, ungroup takes the whole group apart") : "",
+            ])}
             ${levelEditor.codeArea(el)}`
     },
     levelKindTips: { //the level info box's training | progression
         training: "training levels - single play, scripted, puzzles, linear path, set tech/guns/field",
         progression: "progression levels - repeatable, random, combat oriented, tech progression, easy traversal along multiple paths.",
     },
-    switchRow(command, names, current, tip, text = name => name, className = "") { //joined buttons at the top right of the info box that switch what it is, like map | block, without tip a command's own tooltip
-        return `<span class="le-segment${className ? ` ${className}` : ""}">${names.map(name => levelEditor.button(command, text(name), name, name === current, tip ? tip(name) : undefined)).join("")}</span>`
+    switchRow(command, names, current, tip, text = name => name) { //dropdown at the top right of the info box that switches what it is, like map / block or training / progression
+        const isMixed = !names.includes(current)
+        const title = tip ? names.map(name => tip(name).startsWith(text(name)) ? tip(name) : `${text(name)}: ${tip(name)}`).join("\n") : levelEditor.tip(command)
+        const options = (isMixed ? `<option value="" selected>mixed</option>` : "") +
+            names.map(name => `<option value="${levelEditor.escape(name)}"${name === current ? " selected" : ""}${tip ? ` title="${levelEditor.escape(tip(name))}"` : ""}>${levelEditor.escape(text(name))}</option>`).join("")
+        return `<select class="le-switch${isMixed ? " le-mixed" : ""}" aria-label="${levelEditor.escape(levelEditor.tip(command))}" data-switch="${command}" title="${levelEditor.escape(title)}">${options}</select>`
     },
-    inspectLinks(el) { //what this button or toggle turns on and off, written like a list
+    codeCall(command, text, arg = "", isOn = false, title = levelEditor.tip(command)) { //inline code-style action button, like settings' seedInspector()
+        return `<button type="button" class="le-code-call${isOn ? " is-on" : ""}" data-command="${command}" data-arg="${levelEditor.escape(arg)}" aria-pressed="${!!isOn}" title="${levelEditor.escape(title)}">${text}</button>`
+    },
+    inspectLinks(el) { //what this trigger turns on and off, plus its test state, inline in the inspector's code style
         const linked = levelEditor.data.elements.filter(other => levelElements.isLinkedTo(other, el))
-        const free = levelEditor.data.elements.filter(other => !linked.includes(other) && other.type !== "map" && !levelElements.isLinkFull(other) && levelElements.isRefTo(other, "link", el)) //maps link with the link button or from their own inspector, a level has too many to list
+        const free = levelEditor.data.elements.filter(other => !linked.includes(other) && other.type !== "map" && !levelElements.isLinkFull(other) && levelElements.isRefTo(other, "link", el)) //maps link with pick() or from their own inspector, a level has too many to list
         const forced = levelData.forced.has(el.id) ? (levelData.forced.get(el.id) ? "on" : "off") : "auto"
         const tips = { auto: "it turns on and off by itself, like in a run", on: "hold it on while editing and quick testing, to try what it runs without walking to it", off: "hold it off while editing and quick testing" }
-        return `<div class="le-row le-spots"><span class="color-var">test state</span><span class="color-symbol">:</span><span class="le-fill"></span>${levelEditor.switchRow("forceLink", ["auto", "on", "off"], forced, name => tips[name], name => name).replace(/data-arg="(\w+)"/g, `data-arg="${el.id}:$1"`)}</div>
-            <div class="le-row le-spots"><span class="color-var">links</span><span class="color-symbol">:</span>
-                <span class="le-fill"></span>${levelEditor.button("pickLink", "link", "", levelEditor.picking && levelEditor.picking.isLink)}</div>
-            ${linked.map(other => `<div class="le-prop">${levelEditor.escape(levelElements.summary(other))} <span class="le-id">#${other.id}</span> ${levelEditor.button("unlink", "×", other.id)}</div>`).join("")}
-            ${free.length ? `<div class="le-prop"><select class="le-link-list" data-link-to="${el.id}"><option value="">link…</option>${free.map(other => `<option value="${other.id}">${levelEditor.escape(levelElements.summary(other))} #${other.id}</option>`).join("")}</select></div>` : ""}`
+        const chips = linked.map(other => `<button type="button" class="le-chip le-on le-link-chip" data-command="unlink" data-arg="${other.id}" title="${levelEditor.escape(levelElements.summary(other))} — click to unlink">${levelEditor.escape(levelElements.nameOf(other.type))} <span class="le-id">#${other.id}</span><span class="le-chip-x" aria-hidden="true">×</span></button>`).join("")
+        const pick = levelEditor.codeCall("pickLink", "pick()", "", !!(levelEditor.picking && levelEditor.picking.isLink))
+        const add = free.length ? ` <select aria-label="add link" class="le-inline-add" data-link-to="${el.id}" title="pick an element from the list to link"><option value="">list</option>${free.map(other => `<option value="${other.id}">${levelEditor.escape(levelElements.summary(other))} #${other.id}</option>`).join("")}</select>` : ""
+        const states = ["auto", "on", "off"].map(name => `<button type="button" class="le-code-opt${forced === name ? " is-on" : ""}" data-command="forceLink" data-arg="${el.id}:${name}" aria-pressed="${forced === name}" title="${tips[name]}">${name}</button>`).join("")
+        return `<div class="le-prop le-mask"><span class="color-var" title="elements this trigger turns on and off">links</span><span class="color-symbol">: [</span>${chips}<span class="color-symbol">]</span> ${pick}${add}<span class="color-symbol">,</span></div>
+            <div class="le-prop"><span class="color-var" title="hold this trigger on or off while editing and quick testing">testState</span><span class="color-symbol">: [</span><span class="le-code-opts">${states}</span><span class="color-symbol">],</span></div>`
     },
-    inspectSpots(el) { //other places a boss could spawn
-        return `<div class="le-row le-spots"><span class="color-var">spots</span><span class="le-fill"></span>${levelEditor.button("addSpot", "+ spot")}</div>
-            ${el.spots.map(([x, y], i) => `<div class="le-prop"><span class="le-comment">${i + 2}:</span> [${levelEditor.escape(levelEditor.formatValue(x))}, ${levelEditor.escape(levelEditor.formatValue(y))}] ${levelEditor.button("removeSpot", "×", i)}</div>`).join("")}`
+    inspectSpots(el) { //other places a boss could spawn, inline in the inspector's code style with editable coordinates and map click-to-place
+        const place = levelEditor.codeCall("placeSpot", "place()", "", !!(levelEditor.picking && levelEditor.picking.isSpot))
+        if (!el.spots.length) {
+            return `<div class="le-prop"><span class="color-var" title="other places this boss could spawn at random">spots</span><span class="color-symbol">: []</span> ${place}<span class="color-symbol">,</span></div>`
+        }
+        const field = (i, axis, value) => {
+            const text = levelEditor.formatValue(value)
+            return `<input class="le-value" aria-label="spot ${i + 2} ${axis ? "y" : "x"}" data-spot="${i}:${axis}" value="${levelEditor.escape(text)}" style="width: ${levelEditor.fieldWidth(text)}" spellcheck="false" autocomplete="off">`
+        }
+        const rows = el.spots.map(([x, y], i) => `<div class="le-prop le-spot-row"><span class="color-symbol">[</span>${field(i, 0, x)}<span class="color-symbol">, </span>${field(i, 1, y)}<span class="color-symbol">],</span> <button type="button" class="le-spot-remove" data-command="removeSpot" data-arg="${i}" title="remove spot ${i + 2}">×</button> <button type="button" class="le-spot-jump" data-command="focusSpot" data-arg="${i}" title="go to spot ${i + 2}">// ${i + 2}</button></div>`).join("")
+        return `<div class="le-prop"><span class="color-var" title="other places this boss could spawn at random">spots</span><span class="color-symbol">: [</span></div>
+            ${rows}
+            <div class="le-prop"><span class="color-symbol">]</span> ${place}<span class="color-symbol">,</span></div>`
     },
-    inspectVertices(el) { //sides buttons for maps and blocks, and the vertices written like spawn.mapVertex to edit as text
+    inspectConstraints(el) { //constraints attached to this block or buzzsaw, plus add() to attach a new one
+        const attached = levelEditor.data.elements.filter(other => other.type === "constraint" && (other.body === el.id || other.anchor === el.id))
+        const chips = attached.map(other => `<button type="button" class="le-chip le-on" data-command="jumpTo" data-arg="${other.id}" title="${levelEditor.escape(levelElements.summary(other))} — click to select">#${other.id}</button>`).join("")
+        const add = levelEditor.codeCall("constrain", "add()", "", false)
+        return `<div class="le-prop le-mask"><span class="color-var" title="Matter.js constraints attached to this element">constraints</span><span class="color-symbol">: [</span>${chips}<span class="color-symbol">]</span> ${add}<span class="color-symbol">,</span></div>`
+    },
+    inspectForce(el, forceProps) { //force() toggle on blocks and constrained buzzsaws, expanding its settings inline when on
+        const toggle = levelEditor.codeCall("blockForce", "force()", "", !!el.hasForce)
+        if (!el.hasForce) return `<div class="le-prop">${toggle}<span class="color-symbol">,</span></div>`
+        const fields = levelEditor.propsCode([el], forceProps)
+        return `<div class="le-prop">${toggle} <span class="color-symbol">{</span></div><div class="le-sub-props">${fields}</div><div class="le-prop"><span class="color-symbol">},</span></div>`
+    },
+    inspectVertices(el) { //vertices() highlighted on, sides buttons for maps and blocks, and the vertices written like spawn.mapVertex to edit as text
         const count = levelElements.points(el).length
+        const toggle = levelEditor.codeCall("vertices", "vertices()", "", true)
         const sides = levelElements.groups.shape.includes(el.type) || levelElements.types[el.type]?.hasSides ?
             `<span class="le-segment">${levelEditor.button("sides", "−", "-1")}<span class="le-count">${count}</span>${levelEditor.button("sides", "+", "1")}</span>` :
-            `<span class="le-comment">[${count}]</span>`
+            `<span class="le-comment">// [${count}]</span>`
         const curveHint = levelElements.types[el.type]?.hasCurves ? `<div class="le-prop le-comment le-wrap">//double click a vertex to curve it or make it a corner, drag its handle's squares to bend it</div>` : ""
-        return `<div class="le-prop"><span class="color-var">vertices</span><span class="color-symbol">:</span> ${sides}</div>${curveHint}
+        return `<div class="le-prop">${toggle} ${sides}</div>${curveHint}
             <div class="le-prop"><textarea class="le-path" data-vertices rows="3" spellcheck="false" title="x y pairs around the center, like spawn.mapVertex">${levelEditor.vertex.error ? levelEditor.escape(levelEditor.vertex.text) : levelElements.pathText(el)}</textarea></div>`
+    },
+    transformLines(elements) { //rotate(90) and flip(↔) flip(↕) as code calls inside { ... }
+        const lines = []
+        if (elements.some(levelElements.isRotatable)) {
+            const deg = levelEditor.formatValue(levelEditor.rotateDegrees)
+            lines.push(`<div class="le-prop"><button type="button" class="le-code-call le-code-call-fn" data-command="rotate" title="rotate clockwise by this many degrees, shift for counterclockwise">rotate</button><span class="le-code-paren">(</span><input class="le-value le-rotate-arg" aria-label="rotate degrees" data-rotate-degrees value="${levelEditor.escape(deg)}" style="width: ${levelEditor.fieldWidth(deg)}" spellcheck="false" autocomplete="off"><span class="le-code-paren">)</span><span class="color-symbol">,</span></div>`)
+        }
+        const canFlip = !elements.every(el => levelElements.isCode(el)) &&
+            !elements.every(el => el.type === "constraint") &&
+            (elements.length >= 2 || levelElements.canFlip(elements[0]))
+        if (canFlip) {
+            lines.push(`<div class="le-prop"><button type="button" class="le-code-call" data-command="flip" data-arg="x" title="mirror left and right">flip(<span class="le-code-arg">↔</span>)</button> <button type="button" class="le-code-call" data-command="flip" data-arg="y" title="mirror up and down">flip(<span class="le-code-arg">↕</span>)</button><span class="color-symbol">,</span></div>`)
+        }
+        return lines.join("")
     },
     sharedProps(elements) { //props every selected element has, to change them all at once
         const first = levelElements.types[elements[0].type]?.props || []
-        return first.filter(prop => prop.kind !== "ref" && prop.kind !== "veto" && elements.every(el => levelEditor.findProp(prop.key, el)?.kind === prop.kind && (!prop.isShown || prop.isShown(el))))
+        return first.filter(prop => prop.kind !== "ref" && prop.kind !== "veto" && prop.kind !== "pool" && elements.every(el => levelEditor.findProp(prop.key, el)?.kind === prop.kind && (!prop.isShown || prop.isShown(el))))
     },
     manyValue(elements, prop) { //their value if they all match, or undefined
         const values = elements.map(el => levelEditor.propValue(el, levelEditor.findProp(prop.key, el)))
         return values.every(value => value === values[0]) ? values[0] : undefined
     },
-    actionRows(elements, lines, isLast = false) { //the inspector's bottom buttons, touching, each line split evenly, or { quarters } for a 4 column grid where wide buttons take half, the turns and flips go where a line is "turns", or on top without one, isLast reaches the inspector's bottom edge
-        const turns = levelEditor.turnRow(elements)
-        if (!lines.includes("turns")) lines = ["turns", ...lines]
-        const rows = lines.filter(line => line && (line.quarters ?? line)).map(line => line === "turns" ? turns : line.quarters ? `<div class="le-grid le-quarters">${line.quarters}</div>` : `<div class="le-grid le-even">${line}</div>`).join("")
+    actionRows(lines, isLast = false) { //the inspector's bottom buttons, touching, each line split evenly, isLast reaches the inspector's bottom edge
+        const rows = lines.filter(Boolean).map(line => `<div class="le-grid le-even">${line}</div>`).join("")
         return rows ? `<div class="le-actions le-flush-x${isLast ? " le-flush-bottom" : ""}">${rows}</div>` : ""
     },
     isDrawing(elements) { //all drawing elements (isDrawing types), only they show to top and to bottom
@@ -4097,24 +4300,12 @@ Object.assign(levelEditor, {
         const keys = (isCopyable ? [cap("cut", levelEditor.keyText("mod+x")), cap("copy", levelEditor.keyText("mod+c")), cap("paste", levelEditor.keyText("mod+v"), "view")] : []).join("")
         return isCopyable || isDeletable ? `<div class="le-hotkeys"><span class="le-hotkey-group">${keys}</span>${isDeletable ? cap("delete", "DEL") : ""}</div>` : ""
     },
-    flipButtons(elements) { //code has none, many flip around their middle, one only if it has something to mirror
-        if (elements.every(el => levelElements.isCode(el))) return ""
-        if (elements.every(el => el.type === "constraint")) return "" //nobody flips a constraint on its own, it still flips with others selected
-        if (elements.length < 2 && !levelElements.canFlip(elements[0])) return ""
-        return levelEditor.button("flip", "flip ↔", "x", false, "mirror left and right") + levelEditor.button("flip", "flip ↕", "y", false, "mirror up and down")
-    },
-    orderButtons(elements, className = "") { //draw order for drawing elements, where what's on top shows, a quarter cell only fits top and bottom
+    orderLine(elements) { //draw order for drawing elements, inline code calls inside { ... }
         if (!levelEditor.isDrawing(elements)) return ""
-        const to = className ? "to " : ""
-        return levelEditor.button("arrange", `${to}top`, "top", false, "above the other drawings in its layer, it moves to the end of the list, layer says under or over the player", { className }) + levelEditor.button("arrange", `${to}bottom`, "bottom", false, "below the other drawings in its layer, it moves to the start of the list, layer says under or over the player", { className })
+        return `<div class="le-prop">${levelEditor.codeCall("arrange", "toTop()", "top", false, "above the other drawings in its layer, it moves to the end of the list, layer says under or over the player")} ${levelEditor.codeCall("arrange", "toBottom()", "bottom", false, "below the other drawings in its layer, it moves to the start of the list, layer says under or over the player")}<span class="color-symbol">,</span></div>`
     },
     alignButtons() { //each lines the selection up with its outermost edge or its middle, see alignIcon()
         return ["left", "center", "right", "top", "middle", "bottom"].map(edge => levelEditor.button("align", levelEditor.alignIcon(edge), edge, false, `align ${edge}${edge === "center" || edge === "middle" ? "s" : " edges"}`)).join("")
-    },
-    turnRow(elements) { //↻ 90°, ↻ 10°, and the flips on one line, split evenly, shift turns the other way, or drag the round handle above one, its angle is in the info box
-        const turn = degrees => levelEditor.button("rotate", `↻ ${degrees}°`, degrees, false, `rotate ${degrees}° clockwise, shift for counterclockwise`)
-        const buttons = (elements.some(levelElements.isRotatable) ? [90, 10].map(turn).join("") : "") + levelEditor.flipButtons(elements)
-        return buttons ? `<div class="le-grid le-even">${buttons}</div>` : ""
     },
     inspectMany(elements) {
         const isShapes = elements.every(el => levelElements.groups.shape.includes(el.type)) && elements.every(el => !el.edited)
@@ -4123,19 +4314,18 @@ Object.assign(levelEditor, {
         const isBosses = elements.every(el => levelElements.bossModes.includes(el.type)) && elements.every(el => !el.edited)
         const isMobModes = elements.every(el => levelElements.mobModes.includes(el.type)) && elements.every(el => !el.edited)
         const topSwitch = isShapes ? levelEditor.switchRow("shape", levelElements.groups.shape, elements.every(el => el.type === elements[0].type) ? elements[0].type : "") :
-            isKeys ? levelEditor.switchRow("keyColor", levelElements.keyColors, elements.every(el => el.color === elements[0].color) ? elements[0].color : "", undefined, name => name, "le-tight") :
+            isKeys ? levelEditor.switchRow("keyColor", levelElements.keyColors, elements.every(el => el.color === elements[0].color) ? elements[0].color : "") :
                 isZones ? levelEditor.switchRow("zoneShape", ["box", "circle"], elements.every(el => !!el.circle === !!elements[0].circle) ? (elements[0].circle ? "circle" : "box") : "") :
                     isBosses ? levelEditor.switchRow("bossType", levelElements.bossModes, elements.every(el => el.type === elements[0].type) ? elements[0].type : "", name => levelElements.types[name].tip, name => levelElements.nameOf(name)) :
-                        isMobModes ? levelEditor.switchRow("mobType", levelElements.mobModes, elements.every(el => el.type === elements[0].type) ? elements[0].type : "", name => levelElements.types[name].tip, name => name === "smallMobs" ? "small" : levelElements.nameOf(name), "le-tight") : ""
+                        isMobModes ? levelEditor.switchRow("mobType", levelElements.mobModes, elements.every(el => el.type === elements[0].type) ? elements[0].type : "", name => levelElements.types[name].tip, name => name === "smallMobs" ? "small" : levelElements.nameOf(name)) : ""
         const props = levelEditor.sharedProps(elements)
-        return `<canvas class="le-minimap" data-selection-map title="what's selected, click to fit it in the view"></canvas>${levelEditor.hotkeys(elements.some(levelEditor.isCopyable), elements.some(el => !levelEditor.isSingleton(el)))}<div class="le-row"><span class="le-name">${elements.length} selected</span><span class="le-fill"></span>${topSwitch}</div>
-            ${props.length ? levelEditor.propsCode(elements, props) : ""}
-            ${levelEditor.actionRows(elements, [
+        const transforms = levelEditor.transformLines(elements)
+        const order = levelEditor.orderLine(elements)
+        const hasBody = props.length > 0 || !!transforms || !!order
+        return `<canvas class="le-minimap" data-selection-map title="what's selected, click to fit it in the view"></canvas>${levelEditor.hotkeys(elements.some(levelEditor.isCopyable), elements.some(el => !levelEditor.isSingleton(el)))}<div class="le-code">${levelEditor.codeHeader("selected", String(elements.length), topSwitch, !hasBody)}${hasBody ? `${levelEditor.propsCode(elements, props)}${transforms}${order}<span class="color-symbol">}</span>` : ""}</div>
+            ${levelEditor.actionRows([
             levelEditor.alignButtons(),
-            { //to top and to bottom, a quarter each, share a row with group, alone group is the whole row
-                quarters: levelEditor.orderButtons(elements) +
-                    levelEditor.button("group", elements.some(el => el.group) ? "ungroup" : "group", "", elements.some(el => el.group), undefined, { className: levelEditor.isDrawing(elements) ? "le-half" : "le-wide" }),
-            },
+            levelEditor.button("group", elements.some(el => el.group) ? "ungroup" : "group", "", elements.some(el => el.group)),
         ], true)}`
     },
     inspectAnalysis() { //the analysis in the inspector, each line about elements goes to them when clicked
@@ -4428,8 +4618,7 @@ Object.assign(levelEditor, {
     inspectLevel() { //nothing selected, the minimap, the level's properties, code pieces and elements with edited code to go to, then its code at the bottom
         const height = levelEditor.minimap.height ? ` style="height: ${levelEditor.minimap.height}px"` : "" //the kept drawing's height, see drawMinimap()
         return `<canvas class="le-minimap" data-minimap${height} title="the whole level, click to go there"></canvas>
-            <div class="le-row"><span class="le-name">level</span><span class="le-fill"></span>${levelEditor.switchRow("levelKind", ["training", "progression"], levelEditor.data.isTraining ? "training" : "progression", name => levelEditor.levelKindTips[name])}</div>
-            ${levelEditor.propsCode([levelEditor.data], levelElements.level.props.filter(prop => !prop.isShown || prop.isShown(levelEditor.data)))}
+            <div class="le-code">${levelEditor.codeHeader("level", "", levelEditor.switchRow("levelKind", ["training", "progression"], levelEditor.data.isTraining ? "training" : "progression", name => levelEditor.levelKindTips[name]))}${levelEditor.propsCode([levelEditor.data], levelElements.level.props.filter(prop => !prop.isShown || prop.isShown(levelEditor.data)))}<span class="color-symbol">}</span></div>
             ${levelEditor.nameError ? `<div class="le-error">//name not changed: ${levelEditor.escape(levelEditor.nameError)}</div>` : ""}
             ${levelData.codeError ? `<div class="le-error">//${levelEditor.escape(levelData.codeError.message)}</div>` : ""}
             ${levelEditor.levelCodeLinks()}
@@ -4441,20 +4630,45 @@ Object.assign(levelEditor, {
             input.value = levelElements.pathText(levelEditor.vertexElement())
             return
         }
+        if (input.dataset?.rotateDegrees !== undefined) {
+            input.value = levelEditor.formatValue(levelEditor.rotateDegrees)
+            input.style.width = levelEditor.fieldWidth(input.value)
+            return
+        }
+        if (input.dataset?.spot) {
+            const el = levelEditor.selected().length === 1 ? levelEditor.selected()[0] : null
+            const [i, axis] = input.dataset.spot.split(":").map(Number)
+            if (el?.spots?.[i]) {
+                input.value = levelEditor.formatValue(el.spots[i][axis])
+                input.style.width = levelEditor.fieldWidth(input.value)
+            }
+            return
+        }
         if (!input.dataset || !input.dataset.key) return
         if (input.dataset.owner === "many") { //back to their shared value, or blank
             const elements = levelEditor.selected()
             const prop = elements.length && levelEditor.findProp(input.dataset.key, elements[0])
             const value = prop && levelEditor.manyValue(elements, prop)
-            if (prop && input.type !== "checkbox") input.value = value === undefined ? "" : levelEditor.formatValue(value)
+            if (prop && !input.matches?.(".le-code-bool")) {
+                input.value = value === undefined ? "" : levelEditor.formatValue(value)
+                if (input.matches?.(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
+            }
             return
         }
         const owner = levelEditor.ownerOf(input)
         const prop = levelEditor.findProp(input.dataset.key, owner)
-        if (prop && input.type !== "checkbox") input.value = levelEditor.formatValue(levelEditor.propValue(owner, prop))
+        if (prop && !input.matches?.(".le-code-bool")) {
+            input.value = levelEditor.formatValue(levelEditor.propValue(owner, prop))
+            if (input.matches?.(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
+        }
+    },
+    toggleBool(button) { //true/false/mixed toggle button in the inspector
+        const next = button.getAttribute("aria-pressed") !== "true" //false and mixed both turn on
+        levelEditor.setBoolButton(button, next)
+        levelEditor.setProp(button)
     },
     readValue(input, prop) { //{ value } from a field, or null if it isn't one
-        if (prop.kind === "bool") return { value: input.checked }
+        if (prop.kind === "bool") return { value: input.getAttribute?.("aria-pressed") === "true" }
         if (prop.kind === "ref") return { value: input.value === "" ? null : Number(input.value) }
         if (prop.kind === "number") {
             let value = Number(input.value)
@@ -4486,6 +4700,35 @@ Object.assign(levelEditor, {
         })
         levelEditor.refreshRight()
     },
+    setRotateDegrees(input) { //commit the typed degrees in rotate(90), reverting if invalid
+        const value = Number(input.value)
+        if (input.value.trim() === "" || !Number.isFinite(value)) {
+            levelEditor.revertField(input)
+            return false
+        }
+        levelEditor.rotateDegrees = value
+        input.value = levelEditor.formatValue(value)
+        input.style.width = levelEditor.fieldWidth(input.value)
+        return true
+    },
+    setSpot(input) { //from an inline [x, y] field in a boss's spots list
+        const el = levelEditor.selected().length === 1 ? levelEditor.selected()[0] : null
+        const [i, axis] = input.dataset.spot.split(":").map(Number)
+        const value = Number(input.value)
+        if (!el?.spots?.[i] || input.value.trim() === "" || !Number.isFinite(value)) return levelEditor.revertField(input)
+        levelEditor.edit(`${levelEditor.describe([el])} spot ${i + 2}.${axis ? "y" : "x"} = ${levelEditor.formatValue(value)}`, () => {
+            el.spots[i][axis] = value
+            return [el.id]
+        })
+        levelEditor.refreshRight()
+    },
+    stepSpot(input, direction) { //arrow keys in an inline boss spot field
+        const step = Math.max(1, levelEditor.grid) * direction
+        const value = Number(input.value)
+        input.value = levelEditor.formatValue(Number(((Number.isFinite(value) ? value : 0) + step).toFixed(6)))
+        input.style.width = levelEditor.fieldWidth(input.value)
+        levelEditor.setSpot(input)
+    },
     setProp(input) { //from a field, for the selected element, or the level for level property fields
         if (input.dataset.owner === "many") return levelEditor.setManyProp(input)
         const key = input.dataset.key
@@ -4497,10 +4740,7 @@ Object.assign(levelEditor, {
         const value = read.value
         if (owner === levelEditor.data) {
             levelEditor.setLevelProp(key, value)
-            if (prop.kind === "number" && input.isConnected && levelEditor.scrub?.input !== input) {
-                levelEditor.revertField(input)
-                if (input.matches(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
-            }
+            if (prop.kind === "number" && input.isConnected && levelEditor.scrub?.input !== input) levelEditor.revertField(input)
             return
         }
         const el = owner
@@ -4553,6 +4793,7 @@ Object.assign(levelEditor, {
         const step = (prop.isGrid ? Math.max(1, levelEditor.grid) : prop.step || 1) * direction
         const value = Number(input.value)
         input.value = levelEditor.formatValue(Number(((Number.isFinite(value) ? value : 0) + step).toFixed(6)))
+        if (input.matches?.(".le-value")) input.style.width = levelEditor.fieldWidth(input.value || input.placeholder)
         levelEditor.setProp(input)
     },
     scrubStart(event) { //mouse down on a number field or its name, dragging left or right changes it, a click on the field still types
@@ -4657,6 +4898,11 @@ Object.assign(levelEditor, {
             if (event.key === "Escape") levelEditor.revertField(event.target) //put the saved value back before blur commits it
             if (event.key === "Escape" && id === "level-editor-code") levelEditor.run("closeCode")
             if (event.key === "Enter" && event.target.matches("[data-version-name]")) levelEditor.run("saveVersion") //enter saves a named version
+            if (event.key === "Enter" && event.target.matches("[data-rotate-degrees]")) {
+                if (levelEditor.setRotateDegrees(event.target)) {
+                    levelEditor.run("rotate", event.shiftKey ? -levelEditor.rotateDegrees : levelEditor.rotateDegrees)
+                }
+            }
             if (id === "level-editor-code" && event.target.matches("textarea") && !event.target.readOnly) { //typing code
                 if (event.key === "Tab") {
                     event.preventDefault()
@@ -4668,22 +4914,33 @@ Object.assign(levelEditor, {
                     levelEditor.run(levelEditor.codeEditing && !document.querySelector('#level-editor-code [data-command="applyCode"]').hidden ? "applyCode" : "importText")
                 }
             }
-            if (event.key === "Escape" || (event.key === "Enter" && event.target.readOnly !== false)) event.target.blur() //enter types a new line in the import box
+            if (event.key === "Escape" || (event.key === "Enter" && !event.target.matches?.("textarea:not([readonly])"))) event.target.blur() //enter types a new line in editable textareas like the code and vertices boxes
             if (levelEditor.isTyping(event.target)) event.stopPropagation() //after clicking a menu or button, WASD still moves the player
         })
-        panel.addEventListener("click", event => { //a menu or checkbox clicked with the mouse lets go of focus, so the field key (space) doesn't toggle it again
-            const el = document.activeElement //a label's click focuses its checkbox
-            if (event.detail !== 0 && panel.contains(el) && el.matches("summary, input[type=checkbox]")) el.blur()
+        panel.addEventListener("click", event => { //a menu summary clicked with the mouse lets go of focus, so the field key (space) doesn't toggle it again
+            const el = document.activeElement
+            if (event.detail !== 0 && panel.contains(el) && el.matches("summary")) el.blur()
         })
         panel.addEventListener("click", event => {
+            const bool = event.target.closest("button.le-code-bool[data-key]")
+            if (bool) {
+                if (event.detail !== 0) bool.blur() //like menus, so the field key (space) doesn't toggle it again
+                levelEditor.toggleBool(bool)
+                return
+            }
             const button = event.target.closest("button[data-command], pre[data-command]")
             if (!button) return
             if (button.closest("summary")) event.preventDefault() //the explorer's hide and lock don't fold their type
             if (levelEditor.isPaletteClick) return //it was dragged onto the level
             if (event.detail !== 0) button.blur() //like menus, so the field key (space) doesn't press it again
             if (button.matches(".le-add-item")) levelEditor.setRecentAdd(button.dataset.arg)
+            if (button.dataset.command === "rotate" && !button.dataset.arg) {
+                const degInput = button.parentElement?.querySelector?.("[data-rotate-degrees]")
+                if (degInput && !levelEditor.setRotateDegrees(degInput)) return
+            }
+            const rawArg = button.dataset.command === "rotate" && !button.dataset.arg ? levelEditor.rotateDegrees : button.dataset.arg
             const isBackward = event.shiftKey && button.dataset.command === "rotate" //shift turns counterclockwise
-            levelEditor.run(button.dataset.command, isBackward ? -Number(button.dataset.arg) : button.dataset.arg)
+            levelEditor.run(button.dataset.command, isBackward ? -Number(rawArg) : rawArg)
         })
     }
     const left = document.getElementById("level-editor-left")
@@ -4761,6 +5018,11 @@ Object.assign(levelEditor, {
     }, true)
     right.addEventListener("change", event => {
         const input = event.target
+        if (input.tagName === "SELECT") input.blur() //so WASD and space still go to the game after picking from any inspector list
+        if (input.dataset.switch) { //inspector header mode switcher (shape, levelKind, triggerMode, etc.)
+            if (input.value) levelEditor.run(input.dataset.switch, input.value)
+            return
+        }
         if (input.dataset.linkTo && input.value) { //the button's link list
             const button = levelData.find(levelEditor.data, Number(input.dataset.linkTo))
             const el = levelData.find(levelEditor.data, Number(input.value))
@@ -4771,6 +5033,12 @@ Object.assign(levelEditor, {
             if (input.value) levelEditor.run("veto", `${input.dataset.veto}:${input.value}`)
             return
         }
+        if (input.dataset.pool) { //a pool list, what's picked is added or removed
+            if (input.value) levelEditor.run("spawnPool", `${input.dataset.pool}:${input.value}`)
+            return
+        }
+        if (input.dataset.rotateDegrees !== undefined) return levelEditor.setRotateDegrees(input)
+        if (input.dataset.spot) return levelEditor.setSpot(input)
         if (input.dataset.key) levelEditor.setProp(input)
         if (input.matches("[data-vertices]")) {
             const el = levelEditor.vertexElement()
@@ -4825,7 +5093,13 @@ Object.assign(levelEditor, {
         panel.addEventListener("keydown", event => {
             if (event.target.matches("input.le-value") && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
                 event.preventDefault()
-                levelEditor.stepProp(event.target, (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 10 : 1))
+                const direction = (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 10 : 1)
+                if (event.target.dataset.rotateDegrees !== undefined) {
+                    const value = Number(event.target.value)
+                    event.target.value = levelEditor.formatValue(Number(((Number.isFinite(value) ? value : levelEditor.rotateDegrees) + direction).toFixed(6)))
+                    levelEditor.setRotateDegrees(event.target)
+                } else if (event.target.dataset.spot) levelEditor.stepSpot(event.target, direction)
+                else levelEditor.stepProp(event.target, direction)
             }
         })
     }

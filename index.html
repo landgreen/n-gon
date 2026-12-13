@@ -49,28 +49,14 @@
     <div style="position: absolute; top:0;right:0;">
         <div id="pause-grid-right" class="pause-grid"></div>
     </div>
-    <!-- the title page buttons, stacked from the bottom right corner, narrowest on top, hidden ones take no space -->
+    <!-- the title page buttons, stacked from the bottom right corner in index.html's order, narrowest on top, hidden ones take no space -->
     <div id="splash-buttons">
-        <svg class="SVG-button SVG-button-splash" id="start-button" width="82" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="simulation.startGame()">
-            <text x="10" y="32">start</text>
-        </svg>
-        <svg class="SVG-button SVG-button-splash" id="level-editor-splash-button" width="96" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="levelEditor.open()">
-            <title>level editor</title>
-            <text x="10" y="32">editor</text>
-        </svg>
-        <svg class="SVG-button SVG-button-splash" id="tutorial-button" width="112" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="level.startTutorial()">
-            <text x="10" y="32">tutorial</text>
-        </svg>
-        <svg class="SVG-button SVG-button-splash" id="continue-button" width="135" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="saveGame.continueRun()">
-            <title>continue</title>
-            <text x="10" y="32">continue</text>
-        </svg>
-        <svg class="SVG-button SVG-button-splash" id="community-button" width="166" height="45" stroke='none' fill='#333' font-size="30px" font-family="Arial, sans-serif" onclick="level.chooseCommunityTraining()">
-            <text x="10" y="32">community</text>
-        </svg>
-        <svg class="SVG-button SVG-button-splash" id="experiment-button" width="170" height="45">
-            <text stroke='none' fill='#333' stroke-width="2" font-size="30px" font-family="Arial, sans-serif" x="10" y="32">experiment</text>
-        </svg>
+        <button type="button" class="SVG-button SVG-button-splash" id="start-button" onclick="simulation.startGame()">start</button>
+        <button type="button" class="SVG-button SVG-button-splash" id="level-editor-splash-button" title="level editor" onclick="levelEditor.open()">editor</button>
+        <button type="button" class="SVG-button SVG-button-splash" id="tutorial-button" onclick="level.startTutorial()">tutorial</button>
+        <button type="button" class="SVG-button SVG-button-splash" id="continue-button" title="continue" onclick="saveGame.continueRun()">continue</button>
+        <button type="button" class="SVG-button SVG-button-splash" id="community-button" onclick="level.chooseCommunityTraining()">community</button>
+        <button type="button" class="SVG-button SVG-button-splash" id="experiment-button">experiment</button>
     </div>
 
 
@@ -78,43 +64,21 @@
         <div>
             <details id='settings-details' name="front-page-group">
                 <summary>settings</summary>
-                <div class="details-div" style="line-height: 150%;">
-                    <input onclick="build.hideHUD()" type="checkbox" id="hide-hud" name="hide-hud" style="width:17px; height:17px;">
-                    <label for="hide-hud" title="hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks">performance mode</label>
-                    <br>
-                    <input onclick="build.showDmgNumbers()" type="checkbox" id="show-num" name="show-num" style="width:17px; height:17px;" checked>
-                    <label for="show-num" title="show in game combat text">damage numbers</label>
-                    <br>
-                    <input onclick="build.lineOfSight()" type="checkbox" id="line-of-sight" name="line-of-sight" style="width:17px; height:17px;">
-                    <label for="line-of-sight" title="walls block your view on every level, like on subway">line of sight <span style="color:#aaa; font-size:0.75em;">(beta, low performance)</span></label>
-                    <br>
-                    <input type="checkbox" id="auto-fullscreen" name="auto-fullscreen" style="width:17px; height:17px;">
-                    <label for="auto-fullscreen" title="enter fullscreen when you start a run">auto fullscreen</label>
-                    <br>
-                    <label for="fps-select" title="use this to slow the game down">limit frames per second:</label>
-                    <select name="fps-select" id="fps-select">
-                        <option value="max" selected>no cap</option>
-                        <option value="72">72 fps</option>
-                        <option value="60">60 fps</option>
-                        <option value="45">45 fps</option>
-                        <option value="30">30 fps</option>
-                    </select>
-                    <br>
-                    <br>
-                    <label for="import-save-text" data-help="checkpoint">import checkpoint:</label>
-                    <button onclick="document.getElementById('import-save-file').click()" class='sort-button' style="font-size:1em;">load file</button>
-                    <input type="file" id="import-save-file" accept=".ngon,.txt,text/plain" style="display: none;" onchange="saveGame.importFromFile(this)">
-                    <br>
-                    <input id="import-save-text" name="import-save-text" placeholder="paste checkpoint code" autocomplete="off" spellcheck="false" style="width: 192px;" onkeydown="if (event.key === 'Enter') saveGame.importFromBox()" />:
-                    <button onclick="saveGame.importFromBox()" class='sort-button' style="font-size:1em;">load code</button>
-                    <br>
-                    <br>
-                    <button type="button" class="sort-button" style="font-size:1em;" aria-controls="level-pool" onclick="levelPoolMenu.showProgression()" title="choose which levels can show up in a run">level pool</button>
-                    <button type="button" class="sort-button" style="font-size:1em;" aria-controls="seed-inspector" onclick="seedRng.openInspector()" title="preview levels, mobs, bosses, constraints, and starting gun, field, and tech choices">inspect seed</button>
-                    <br>
-                    <label for="seed" title="the seed determines level order, tech choices, and mob types">randomization seed:</label>
-                    <input type="text" id="seed" name="seed" autocomplete="off" spellcheck="false" minlength="1" style="width: 110px;">
-                    <br><span id="previous-seed" style="color:#bbb"></span>
+                <div class="details-div settings-code-drawer">
+                    <div class="le-code"><span class="color-symbol">{</span>
+                        <div class="le-prop"><span class="color-var" title="show in game combat text">isDamageNumbers</span><span class="color-symbol">:</span> <button type="button" id="show-num" class="le-code-bool is-on" onclick="settings.isDamageNumbers = !settings.isDamageNumbers" aria-pressed="true" title="click to toggle">true</button><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><span class="color-var" title="hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks">isPerformanceMode</span><span class="color-symbol">:</span> <button type="button" id="hide-hud" class="le-code-bool" onclick="settings.isPerformanceMode = !settings.isPerformanceMode" aria-pressed="false" title="click to toggle">false</button><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><span class="color-var" title="enter fullscreen when you start a run">isAutoFullscreen</span><span class="color-symbol">:</span> <button type="button" id="auto-fullscreen" class="le-code-bool" onclick="settings.isAutoFullscreen = !settings.isAutoFullscreen" aria-pressed="false" title="click to toggle">false</button><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><span class="color-var" title="walls block your view on every level, like on subway (low performance)">isLineOfSight</span><span class="color-symbol">:</span> <button type="button" id="line-of-sight" class="le-code-bool" onclick="settings.isLineOfSight = !settings.isLineOfSight" aria-pressed="false" title="click to toggle">false</button><span class="color-symbol">,</span> <span class="le-comment">// low performance</span></div>
+                        <div class="le-prop"><span class="color-var" title="limit frames per second — use this to slow the game down">fpsCap</span><span class="color-symbol">: [</span><span id="fps-select" class="settings-fps-list" role="group" aria-label="limit frames per second"><button type="button" class="le-code-opt is-on" data-fps="max" onclick="settings.fpsCap = null" aria-pressed="true" title="no fps cap">null</button><button type="button" class="le-code-opt" data-fps="72" onclick="settings.fpsCap = 72" aria-pressed="false">72</button><button type="button" class="le-code-opt" data-fps="60" onclick="settings.fpsCap = 60" aria-pressed="false">60</button><button type="button" class="le-code-opt" data-fps="45" onclick="settings.fpsCap = 45" aria-pressed="false">45</button><button type="button" class="le-code-opt" data-fps="30" onclick="settings.fpsCap = 30" aria-pressed="false">30</button></span><span class="color-symbol">],</span></div>
+                        <div class="le-prop"><span class="color-var" title="set a custom seed for the next run, or leave blank for random">seed</span><span class="color-symbol">:</span> <span class="le-quote">"</span><input id="seed-input" name="seed-input" type="text" aria-label="run seed" placeholder="random" autocomplete="off" spellcheck="false" /><span class="le-quote">"</span> <span class="settings-seed-actions"><button type="button" id="seed-generate-button" class="le-code-call" onclick="settings.generate(); if (event.detail) this.blur()" title="generate a new random seed">generate()</button><button type="button" id="seed-prev-button" class="le-code-call" onclick="settings.prev(); if (event.detail) this.blur()" title="replay previous run's seed" hidden>prev()</button></span><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><button type="button" id="seed-button" class="le-code-call" aria-controls="seed-inspector" aria-expanded="false" onclick="settings.seedForecast(); if (event.detail) this.blur()" title="preview guns, fields, starting tech, levels, and bosses for this seed">seedForecast()</button><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><button type="button" class="le-code-call le-code-call-fn" onclick="settings.loadCheckpointCode(document.getElementById('import-save-text').value)" title="load the pasted checkpoint code&#10;exported checkpoints keep your build, stats, difficulty, seed, and level order from the start of a level, and can be reused even after you die or win.">loadCheckpointCode</button><span class="le-code-paren">(</span><span class="le-quote">"</span><input id="import-save-text" name="import-save-text" aria-label="checkpoint code" placeholder="paste code" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') settings.loadCheckpointCode(this.value)" /><span class="le-quote">"</span><span class="le-code-paren">)</span><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><button type="button" class="le-code-call" onclick="settings.loadCheckpointFile()" title="load a .ngon checkpoint file&#10;exported checkpoints keep your build, stats, difficulty, seed, and level order from the start of a level, and can be reused even after you die or win.">loadCheckpointFile()</button><span class="color-symbol">,</span><input type="file" id="import-save-file" accept=".ngon,.txt,text/plain" style="display: none;" onchange="saveGame.importFromFile(this)"></div>
+                        <div class="le-prop"><button type="button" id="level-pool-button" class="le-code-call" aria-controls="level-pool" aria-expanded="false" onclick="settings.levelPool()" title="choose which levels can show up in a run">levelPool()</button><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><span class="color-var" title="hue (0–360) for menus, title page, and level editor — double-click slider to reset">uiHue</span><span class="color-symbol">:</span> <input id="ui-hue-slider" class="settings-theme-slider settings-hue-slider" type="range" min="0" max="360" step="1" value="275" aria-label="UI hue" oninput="build.previewUiTheme(this.value, null)" onchange="settings.uiHue = Number(this.value)" ondblclick="settings.uiHue = build.defaultUiHue" /><span id="ui-hue-value" class="settings-theme-val">275</span><span class="color-symbol">,</span></div>
+                        <div class="le-prop"><span class="color-var" title="saturation (0–1.5) for menus, title page, and level editor — 0 is monochrome, double-click slider to reset">uiChroma</span><span class="color-symbol">:</span> <input id="ui-chroma-slider" class="settings-theme-slider settings-chroma-slider" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="UI saturation" oninput="build.previewUiTheme(null, this.value)" onchange="settings.uiChroma = Number(this.value)" ondblclick="settings.uiChroma = build.defaultUiChroma" /><span id="ui-chroma-value" class="settings-theme-val">1</span><span class="color-symbol">,</span> <button type="button" id="ui-theme-reset" class="le-code-call settings-theme-reset" onclick="settings.resetUiColor(); if (event.detail) this.blur()" title="restore default lavender UI theme" hidden>reset()</button></div>
+                    <span class="color-symbol">}</span></div>
                     <!-- gamepad support, disabled for now, might add it back later
                     <br>
                     <br>
@@ -131,121 +95,45 @@
         <div>
             <details id="control-details" name="front-page-group">
                 <summary>controls</summary>
-                <div class="details-div" style="max-width: 24rem;">
-                    To change controls, click a box
-                    <br>and press an unused key.
-                    <br><br>
-                    <table id="control-table">
-                        <tr>
-                            <th>FIRE</th>
-                            <td id='key-fire' class='key-input'>F</td>
-                            <td class='key-used'>MouseLeft</td>
-                            <td></td>
-                        </tr>
-                        <tr>
-                            <th>FIELD</th>
-                            <td id='key-field' class='key-input'>SPACE</td>
-                            <td class='key-used'>MouseRight</td>
-                        </tr>
-                        <tr>
-                            <th>JUMP</th>
-                            <td id='key-up' class='key-input'>W</td>
-                            <td class='key-used'>ArrowUp</td>
-                        </tr>
-                        <tr>
-                            <th>CROUCH</th>
-                            <td id='key-down' class='key-input'>S</td>
-                            <td class='key-used'>ArrowDown</td>
-                        </tr>
-                        <tr>
-                            <th>LEFT</th>
-                            <td id='key-left' class='key-input'>A</td>
-                            <td class='key-used'>ArrowLeft</td>
-                        </tr>
-                        <tr>
-                            <th>RIGHT</th>
-                            <td id='key-right' class='key-input'>D</td>
-                            <td class='key-used'>ArrowRight</td>
-                        </tr>
-                        <tr>
-                            <th>GUN →</th>
-                            <td id='key-next-gun' class='key-input'>Q</td>
-                            <td class='key-used'>MouseWheel</td>
-                        </tr>
-                        <tr>
-                            <th>GUN ←</th>
-                            <td id='key-previous-gun' class='key-input'>E</td>
-                            <td class='key-used'>MouseWheel</td>
-                        </tr>
-                        <tr style="opacity:0.5;">
-                            <th>GUN #</th>
-                            <td id="key-num" class='key-input'>Num</td>
-                        </tr>
-                        <tr>
-                            <th>PAUSE</th>
-                            <td id='key-pause' class='key-input'>P</td>
-                            <td></td>
-                        </tr>
-                        <tr>
-                            <th>FULLSCREEN</th>
-                            <td id='key-fullscreen' class='key-input'>O</td>
-                            <td></td>
-                        </tr>
-                        <tr id="control-testing">
-                            <th>TESTING</th>
-                            <td id='key-testing' class='key-input'>T</td>
-                            <td></td>
-                        </tr>
-                    </table>
-                    <br><button id="control-reset" type="button">reset</button><span style="font-size: 60%;"> to default
-                        keys</span>
-                </div>
+                <div class="details-div settings-code-drawer control-drawer"></div>
             </details>
         </div>
         <div>
             <details id="music-details" name="front-page-group">
                 <summary>music</summary>
-                <div class="details-div" style="max-width: 20rem;font-size: 85%;">
-                    playlists
-                    <br><a data-music-playlist="instrumental" href="https://music.youtube.com/watch?v=lDlU08RU7Tk&amp;list=PLea2HwrA4R0E" target="_blank" rel="noopener noreferrer">instrumental</a> <span style="color:#ccc;">shoegaze classical</span>
-                    <br><a data-music-playlist="old-stuff" href="https://music.youtube.com/watch?v=qumO-vBey2Q&amp;list=PLbjRnln-q160" target="_blank" rel="noopener noreferrer">old stuff</a> <span style="color:#ccc;">new wave indie motown</span>
-                    <br>
-                    <br>video game OST
-                    <br><a data-music-playlist="hollow-knight" href="https://music.youtube.com/watch?v=NSlkW1fFkyo&amp;list=PLmOldskd2VbL7_t-NE9p6rEboq_v0AHko" target="_blank" rel="noopener noreferrer">Hollow Knight</a>
-                    <a data-music-playlist="silksong" href="https://music.youtube.com/watch?v=yUfD7w5y3Ug&amp;list=PLbNT78Q7M14yC4iIN4RaQqGa6q6zY6bqc" target="_blank" rel="noopener noreferrer" style="float: right;">Silksong</a>
-                    <br><a data-music-playlist="animal-well" href="https://music.youtube.com/watch?v=yccb86YuwXs&amp;list=PLS7HzNXh-PwozVLyFxG3a7-0HplJwKPY2" target="_blank" rel="noopener noreferrer">Animal Well</a>
-                    <a data-music-playlist="disco-elysium" href="https://music.youtube.com/watch?v=qMUoWTEIGx4&amp;list=OLAK5uy_n_Y491JJMFBAxR3v_o5LLTgu20URfxpuw" target="_blank" rel="noopener noreferrer" style="float: right;">Disco Elysium</a>
-                    <br><a data-music-playlist="undertale" href="https://music.youtube.com/watch?v=3BR7-AzE2dQ&amp;list=OLAK5uy_ljXkQlhVlWyV7BxSxMMzgOLbzYS_-JPt4" target="_blank" rel="noopener noreferrer">UNDERTALE</a>
-                    <a data-music-playlist="deltarune" href="https://music.youtube.com/watch?v=XEdoMoV4D6k&amp;list=OLAK5uy_kidGzGmzCUSJK1LAtIh7ngZwRF9MT3qjE" target="_blank" rel="noopener noreferrer" style="float: right;">deltarune</a>
-                    <br>
-                    <br><label for="music-service-select">service:</label>
-                    <select id="music-service-select" class="music-service-select" data-music-service>
-                        <option value="youtube">YouTube</option>
-                        <option value="spotify">Spotify</option>
-                        <option value="apple">Apple Music</option>
-                    </select>
+                <div class="details-div text-file-drawer music-drawer">
+                    <div class="music-drawer-body">
+                        <div><strong>playlists</strong></div>
+                        <div class="text-file-list">
+                            <div><a data-music-playlist="instrumental" href="https://music.youtube.com/watch?v=lDlU08RU7Tk&amp;list=PLea2HwrA4R0E" target="_blank" rel="noopener noreferrer">instrumental</a> <span class="text-file-note">(shoegaze classical)</span></div>
+                            <div><a data-music-playlist="old-stuff" href="https://music.youtube.com/watch?v=qumO-vBey2Q&amp;list=PLbjRnln-q160" target="_blank" rel="noopener noreferrer">old stuff</a> <span class="text-file-note">(new wave indie motown)</span></div>
+                        </div>
+                        <div class="text-file-section"><strong>video game OST</strong></div>
+                        <div class="text-file-cols">
+                            <a data-music-playlist="hollow-knight" href="https://music.youtube.com/watch?v=NSlkW1fFkyo&amp;list=PLmOldskd2VbL7_t-NE9p6rEboq_v0AHko" target="_blank" rel="noopener noreferrer">Hollow Knight</a>
+                            <a data-music-playlist="silksong" href="https://music.youtube.com/watch?v=yUfD7w5y3Ug&amp;list=PLbNT78Q7M14yC4iIN4RaQqGa6q6zY6bqc" target="_blank" rel="noopener noreferrer">Silksong</a>
+                            <a data-music-playlist="animal-well" href="https://music.youtube.com/watch?v=yccb86YuwXs&amp;list=PLS7HzNXh-PwozVLyFxG3a7-0HplJwKPY2" target="_blank" rel="noopener noreferrer">Animal Well</a>
+                            <a data-music-playlist="disco-elysium" href="https://music.youtube.com/watch?v=qMUoWTEIGx4&amp;list=OLAK5uy_n_Y491JJMFBAxR3v_o5LLTgu20URfxpuw" target="_blank" rel="noopener noreferrer">Disco Elysium</a>
+                            <a data-music-playlist="undertale" href="https://music.youtube.com/watch?v=3BR7-AzE2dQ&amp;list=OLAK5uy_ljXkQlhVlWyV7BxSxMMzgOLbzYS_-JPt4" target="_blank" rel="noopener noreferrer">UNDERTALE</a>
+                            <a data-music-playlist="deltarune" href="https://music.youtube.com/watch?v=XEdoMoV4D6k&amp;list=OLAK5uy_kidGzGmzCUSJK1LAtIh7ngZwRF9MT3qjE" target="_blank" rel="noopener noreferrer">deltarune</a>
+                        </div>
+                    </div>
+                    <div class="music-service-tabs" role="group" aria-label="music service"><button type="button" class="music-service-tab is-on" data-music-service="youtube" aria-pressed="true">YouTube</button><button type="button" class="music-service-tab" data-music-service="spotify" aria-pressed="false">Spotify</button><button type="button" class="music-service-tab" data-music-service="apple" aria-pressed="false">Apple Music</button></div>
                 </div>
-
             </details>
         </div>
         <div>
             <details id="updates" name="front-page-group">
                 <summary>updates</summary>
-                <div id="updates-div" class="details-div" style="font-size: 70%;height: 400px;overflow: scroll;max-width: 75rem;"></div>
+                <div id="updates-div" class="details-div text-file-drawer"></div>
             </details>
         </div>
         <div>
-            <details name="front-page-group">
+            <details id="about-details" name="front-page-group">
                 <summary>about</summary>
-                <div class="details-div" style="max-width: 24rem;padding:0.6em;font-size: 1.3rem;">
-                    <span>a game about self-locating uncertainty</span>
-                    <a id="github" href="https://github.com/landgreen/n-gon" aria-label="github">
-                        <!-- <svg viewBox="0 0 100 16" xmlns="http://www.w3.org/2000/svg" fill="#1B1F23">
-                            <path d="M8 0C3.58 0 0 3.58 0 8C0 11.54 2.29 14.53 5.47 15.59C5.87 15.66 6.02 15.42 6.02 15.21C6.02 15.02 6.01 14.39 6.01 13.72C4 14.09 3.48 13.23 3.32 12.78C3.23 12.55 2.84 11.84 2.5 11.65C2.22 11.5 1.82 11.13 2.49 11.12C3.12 11.11 3.57 11.7 3.72 11.94C4.44 13.15 5.59 12.81 6.05 12.6C6.12 12.08 6.33 11.73 6.56 11.53C4.78 11.33 2.92 10.64 2.92 7.58C2.92 6.71 3.23 5.99 3.74 5.43C3.66 5.23 3.38 4.41 3.82 3.31C3.82 3.31 4.49 3.1 6.02 4.13C6.66 3.95 7.34 3.86 8.02 3.86C8.7 3.86 9.38 3.95 10.02 4.13C11.55 3.09 12.22 3.31 12.22 3.31C12.66 4.41 12.38 5.23 12.3 5.43C12.81 5.99 13.12 6.7 13.12 7.58C13.12 10.65 11.25 11.33 9.47 11.53C9.76 11.78 10.01 12.26 10.01 13.01C10.01 14.08 10 14.94 10 15.21C10 15.42 10.15 15.67 10.55 15.59C13.71 14.53 16 11.53 16 8C16 3.58 12.42 0 8 0Z" />
-                            <g stroke='none' font-size="8px" font-family="Arial Black, sans-serif">
-                                <text x="19" y="11">Github</text>
-                            </g>
-                        </svg> -->
+                <div class="details-div text-file-drawer about-drawer">
+                    <div>a game about self-locating uncertainty</div>
+                    <a id="github" class="about-logo" href="https://github.com/landgreen/n-gon" aria-label="github">
                         <svg viewBox="-19 -8 40 16" xmlns="http://www.w3.org/2000/svg" stroke="#333" stroke-width="0.4">
                             <defs>
                                 <linearGradient id="horizontalGradient" x1="-8" y1="0" x2="8" y2="0" gradientUnits="userSpaceOnUse">
@@ -258,56 +146,42 @@
                             <path d="M5.3 0 h1.7" stroke="#1B1F23" />
                         </svg>
                     </a>
-                    <p>
-                        I wrote n-gon in JavaScript, CSS, and HTML using the matter.js 2-D physics library.
-                        The code is free and open source on <a id="github" href="https://github.com/landgreen/n-gon" aria-label="github">GitHub</a>.
-                        This is just my hobby project, but I try to fix bugs when <a id="github" href="https://github.com/landgreen/n-gon/issues" aria-label="github">reported</a>.
-                    </p>
-
-                    <span style="max-width: 25rem; line-height: 180%;">
-                        <label for="classic-select" title="play older versions of n-gon">classic n-gon:</label>
-                        <select name="classic-select" id="classic-select" onChange="window.location.href=this.value">
-                            <option value="https://scratch.mit.edu/projects/14005697/fullscreen/">mech: 2014</option>
-                            <option value="https://scratch.mit.edu/projects/22573757/fullscreen/">spacetime: 2015
-                            </option>
-                            <option value="https://scratch.mit.edu/projects/41429974/fullscreen/">ballistics: 2015
-                            </option>
-                            <option value="https://scratch.mit.edu/projects/43690666/fullscreen/">portal: 2016</option>
-                            <option value="https://codepen.io/lilgreenland/full/ozXNWZ">side scroller: 2016</option>
-                            <option value="https://codepen.io/lilgreenland/full/wzARJY">side scroller: 2016</option>
-                            <option value="classic/7-1-2017/">LandGame: 2017</option>
-                            <option value="classic/4-15-2018/">n-gon: 2018</option>
-                            <option value="classic/7-11-2019/">n-gon: summer-2019</option>
-                            <option value="classic/9-8-2019/">n-gon: fall-2019</option>
-                            <option value="classic/7-15-2020/">n-gon: summer-2020</option>
-                            <option value="classic/6-1-2021/">n-gon: spring-2021</option>
-                            <option value="classic/11-1-2022/">n-gon: fall-2022</option>
-                            <option value="classic/7-29-2024/">n-gon: summer-2024</option>
-                            <option value="classic/4-14-2025/">n-gon: spring-2025</option>
-                            <option value="" selected>old versions</option>
-                        </select>
-                        <br><label for="links-select" title="community links">community links:</label>
-                        <select name="links-select" id="links-select" onChange="window.location.href=this.value">
-                            <option value="https://scratch.mit.edu/studios/36273655/">n-gon on scratch</option>
-                            <option value="https://www.cornbread2100.com/n-gon-loader">n-commit loader</option>
-                            <option value="https://3xiondev.github.io/n-gon-upgraded">n-gon upgraded</option>
-                            <option value="https://n-gon-enhanced.vercel.app">n-gon enhanced</option>
-                            <option value="https://coaldeficit.github.io/c-gon">c-gon</option>
-                            <option value="https://kgurchiek.github.io/n-gon-portal-gun">n-gon portal gun</option>
-                            <option value="https://github.com/Whyisthisnotavalable/n-scythe">n-scythe</option>
-                            <option value="https://github.com/kgurchiek/n-gon-mobile">n-mobile</option>
-                            <option value="https://github.com/kgurchiek/n-gon-controller">n-controller</option>
-                            <option value="https://github.com/kgurchiek/n-gon-stopwatch">n-stopwatch</option>
-                            <option value="https://github.com/Ant-Throw-Pology/n-qol">n-qol</option>
-                            <option value="https://github.com/c-rxxp-y/n-gon-treasury">n-treasury</option>
-                            <option value="https://github.com/3xionDev/n-docs">n-docs</option>
-                            <option value="https://old.reddit.com/r/n_gon/">n-reddit</option>
-                            <option value="https://www.youtube.com/results?search_query=n-gon">n-tube</option>
-                            <option value="https://n-gon.wiki/">n-wiki</option>
-                            <option value="https://ngon.fandom.com/wiki/N-gon">n-cyclopedia</option>
-                            <option value="" selected>mods, forks, info</option>
-                        </select>
-                    </span>
+                    <p>I wrote n-gon in JavaScript, CSS, and HTML using the matter.js 2-D physics library. The code is free and open source on <a href="https://github.com/landgreen/n-gon">GitHub</a>. This is just my hobby project, but I try to fix bugs when <a href="https://github.com/landgreen/n-gon/issues">reported</a>.</p>
+                    <br>
+                    <div><strong>classic n-gon</strong></div>
+                    <div class="text-file-cols text-file-cols-down">
+                        <span><span class="text-file-note">2014</span> <a href="https://scratch.mit.edu/projects/14005697/fullscreen/">mech</a></span>
+                        <span><span class="text-file-note">2015</span> <a href="https://scratch.mit.edu/projects/22573757/fullscreen/">spacetime</a></span>
+                        <span><span class="text-file-note">2015</span> <a href="https://scratch.mit.edu/projects/41429974/fullscreen/">ballistics</a></span>
+                        <span><span class="text-file-note">2016</span> <a href="https://scratch.mit.edu/projects/43690666/fullscreen/">portal</a></span>
+                        <span><span class="text-file-note">2016</span> <a href="https://codepen.io/lilgreenland/full/ozXNWZ">side scroller</a></span>
+                        <span><span class="text-file-note">2016</span> <a href="https://codepen.io/lilgreenland/full/wzARJY">side scroller 2</a></span>
+                        <span><span class="text-file-note">2017</span> <a href="classic/7-1-2017/">LandGame</a></span>
+                        <span><span class="text-file-note">2018</span> <a href="classic/4-15-2018/">n-gon</a></span>
+                        <span><span class="text-file-note">2019</span> <a href="classic/7-11-2019/">n-gon</a></span>
+                        <span><span class="text-file-note">2019</span> <a href="classic/9-8-2019/">n-gon</a></span>
+                        <span><span class="text-file-note">2020</span> <a href="classic/7-15-2020/">n-gon</a></span>
+                        <span><span class="text-file-note">2021</span> <a href="classic/6-1-2021/">n-gon</a></span>
+                        <span><span class="text-file-note">2022</span> <a href="classic/11-1-2022/">n-gon</a></span>
+                        <span><span class="text-file-note">2024</span> <a href="classic/7-29-2024/">n-gon</a></span>
+                        <span><span class="text-file-note">2025</span> <a href="classic/4-14-2025/">n-gon</a></span>
+                    </div>
+                    <br>
+                    <div><strong>community links</strong></div>
+                    <div class="text-file-cols">
+                        <a href="https://www.cornbread2100.com/n-gon-loader">n-commit loader</a>
+                        <a href="https://old.reddit.com/r/n_gon/">n-reddit</a>
+                        <a href="https://www.youtube.com/results?search_query=n-gon">n-tube</a>
+                        <a href="https://n-gon.wiki/">n-wiki</a>
+                        <a href="https://ngon.fandom.com/wiki/N-gon">n-cyclopedia</a>
+                        <a href="https://3xiondev.github.io/n-gon-upgraded">n-gon upgraded</a>
+                        <a href="https://n-gon-enhanced.vercel.app">n-gon enhanced</a>
+                        <a href="https://coaldeficit.github.io/c-gon">c-gon</a>
+                        <a href="https://github.com/Whyisthisnotavalable/n-scythe">n-scythe</a>
+                        <a href="https://github.com/kgurchiek/n-gon-mobile">n-mobile</a>
+                        <a href="https://github.com/kgurchiek/n-gon-controller">n-controller</a>
+                        <a href="https://scratch.mit.edu/studios/36273655/">n-gon on scratch</a>
+                    </div>
                 </div>
             </details>
         </div>
@@ -336,7 +210,7 @@
         <!-- mouse -->
         <g class="draw-lines3" transform="translate(320,430) scale(0.28)" stroke-linecap="round" stroke-linejoin="round" stroke-width="10px" stroke="#333" fill="none">
             <path class="fade-in" id="splash-mouse" data-platform="flat-top" stroke="none" fill="#fff" d="M827,112 h30 a140,140,0,0,1,140,140 v268 a140,140,0,0,1-140,140 h-60 a140,140,0,0,1-140-140v-268 a140,140,0,0,1,140-140h60" />
-            <path class="fade-in" data-key="fire" d="M832.41,106.64 V322 H651.57 V255 c0-82,67.5-148,150-148 Z" fill="rgb(0, 200, 255)" stroke="none" />
+            <path class="fade-in" data-key="fire" d="M832.41,106.64 V322 H651.57 V255 c0-82,67.5-148,150-148 Z" fill="#fff" stroke="none" />
             <path class="fade-in" data-key="field" d="M832.41,106.64 V322 H1002.43 V255 c0-82,-67.5-148,-150-148 Z" fill="#fff" stroke="none" />
             <path d="M827,112 h30 a140,140,0,0,1,140,140 v268 a140,140,0,0,1-140,140 h-60 a140,140,0,0,1-140-140v-268 a140,140,0,0,1,140-140h60" />
             <path d="M657 317 h340 h-170 v-25 m0 -140 v-42 s 21 -59, -5 -59 S 807 7, 807 7" />

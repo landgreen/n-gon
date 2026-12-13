@@ -166,7 +166,7 @@ const saveGame = {
             plasmaBall: m.plasmaBall ? saveGame.pick(m.plasmaBall, ["circleRadius", "alpha", "isAttached", "isOn", "drain", "radiusLimit", "damage", "effectRadius"]) : null,
             //Match the block that clearMap normally carries between levels; don't serialize Matter references.
             heldBlock: held ? {
-                ...saveGame.pick(held, ["friction", "frictionAir", "frictionStatic", "isKey", "isImmutable"]),
+                ...saveGame.pick(held, ["friction", "frictionAir", "frictionStatic", "collisionMask", "isKey", "isImmutable"]),
                 vertices: held.vertices.map(vertex => ({ x: vertex.x, y: vertex.y })),
             } : null,
             effects: (simulation.ephemera || []).filter(effect => effect.saveType).map(effect => saveGame.props(effect)),
@@ -433,7 +433,7 @@ const saveGame = {
         Math.initialSeed = save.seed
         if (typeof seedRng !== "undefined") seedRng.restore(save.rng)
         Math.seed = save.mathSeed
-        document.getElementById("seed").value = Math.initialSeed
+        if (typeof seedRng !== "undefined") seedRng.setSelectedSeed(Math.initialSeed)
 
         //recalculate things that are derived from the restored values
         level.updateDifficulty()
@@ -516,33 +516,38 @@ const saveGame = {
         return `n-gon checkpoint level ${save.state.level.levelsCleared} ${save.state.level.levels[save.state.level.onLevel] ?? ""} ${save.seed}.ngon`.replace(/\s+/g, " ").trim()
     },
     exportHTML() { //pause menu controls
-        if (!saveGame.latest) return `<div class="pause-row pause-hint"><span data-help="checkpoint">export checkpoint</span><span>available after the first level</span></div>`
-        return `<div id="export-save" class="pause-row"><span data-help="checkpoint">export checkpoint</span><span>
-<button onclick="saveGame.copyCode()" class='sort-button' style="font-size:0.9em;">copy code</button>
-<button onclick="saveGame.download()" class='sort-button' style="font-size:0.9em;">download file</button>
-</span></div>`
+        const info = "auto-saved at the start of each level after the first (build, stats, difficulty, seed, and level order — not in-level progress). load exported copies from title screen settings anytime, even after you die or win."
+        if (!saveGame.latest) return `<div class="le-prop"><span class="color-var" title="${info}">checkpoint</span><span class="color-symbol">:</span> <span class="le-code-null" title="available after the first level">null</span><span class="color-symbol">,</span></div>`
+        const lv = saveGame.latest.state.level
+        const name = String(lv.levels[lv.onLevel] ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+        const from = `level ${lv.levelsCleared}${name ? `: ${name}` : ""}`
+        const copyTitle = `copy checkpoint code to clipboard (${from})&#10;${info}`
+        const fileTitle = `download checkpoint as a .ngon file (${from})&#10;${info}`
+        return `<div id="export-save"><div class="le-prop"><button type="button" class="le-code-call" onclick="settings.copyCheckpoint(); if (event.detail) this.blur()" title="${copyTitle}">copyCheckpoint()</button><span class="color-symbol">,</span></div><div class="le-prop"><button type="button" class="le-code-call" onclick="settings.downloadCheckpoint(); if (event.detail) this.blur()" title="${fileTitle}">downloadCheckpoint()</button><span class="color-symbol">,</span></div></div>`
     },
     async copyCode() {
-        if (!saveGame.latest) return
-        const code = await saveGame.encode(saveGame.latest)
+        const save = saveGame.latest
+        if (!save) return
+        const code = await saveGame.encode(save)
         try {
             await navigator.clipboard.writeText(code)
-            simulation.inGameConsole(`<em>//checkpoint from the start of level ${saveGame.latest.state.level.levelsCleared} copied to clipboard (${code.length} characters)</em>`)
+            simulation.inGameConsole(`<em>//checkpoint from the start of level ${save.state.level.levelsCleared} copied to clipboard (${code.length} characters)</em>`)
         } catch (error) {
             prompt("copy this checkpoint code", code)
         }
     },
     async download() {
-        if (!saveGame.latest) return
-        const code = await saveGame.encode(saveGame.latest)
+        const save = saveGame.latest
+        if (!save) return
+        const code = await saveGame.encode(save)
         const link = document.createElement("a")
         link.href = URL.createObjectURL(new Blob([code], { type: "text/plain" }))
-        link.download = saveGame.fileName(saveGame.latest)
+        link.download = saveGame.fileName(save)
         document.body.appendChild(link)
         link.click()
         link.remove()
         setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-        simulation.inGameConsole(`<em>//checkpoint from the start of level ${saveGame.latest.state.level.levelsCleared} downloaded as ${link.download}</em>`)
+        simulation.inGameConsole(`<em>//checkpoint from the start of level ${save.state.level.levelsCleared} downloaded as ${link.download}</em>`)
     },
     async importText(text) {
         let save = null
@@ -557,11 +562,19 @@ const saveGame = {
             alert("That isn't a valid n-gon checkpoint.")
             return
         }
-        document.getElementById("settings-details").open = false
-        saveGame.load(save)
-    },
-    importFromBox() {
-        saveGame.importText(document.getElementById("import-save-text").value)
+        const details = document.getElementById("settings-details")
+        if (details) details.open = false
+        if (simulation.onTitlePage) {
+            saveGame.load(save)
+        } else {
+            if (typeof levelEditor !== "undefined" && levelEditor.isActive) levelEditor.close()
+            simulation.paused = true
+            requestAnimationFrame(() => {
+                simulation.clearTimeouts()
+                simulation.onTitlePage = true
+                saveGame.load(save)
+            })
+        }
     },
     async importFromFile(input) {
         const file = input.files && input.files[0]
@@ -584,7 +597,7 @@ const saveGame = {
         button.style.display = hasSave && simulation.onTitlePage !== false ? "inline" : "none"
         if (hasSave) {
             const where = `level ${save.state.level.levelsCleared}: ${save.state.level.levels[save.state.level.onLevel] ?? ""}`
-            button.querySelector("title").textContent = `continue from ${where}${save.time ? ` (saved ${saveGame.timeAgo(save.time)})` : ""}`
+            button.title = `continue from ${where}${save.time ? ` (saved ${saveGame.timeAgo(save.time)})` : ""}`
         }
     },
 }

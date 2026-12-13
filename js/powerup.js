@@ -1105,6 +1105,12 @@ const powerUps = {
             powerUps.Casimir.random()
         }
     },
+    isCancelHidden() { //new players can't cancel their first choices on the initial level, until they try the tutorial or show they know the game
+        return level.levelsCleared === 0 && b.inventory.length === 0 && localSettings.isTrainingNotAttempted
+            && !(localSettings.loreCount > 0) //testing mode is unlocked
+            && !(localSettings.runsPlayed > 4)
+            && !(localSettings.mostLevelsCleared > 3)
+    },
     cancelText(type) {
         if (tech.isSuperDeterminism || type === "constraint" || type === "entanglement") {
             return `<div></div>`
@@ -1118,7 +1124,7 @@ const powerUps = {
             //         <span style="position: absolute; left: 0; top: 0;">cancel</span>
             //     </span>
             // </div>`
-        } else if (level.levelsCleared === 0 && localSettings.isTrainingNotAttempted && b.inventory.length === 0) { //don't show cancel if on initial level and haven't done tutorial
+        } else if (powerUps.isCancelHidden()) {
             return `<div class='cancel-card sticky'  style="visibility: hidden;"></div>`
         } else {
             return `<div class='cancel-card sticky' onclick='powerUps.endDraft("${type}",true)' style="width: 85px;">cancel</div>`
@@ -1174,8 +1180,8 @@ const powerUps = {
         } else if (tech.isCancelTech && tech.cancelTechCount === 0 && type !== "entanglement") {
             text += `<span class='cancel-card' onclick='powerUps.endDraft("${type}",true)' style="width: 115px;float: right;font-size:0.9em;padding-top:5px;"><span class="color-randomize">randomize</span></span>`
             // text += `<span class='cancel-card' onclick='powerUps.endDraft("${type}",true)' style="width: 115px;float: right;font-size:0.9em;padding-top:5px;"><span class="color-randomize" style="position: relative; display: inline-block;">randomize<span style="position: absolute; left: 0; top: 0; opacity: 0.5;font-weight:800;font-size:1.5em;font-family: Arial;">cancel</span></span></span>`
-        } else if (!isStopping && level.levelsCleared === 0 && localSettings.isTrainingNotAttempted && b.inventory.length === 0) {
-            text += `<span class='cancel-card' style="visibility: hidden;">cancel</span>` //don't show cancel if on initial level and haven't done tutorial
+        } else if (!isStopping && powerUps.isCancelHidden()) {
+            text += `<span class='cancel-card' style="visibility: hidden;">cancel</span>`
         } else {
             text += `<span class='cancel-card' onclick='powerUps.endDraft("${type}",true)' style="width: 95px;float: right;">cancel</span>`
         }
@@ -2020,10 +2026,11 @@ const powerUps = {
         }
     },
     pauseEjectTech(index) {
-        if ((tech.isPauseEjectTech || simulation.testing) && !simulation.isChoosing && !tech.tech[index].isInstant && m.immuneCycle < m.cycle) { //&& !tech.tech[index].isInput
-            const dmg = tech.pauseEjectTech * 0.01 //* (tech.isEnergyHealth ? Math.pow(m.defense(), 0.6) : m.defense())
+        const entry = tech.tech[index]
+        if ((tech.isPauseEjectTech || simulation.testing) && !simulation.isChoosing && entry?.count && !entry.isInstant && m.immuneCycle < m.cycle) {
+            const dmg = tech.pauseEjectTech * 0.01
             if ((!tech.isEnergyHealth && dmg < m.health) || (tech.isEnergyHealth && dmg < m.energy)) {
-                tech.tech[index].frequency = 0 //banish tech
+                entry.frequency = 0 //banish tech
                 powerUps.ejectTech(index)
                 if (m.immuneCycle < m.cycle) m.takeDamage(dmg, false)
                 tech.pauseEjectTech *= 2
@@ -2032,14 +2039,9 @@ const powerUps = {
                 } else {
                     simulation.inGameConsole(`<span class='color-var'>m</span>.<span class='color-h'>health</span> <span class='color-symbol'>-=</span> ${(100 * dmg).toFixed(1)} <em>//paradigm shift</em>`)
                 }
-
-
-                // simulation.inGameConsole(`decoherence <span class='color-var'>tech</span> ejected<br>options reset`)
             } else { //if you would die
-                // find paradigm shift
-                for (let i = 0; i < tech.tech.length; i++) {
-                    if (tech.tech[i].name === "paradigm shift") index = i
-                }
+                index = tech.tech.findIndex(t => t.name === "paradigm shift" && t.count > 0)
+                if (index === -1) return
                 tech.tech[index].frequency = 0 //banish tech
                 powerUps.ejectTech(index)
                 if (tech.isEnergyHealth) {
@@ -2048,13 +2050,8 @@ const powerUps = {
                     simulation.inGameConsole(`<span class='color-var'>m</span>.<span class='color-h'>health</span> = ${(100 * m.health).toFixed(1)} <em>//ejecting paradigm shift to prevent m.death()</em>`)
                 }
             }
-            document.getElementById(`${index}-pause-tech`).style.textDecoration = "line-through"
-            document.getElementById(`${index}-pause-tech`).style.animation = ""
-            document.getElementById(`${index}-pause-tech`).onclick = null
-
-            if (document.getElementById("paradigm-cost")) document.getElementById("paradigm-cost").innerHTML = tech.pauseEjectTech.toFixed(1)
-            build.generatePauseLeft() //makes the left side of the pause menu refresh
-            build.generatePauseRight() //makes the left side of the pause menu refresh
+            build.generatePauseLeft()
+            build.generatePauseRight()
         }
     },
     randomize(where) { //makes a random power up convert into a random different power up
@@ -2135,7 +2132,8 @@ const powerUps = {
                 size = powerUps[name].size()
             }
             const onDuplicate = () => { //Penrose process
-                if (tech.isDupEnergy) {
+                //not m.addEnergy(), so the 5 immune cycles after a choice menu don't block it, longer immunity from damage or tech does
+                if (tech.isDupEnergy && m.immuneCycle <= m.cycle + 5 && !m.isTimeDilated && !tech.isNoEnergyRegen) {
                     m.energy *= 2
                     for (let i = 0; i < 3; i++) simulation.energyGenGraphic()
                 }

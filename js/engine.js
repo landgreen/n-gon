@@ -158,6 +158,7 @@ function playerOnGroundCheck(event) {
         const support = bodyA === jumpSensor ? bodyB : bodyB === jumpSensor ? bodyA : null
         if (!support || (support.alive === true && !(m.immuneCycle > m.cycle))) continue
         m.standingOn = support
+        m.supports.push(support)
         enter()
     }
 }
@@ -422,6 +423,7 @@ Events.on(engine, "collisionStart", function (event) {
 Events.on(engine, "beforeUpdate", function () {
     playerSweep.body = player
     if (player) {
+        m.supports = []
         m.numTouching = 0 //collisionStart and collisionActive both count support before collisionEnd
         if (m.holdingConstraint && m.isHoldingConstraintBroken()) m.drop() //before the step, so a teleport doesn't let the constraint yank the player back
         playerSweep.x = player.position.x

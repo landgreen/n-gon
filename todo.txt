@@ -1,36 +1,91 @@
-tech: optimal stopping - reveal choices one at a time
-  each choice comes with its own random power ups
-mob: zoomer3 - below half durability, jumps to another surface and heals to half, once
-  it's immune to harm for half a second after the jump
-level editor - UI clean up
-penroseBoss
-  new tiles show as an outline, then appear when the timer is up
-  tiles don't regrow where the map, a block, a mob, or the player is in the way
-    a blocked piece tries every other open spot, and split pieces can grow on any side
-  collides with other mobs, and its split pieces collide with each other
-  no longer spins on its own, it only turns when something knocks it
-  regrows slower the more tiles it has in total, past 50 tiles, 1/2 as fast at 80
-  new tiles favor the middle of each piece, so pieces grow back rounder, less jagged
-  each regrown tile takes more damage than the last, 2x by the 17th, 4x by the 50th
-  tiles have 1.5x durability
-  penroseBoss4 has brighter purple and pink tiles
+tech: empty set - 1.15x damage and +3% duplication each level with no coupling,
+  research, or qubits
+tech: wave packet - shotgun and grenades scatter wave-bursting particles, unlock wave tech
+level editor
+  load level lists are alphabetized
+  nest name can be a list of possible mobs, empty defaults to random
+  seed inspector uses the same popup as the title page's settings
+  trigger links, testState, and veto/pool dropdowns use inline code style in the inspector
+  inspector header mode switches use inline dropdowns, titles sit before { with // #id
+  boss spots live inside { } with editable [x, y] rows, jump links, and click-to-place()
+  vertices(), rotate(90), flip(), toTop()/toBottom(), constraints, and force() live in { }
+  history save version uses inline save("name") syntax
+  explorer lists entrance and exit flat and groups other items into 7 categories
+  add menu preset shapes are arranged by type, with related shapes stacked
+initial level: cancel shows on power up choices after 5 runs, passing level 3, or testing
+experiment mode: replaced the PAUSE search button with owned to show only what you have
+settings
+  settings global matches the menu in console and logs changes
+  uiHue and uiChroma sliders to customize the color of menus, title page, and level editor
+pause menu: controls menu to look up and rebind keys mid-game
 
 bug fixes
-  zoomers and zoomBullets can't be knocked far off their wall and back by a hit
-  zoomers and zoomBullets hold still in testing mode, instead of drifting through the map
-  experiment and pause menu card borders stay even across rows
-  one-line choices stay the same height as two-line choices
-  power up symbols line up with the text, including stacks and paired tech symbols
-  waves, grappling hook, and bullets flip with the map on interferometer and gravitron
-  level editor popups use an × close button and close first on esc
-  penroseBoss tiles line up on levels that are flipped horizontally
-  penroseBoss flips with the map on interferometer and gravitron
-  penroseBoss wakes up when any of its tiles is hit, not just the center one
+  community levels: removed yingYang, tlinat, cantilever, and dojo
+  level editor: blocks keep their custom collisions after you pick them up or throw them
+  level editor: picking a dropdown or pressing enter in a field returns focus to the game
+  level editor: mob tier shows "default" and stays easy to click before you pick a tier
+  eigenstate: swapping while holding your other state no longer lets you stand on it
+  energy conservation: no more lag from too many energy sparkles, like with neutron bombs
+  experiment mode: search filters like guntech ignore capital letters
+  penrose process: no longer doubles energy while invulnerable
+  angled jumps
+    work from a standstill, just after leaving a ramp, and where two surfaces meet
+    pressing a direction just after jump still angles the jump
+    jumping sideways from a standstill on flat ground goes as far as a running jump
+  title page
+    community levels stay in front of the start, editor, and experiment buttons
+    the title page goes idle again after turning off performance mode
+    in a narrow window the block starts on the floor, not falling onto the logo
+    pressing fullscreen no longer leaves its key highlighted
+    seed inspector buttons fit in narrow windows
+    the browser tab goes back to "n-gon" instead of keeping the last level's name
+    the in-game console no longer stays over the menus after leaving the editor or training
+    the updates menu stops short of the start and editor buttons instead of going under them
+    esc cancels rebinding a key instead of binding it to escape
+  music: updated broken apple music links for undertale and deltarune
+  pause menu
+    the fullscreen hint updates when entering or leaving fullscreen
+    console commands keep sections open and preserve the tech search
+    long seeds wrap so you can still see the mouse position
+    tech count and mass stay right-aligned in simulation variables
+    sorting tech no longer changes the options in an open tech draft
+    open sections and the tech search stay put when ejecting tech
+    changing settings with the keyboard keeps focus on the button
+    the two columns stack when the window is too narrow for them to fit side by side
+    holding down the pause key no longer keeps pausing and unpausing
+  settings
+    performance mode keeps your setting through training and the tutorial
+    checkpoint buttons use standard tooltips instead of popovers that cover them
+    typing a checkpoint code no longer sends keys to the game
+    checkpoint exports keep the right level name even if the run advances
 
 
 
 *********************************************************** TODO *****************************************************
 
+
+UI update?
+    training and progression level pool interface is kinda ugly
+
+
+add some of the new community maps to the base game
+    and remove some of the lowest ranked community maps
+removing community maps that are bugged or trolling
+    removed
+        yingYang
+        tlinat
+        cantilever
+        dojo
+    low ranked but not broken
+        underpass
+        buttonbutton
+
+
+a boss that is a mirror?
+    how to position to avoid breaking
+        boss needs to point mirror at player
+    name: mirrorBoss (or exitBoss)
+    warp ctx.matrix like the historyBoss
 
 new map vault -
   color keys and keyButtons and doors

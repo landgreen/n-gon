@@ -1,7 +1,7 @@
 "use strict";
 
 //seedRng, Math.hash, Math.seededRandom, and seededShuffle live in js/seed.js
-document.getElementById("seed").placeholder = Math.initialSeed = seedRng.generateSeed();
+seedRng.setNextSeed(seedRng.generateSeed());
 seedRng.init(Math.initialSeed);
 function vertexCollision(v1, v1End, domains, minHitDistance2 = 0) {  //= [map, body, [playerBody, playerHead]]     //m.isCloak ? [map, body] : [map, body, [playerBody, playerHead]]
     let best = { x: null, y: null, dist2: Infinity, who: null, v1: null, v2: null };
@@ -180,51 +180,227 @@ window.onresize = () => {
 for (let i = 0, len = tech.tech.length; i < len; i++) {
     if (!tech.tech[i].link) tech.tech[i].link = `<a target="_blank" href='https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(tech.tech[i].name).replace(/'/g, '%27')}&title=Special:Search' class="link">${tech.tech[i].name}</a>`
 }
+//player-facing settings global: the title page and pause menu settings drawers run the exact same code players can type in the console
+const settings = (() => {
+    function logAssignment(name, value) {
+        const htmlVal = typeof value === "string"
+            ? `"<span class='color-text'>${consoleMirror.escape(JSON.stringify(value).slice(1, -1))}</span>"`
+            : consoleMirror.escape(String(value))
+        consoleMirror.logSetting(`<span class='color-var'>settings</span>.${name} <span class='color-symbol'>=</span> ${htmlVal}`)
+    }
+    function logCall(name, arg) {
+        const hasArg = arg !== undefined
+        const preview = hasArg ? (String(arg).length > 40 ? `${String(arg).slice(0, 24)}…` : String(arg)) : ""
+        const htmlArg = hasArg ? `"<span class='color-text'>${consoleMirror.escape(JSON.stringify(preview).slice(1, -1))}</span>"` : ""
+        consoleMirror.logSetting(`<span class='color-var'>settings</span>.${name}<span class='color-symbol'>(</span>${htmlArg}<span class='color-symbol'>)</span>`)
+    }
+    return {
+        get isDamageNumbers() {
+            return !!localSettings.showDmgNumbers
+        },
+        set isDamageNumbers(value) {
+            const next = Boolean(value)
+            localSettings.showDmgNumbers = next
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
+            build.setSettingToggle("show-num", next)
+            logAssignment("isDamageNumbers", next)
+        },
+        get isPerformanceMode() {
+            return !!localSettings.isHideHUD
+        },
+        set isPerformanceMode(value) {
+            const next = Boolean(value)
+            if (next) logAssignment("isPerformanceMode", next) //log before hiding HUD so the console records turning it on
+            localSettings.isHideHUD = next
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
+            build.setSettingToggle("hide-hud", next)
+            if (!next) logAssignment("isPerformanceMode", next)
+        },
+        get isAutoFullscreen() {
+            return !!localSettings.isAutoFullscreen
+        },
+        set isAutoFullscreen(value) {
+            const next = Boolean(value)
+            localSettings.isAutoFullscreen = next
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
+            build.setSettingToggle("auto-fullscreen", next)
+            logAssignment("isAutoFullscreen", next)
+        },
+        get isLineOfSight() {
+            return !!localSettings.isLineOfSight
+        },
+        set isLineOfSight(value) {
+            const next = Boolean(value)
+            localSettings.isLineOfSight = next
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
+            build.setSettingToggle("line-of-sight", next)
+            simulation.draw.updateLineOfSightSetting()
+            logAssignment("isLineOfSight", next)
+        },
+        get fpsCap() {
+            return localSettings.fpsCapDefault === "max" ? null : Number(localSettings.fpsCapDefault)
+        },
+        set fpsCap(value) {
+            let cap
+            if (value === null || value === undefined || value === false || value === Infinity || value === 0 || value === "max" || value === "none" || value === "") {
+                cap = "max"
+            } else {
+                const num = Number(value)
+                if (!Number.isFinite(num) || num <= 0) {
+                    console.warn("settings.fpsCap must be a positive number or null")
+                    return
+                }
+                cap = String(num)
+            }
+            build.setFpsCap(cap)
+            logAssignment("fpsCap", cap === "max" ? null : Number(cap))
+        },
+        get uiHue() {
+            return build.normalizeUiHue(localSettings.uiHue)
+        },
+        set uiHue(value) {
+            const num = Number(value)
+            if (!Number.isFinite(num)) {
+                console.warn("settings.uiHue must be a number from 0 to 360")
+                return
+            }
+            const next = build.normalizeUiHue(num)
+            localSettings.uiHue = next
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
+            build.applyUiTheme(next, localSettings.uiChroma)
+            logAssignment("uiHue", next)
+        },
+        get uiChroma() {
+            return build.normalizeUiChroma(localSettings.uiChroma)
+        },
+        set uiChroma(value) {
+            const num = Number(value)
+            if (!Number.isFinite(num)) {
+                console.warn("settings.uiChroma must be a number from 0 to 1.5")
+                return
+            }
+            const next = build.normalizeUiChroma(num)
+            localSettings.uiChroma = next
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
+            build.applyUiTheme(localSettings.uiHue, next)
+            logAssignment("uiChroma", next)
+        },
+        resetUiColor() {
+            localSettings.uiHue = build.defaultUiHue
+            localSettings.uiChroma = build.defaultUiChroma
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
+            build.applyUiTheme(build.defaultUiHue, build.defaultUiChroma)
+            logCall("resetUiColor")
+        },
+        get seed() {
+            return seedRng.getSelectedSeed()
+        },
+        set seed(value) {
+            const next = String(value ?? "").trim()
+            seedRng.setSelectedSeed(next)
+            logAssignment("seed", next)
+        },
+        generate() {
+            const next = seedRng.generateSeed()
+            settings.seed = next
+            return next
+        },
+        prev() {
+            const prev = String(seedRng.previousSeed ?? "").trim()
+            if (!prev) return ""
+            settings.seed = prev
+            return prev
+        },
+        seedForecast() {
+            seedRng.toggleInspector()
+            logCall("seedForecast")
+        },
+        loadCheckpointCode(code) {
+            const text = code === undefined ? (document.getElementById("import-save-text")?.value ?? "") : String(code)
+            logCall("loadCheckpointCode", text)
+            return saveGame.importText(text)
+        },
+        loadCheckpointFile() {
+            logCall("loadCheckpointFile")
+            document.getElementById("import-save-file")?.click()
+        },
+        levelPool() {
+            levelPoolMenu.toggle()
+            logCall("levelPool")
+        },
+        copyCheckpoint() {
+            logCall("copyCheckpoint")
+            return saveGame.copyCode()
+        },
+        downloadCheckpoint() {
+            logCall("downloadCheckpoint")
+            return saveGame.download()
+        },
+    }
+})()
+
 const build = {
-    setSettingCheckbox(id, isChecked) { //the title page and the pause menu each have a checkbox for this setting, the pause menu's id starts with "pause-"
+    defaultUiHue: 275,
+    defaultUiChroma: 1,
+    normalizeUiHue(value) {
+        const num = Number(value)
+        if (!Number.isFinite(num)) return build.defaultUiHue
+        const rounded = Math.round(num)
+        return rounded === 360 ? 360 : ((rounded % 360) + 360) % 360
+    },
+    normalizeUiChroma(value) {
+        const num = Number(value)
+        if (!Number.isFinite(num)) return build.defaultUiChroma
+        return Math.round(Math.min(1.5, Math.max(0, num)) * 100) / 100
+    },
+    syncEditorThemeColors(hue = build.normalizeUiHue(localSettings?.uiHue), chroma = build.normalizeUiChroma(localSettings?.uiChroma)) {
+        if (typeof levelEditor === "undefined" || !levelEditor.colors) return
+        levelEditor.colors.guide = `oklch(53.5% ${(0.0776 * chroma).toFixed(4)} ${hue} / 0.6)`
+        levelEditor.colors.grid = `oklch(48.5% ${(0.1025 * chroma).toFixed(4)} ${hue} / 0.1)`
+        levelEditor.colors.axis = `oklch(53.5% ${(0.0776 * chroma).toFixed(4)} ${hue} / 0.45)`
+    },
+    applyUiTheme(hue = localSettings?.uiHue, chroma = localSettings?.uiChroma) {
+        const h = build.normalizeUiHue(hue)
+        const c = build.normalizeUiChroma(chroma)
+        document.documentElement.style.setProperty("--ui-hue", String(h))
+        document.documentElement.style.setProperty("--ui-chroma", String(c))
+        const isDefault = h === build.defaultUiHue && c === build.defaultUiChroma
+        for (const prefix of ["", "pause-"]) {
+            const hueSlider = document.getElementById(`${prefix}ui-hue-slider`)
+            const hueValue = document.getElementById(`${prefix}ui-hue-value`)
+            const chromaSlider = document.getElementById(`${prefix}ui-chroma-slider`)
+            const chromaValue = document.getElementById(`${prefix}ui-chroma-value`)
+            const resetBtn = document.getElementById(`${prefix}ui-theme-reset`)
+            if (hueSlider) hueSlider.value = String(h)
+            if (hueValue) hueValue.textContent = String(h)
+            if (chromaSlider) chromaSlider.value = String(c)
+            if (chromaValue) chromaValue.textContent = String(c)
+            if (resetBtn) resetBtn.hidden = isDefault
+        }
+        build.syncEditorThemeColors(h, c)
+    },
+    previewUiTheme(hue, chroma) {
+        build.applyUiTheme(hue ?? localSettings.uiHue, chroma ?? localSettings.uiChroma)
+    },
+    uiThemeHTML() {
+        const h = build.normalizeUiHue(localSettings.uiHue)
+        const c = build.normalizeUiChroma(localSettings.uiChroma)
+        const isDefault = h === build.defaultUiHue && c === build.defaultUiChroma
+        return `<div class="le-prop"><span class="color-var" title="hue (0–360) for menus, title page, and level editor — double-click slider to reset">uiHue</span><span class="color-symbol">:</span> <input id="pause-ui-hue-slider" class="settings-theme-slider settings-hue-slider" type="range" min="0" max="360" step="1" value="${h}" aria-label="UI hue" oninput="build.previewUiTheme(this.value, null)" onchange="settings.uiHue = Number(this.value)" ondblclick="settings.uiHue = build.defaultUiHue" /><span id="pause-ui-hue-value" class="settings-theme-val">${h}</span><span class="color-symbol">,</span></div>
+                <div class="le-prop"><span class="color-var" title="saturation (0–1.5) for menus, title page, and level editor — 0 is monochrome, double-click slider to reset">uiChroma</span><span class="color-symbol">:</span> <input id="pause-ui-chroma-slider" class="settings-theme-slider settings-chroma-slider" type="range" min="0" max="1.5" step="0.05" value="${c}" aria-label="UI saturation" oninput="build.previewUiTheme(null, this.value)" onchange="settings.uiChroma = Number(this.value)" ondblclick="settings.uiChroma = build.defaultUiChroma" /><span id="pause-ui-chroma-value" class="settings-theme-val">${c}</span><span class="color-symbol">,</span> <button type="button" id="pause-ui-theme-reset" class="le-code-call settings-theme-reset" onclick="settings.resetUiColor(); if (event.detail) this.blur()" title="restore default lavender UI theme"${isDefault ? " hidden" : ""}>reset()</button></div>`
+    },
+    setSettingToggle(id, isOn) { //a setting's true/false button, on the title page and in the pause menu, the pause menu's id starts with "pause-"
         for (const el of [document.getElementById(id), document.getElementById(`pause-${id}`)]) {
-            if (el) el.checked = isChecked
+            if (!el) continue
+            el.classList.toggle("is-on", !!isOn)
+            el.setAttribute("aria-pressed", String(!!isOn))
+            el.textContent = isOn ? "true" : "false"
         }
     },
-    hideHUD() {
-        if (simulation.isTraining) {
-            localSettings.isHideHUD = false
-        } else {
-            localSettings.isHideHUD = !localSettings.isHideHUD
-        }
-        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
-        build.setSettingCheckbox("hide-hud", localSettings.isHideHUD)
-        simulation.removeEphemera("dmgDefBars", true)
-        if (!localSettings.isHideHUD) {
-            simulation.ephemera.push({
-                name: "dmgDefBars", count: 0, do() {
-                    if (!(m.cycle % 15)) { //4 times a second
-                        const defense = m.defense()             //update defense bar
-                        if (m.lastCalculatedDefense !== defense) {
-                            document.getElementById("defense-bar").style.width = Math.floor(m.healthBarWidth(m.maxHealth) * (1 - defense)) + "px";
-                            m.lastCalculatedDefense = defense
-                        }
-                        const damage = tech.damageAdjustments()             //update damage bar
-                        if (m.lastCalculatedDamage !== damage) {
-                            m.lastCalculatedDamage = damage
-                        }
-                    }
-                },
-            })
-        }
+    settingToggleHTML(id, name, tip, isOn, onclick) { //the pause menu's version of a title page setting, like isDamageNumbers: true
+        return `<div class="le-prop"><span class="color-var" title="${tip}">${name}</span><span class="color-symbol">:</span> <button type="button" id="pause-${id}" class="le-code-bool${isOn ? " is-on" : ""}" onclick="${onclick}; if (event.detail) this.blur()" aria-pressed="${!!isOn}" title="click to toggle">${isOn ? "true" : "false"}</button><span class="color-symbol">,</span></div>`
     },
-    showDmgNumbers() {
-        localSettings.showDmgNumbers = !localSettings.showDmgNumbers
-        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
-        build.setSettingCheckbox("show-num", localSettings.showDmgNumbers)
-    },
-    lineOfSight() {
-        localSettings.isLineOfSight = !localSettings.isLineOfSight
-        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
-        build.setSettingCheckbox("line-of-sight", localSettings.isLineOfSight)
-        simulation.draw.updateLineOfSightSetting()
-    },
-    fpsOptions: [["max", "no cap"], ["72", "72 fps"], ["60", "60 fps"], ["45", "45 fps"], ["30", "30 fps"]], //same as the title screen settings
+    fpsOptions: [["max", "null"], ["72", "72"], ["60", "60"], ["45", "45"], ["30", "30"]], //same as the title screen settings
     setFpsCap(value) { //limit frames per second, from the title screen settings or the pause menu
         hasExplicitFpsPreference = true
         localSettings.fpsPreferenceIsExplicit = true
@@ -236,12 +412,24 @@ const build = {
         }
         localSettings.fpsCapDefault = value
         if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
-        document.getElementById("fps-select").value = value
+        build.showFpsCap()
+    },
+    showFpsCap() { //highlights localSettings.fpsCapDefault in the title page's and pause menu's fpsCap lists
+        for (const button of document.querySelectorAll("#fps-select [data-fps], #pause-fps-select [data-fps]")) {
+            const isOn = button.dataset.fps === String(localSettings.fpsCapDefault)
+            button.classList.toggle("is-on", isOn)
+            button.setAttribute("aria-pressed", String(isOn))
+        }
     },
     pauseGrid() {
-        build.generatePauseLeft() //makes the left side of the pause menu with the tech
-        build.generatePauseRight() //makes the right side of the pause menu with the tech
-        // build.sortTech('') //sorts tech into the order the player got them using tech.tech[i].cycle = m.cycle
+        seedRng.closeInspector()
+        if (document.body.classList.contains("pause-open")) { //refresh without closing sections or clearing the search
+            build.generatePauseLeft()
+            build.generatePauseRight()
+            return
+        }
+        build.generatePauseLeft(false)
+        build.generatePauseRight("")
         document.getElementById("right-HUD").style.display = "none"
         document.getElementById("guns").style.display = "none"
         document.getElementById("field").style.display = "none"
@@ -252,35 +440,40 @@ const build = {
         //show in game console
         simulation.lastLogTime = m.cycle
     },
-    generatePauseLeft() {
+    pauseDetails: { "simulation-variables-details": 0, "difficulty-parameters-details": 1, "console-log-details": 2, "pause-settings-details": 5, "pause-controls-details": 6 },
+    generatePauseLeft(preserveOpen = true) {
+        input.endKeySensing()
+        const el = document.getElementById("pause-grid-left")
+        const details = Object.entries(build.pauseDetails).map(([id, index]) => [
+            id,
+            (preserveOpen ? document.getElementById(id)?.open : undefined)
+                ?? (localSettings.isAllowed && !!localSettings.pauseMenuDetailsOpen[index]),
+        ])
         //left side
         let botText = ""
-        if (tech.nailBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>nail-bots ${tech.nailBotCount}</strong>`
-        if (tech.orbitBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>orbital-bots ${tech.orbitBotCount}</strong>`
-        if (tech.boomBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>boom-bots ${tech.boomBotCount}</strong>`
-        if (tech.laserBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>laser-bots ${tech.laserBotCount}</strong>`
-        if (tech.foamBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>foam-bots ${tech.foamBotCount}</strong>`
-        if (tech.soundBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>sound-bots ${tech.soundBotCount}</strong>`
-        if (tech.dynamoBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>dynamo-bots ${tech.dynamoBotCount}</strong>`
-        if (tech.plasmaBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>plasma-bots ${tech.plasmaBotCount}</strong>`
-        if (tech.missileBotCount) botText += `<br><strong class='color-bot no-box' data-help='bot'>missile-bots ${tech.missileBotCount}</strong>`
+        if (tech.nailBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>nail-bots ${tech.nailBotCount}</strong></div>`
+        if (tech.orbitBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>orbital-bots ${tech.orbitBotCount}</strong></div>`
+        if (tech.boomBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>boom-bots ${tech.boomBotCount}</strong></div>`
+        if (tech.laserBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>laser-bots ${tech.laserBotCount}</strong></div>`
+        if (tech.foamBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>foam-bots ${tech.foamBotCount}</strong></div>`
+        if (tech.soundBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>sound-bots ${tech.soundBotCount}</strong></div>`
+        if (tech.dynamoBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>dynamo-bots ${tech.dynamoBotCount}</strong></div>`
+        if (tech.plasmaBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>plasma-bots ${tech.plasmaBotCount}</strong></div>`
+        if (tech.missileBotCount) botText += `<div><strong class='color-bot no-box' data-help='bot'>missile-bots ${tech.missileBotCount}</strong></div>`
 
         // <strong class='color-g'>${b.activeGun === null || b.activeGun === undefined ? "undefined" : b.guns[b.activeGun].name}</strong> (${b.activeGun === null || b.activeGun === undefined ? "0" : b.guns[b.activeGun].ammo})
 
-        let mobText
+        let mobText = ""
         if (level.levelsCleared > 0 && level.levelsCleared < 13) {
-            mobText = `<br>${spawn.pickList[0]} (<strong class="color-tier">T${level.trainingMobTier ?? spawn.mobTierSpawnOrder[level.levelsCleared - 1]}</strong>), ${spawn.pickList[1]} (<strong class="color-tier">T${level.trainingMobTier ?? spawn.mobTierSpawnOrder[level.levelsCleared]}</strong>)<span style="float: right;">mobs ${mob.length}</span>`
-        } else {
-            mobText = ""
+            mobText = `<div class="pause-var-row"><span>${spawn.pickList[0]} (<strong class="color-tier">T${level.trainingMobTier ?? spawn.mobTierSpawnOrder[level.levelsCleared - 1]}</strong>), ${spawn.pickList[1]} (<strong class="color-tier">T${level.trainingMobTier ?? spawn.mobTierSpawnOrder[level.levelsCleared]}</strong>)</span><span>mobs ${mob.length}</span></div>`
         }
-        function keyCap(key) { //same key style as the training levels
-            return `<strong class="key-input-train">${key.replace('Key', '').replace('Digit', '')}</strong>`
+        function keyCap(key, id = "") { //same key style as the training levels
+            return `<strong${id ? ` id="${id}"` : ""} class="key-input-train">${input.cleanKeyText(key)}</strong>`
         }
-        const fullscreenRow = document.fullscreenElement ? `<div class="pause-row"><span class="color-paused">FULLSCREEN</span><span class="pause-hint">${keyCap(input.key.fullscreen)} or ${keyCap("ESC")} to exit</span></div>` : ""
-
-        let text = `<div class="pause-grid-module pause-top">
-<div class="pause-row"><span class="color-paused" data-help="pause">PAUSED</span><span class="pause-hint">${keyCap(input.key.pause)}</span></div>
-${fullscreenRow}
+        let text = `<div class="pause-panel">
+<div class="pause-grid-module pause-top">
+<div class="pause-row"><span class="color-paused" data-help="pause">PAUSED</span><span class="pause-hint">${keyCap(input.key.pause, "pause-top-key-pause")}</span></div>
+<div class="pause-row pause-fullscreen"><span class="color-paused">FULLSCREEN</span><span class="pause-hint">${keyCap(input.key.fullscreen, "pause-top-key-fullscreen")} or ${keyCap("ESC")} to exit</span></div>
 </div>
 
 <div class="pause-grid-module">
@@ -312,53 +505,22 @@ ${fullscreenRow}
         </details>
         -->
     
-    <details id="pause-settings-details" style="padding: 0 8px;line-height: 140%;">
-    <summary>settings</summary>
-        <div class="pause-details">
-            ${saveGame.exportHTML()}
-            <div class="pause-row pause-setting">
-            <span><input onclick="build.hideHUD()" type="checkbox" id="pause-hide-hud" name="pause-hide-hud" ${localSettings.isHideHUD ? "checked" : ""}>
-            <label for="pause-hide-hud" title="hide: tech, damage taken, damage, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks">performance mode</label></span>
-            <span><input onclick="build.showDmgNumbers()" type="checkbox" id="pause-show-num" name="pause-show-num" ${localSettings.showDmgNumbers ? "checked" : ""}>
-            <label for="pause-show-num" title="show in game combat text">damage numbers</label></span>
-            </div>
-            <div class="pause-row pause-setting">
-            <span><input onclick="build.lineOfSight()" type="checkbox" id="pause-line-of-sight" name="pause-line-of-sight" ${localSettings.isLineOfSight ? "checked" : ""}>
-            <label for="pause-line-of-sight" title="walls block your view on every level, like on subway">line of sight <span class="pause-hint" style="font-size:0.75em;">(beta, low performance)</span></label></span>
-            </div>
-            <div class="pause-row">
-            <label for="pause-fps-select" title="use this to slow the game down">limit frames per second</label>
-            <select id="pause-fps-select" oninput="build.setFpsCap(this.value); this.blur()">${build.fpsOptions.map(([value, text]) => `<option value="${value}"${String(localSettings.fpsCapDefault) === value ? " selected" : ""}>${text}</option>`).join("")}</select>
-            </div>
-        </div>
-    </details>
-
     <details id = "simulation-variables-details" style="padding: 0 8px;line-height: 140%;">
     <summary>simulation variables</summary>
         <div class="pause-details">
-            <strong class='color-d' data-help='damage'>damage</strong> ${((tech.damageAdjustments())).toPrecision(4)}x
-            <span style="float: right;"><strong class='color-defense' data-help='defense'>damage taken</strong> ${(m.defense()).toPrecision(4)}x</span>
-            <br><strong class='color-h' data-help='health'>health</strong> (${level.isHideHealth ? "null" : (m.health * 100).toFixed(0)} / ${(m.maxHealth * 100).toFixed(0)})
-            <span style="float: right;">${powerUps.research.count} ${powerUps.orb.research()}</span>
-            <br><strong class='energy' data-help='energy'>energy</strong> (${(m.energy * 100).toFixed(0)} / ${(m.maxEnergy * 100).toFixed(0)}) + (${(m.fieldRegen * 6000 * level.isReducedRegen).toFixed(0)}/s)
-            <span style="float: right;">${tech.totalCount} ${powerUps.orb.tech()}</span>
-            <br><strong><span class='color-fire-rate' data-help='fire-rate'>fire rate</span></strong> ${(1 / b.fireCDscale).toFixed(2)}x
-            <span style="float: right;">mass ${player.mass.toFixed(1)}</span>
-            ${m.coupling ? `<br><span style = 'font-size:90%;'>` + m.couplingDescription(m.coupling) + `</span> from ${(m.coupling).toFixed(0)} ${powerUps.orb.coupling(1)}` : ""}
-            <br><strong class='color-dup' data-help='duplicate'>duplication</strong> ${(tech.duplicationChance() * 100).toFixed(0)}%
-            <span style="float: right;"><strong class='color-junk' data-help='junk'>JUNK</strong> ${(100 * (tech.junkChance + level.junkAdded)).toFixed(0)}%</span>
+            <div class="pause-var-row"><span><strong class='color-d' data-help='damage'>damage</strong> ${((tech.damageAdjustments())).toPrecision(4)}x</span><span><strong class='color-defense' data-help='defense'>damage taken</strong> ${(m.defense()).toPrecision(4)}x</span></div>
+            <div class="pause-var-row"><span><strong class='color-h' data-help='health'>health</strong> (${level.isHideHealth ? "null" : (m.health * 100).toFixed(0)} / ${(m.maxHealth * 100).toFixed(0)})</span><span>${powerUps.research.count} ${powerUps.orb.research()}</span></div>
+            <div class="pause-var-row"><span><strong class='energy' data-help='energy'>energy</strong> (${(m.energy * 100).toFixed(0)} / ${(m.maxEnergy * 100).toFixed(0)}) + (${(m.fieldRegen * 6000 * level.isReducedRegen).toFixed(0)}/s)</span><span>${tech.totalCount} ${powerUps.orb.tech()}</span></div>
+            <div class="pause-var-row"><span><strong><span class='color-fire-rate' data-help='fire-rate'>fire rate</span></strong> ${(1 / b.fireCDscale).toFixed(2)}x</span><span>mass ${player.mass.toFixed(1)}</span></div>
+            ${m.coupling ? `<div><span style = 'font-size:90%;'>` + m.couplingDescription(m.coupling) + `</span> from ${(m.coupling).toFixed(0)} ${powerUps.orb.coupling(1)}</div>` : ""}
+            <div class="pause-var-row"><span><strong class='color-dup' data-help='duplicate'>duplication</strong> ${(tech.duplicationChance() * 100).toFixed(0)}%</span><span><strong class='color-junk' data-help='junk'>JUNK</strong> ${(100 * (tech.junkChance + level.junkAdded)).toFixed(0)}%</span></div>
             ${botText}
-            <br>
-            <br> ${level.levelAnnounce()}
-            <span style="float: right;">position (${player.position.x.toFixed(0)}, ${player.position.y.toFixed(0)})</span>
-            <br>seed ${seedRng.escape(Math.initialSeed)}${seedRng.worldCount ? ` #${seedRng.worldCount}` : ""}
-            <span style="float: right;">mouse (${simulation.mouseInGame.x.toFixed(0)}, ${simulation.mouseInGame.y.toFixed(0)})</span>
-            <br>cycles ${m.cycle - 600}
-            <span style="float: right;">velocity (${player.velocity.x.toFixed(2)}, ${player.velocity.y.toFixed(2)})</span>
-            <br>bullets ${bullet.length}
-            <span style="float: right;">power ups ${powerUp.length}</span>
+            <div class="pause-var-row pause-var-section"><span>${level.levelAnnounce()}</span><span>position (${player.position.x.toFixed(0)}, ${player.position.y.toFixed(0)})</span></div>
+            <div class="pause-var-row"><span>seed ${seedRng.escape(Math.initialSeed)}${seedRng.worldCount ? ` #${seedRng.worldCount}` : ""}</span><span>mouse (${simulation.mouseInGame.x.toFixed(0)}, ${simulation.mouseInGame.y.toFixed(0)})</span></div>
+            <div class="pause-var-row"><span>cycles ${m.cycle - 600}</span><span>velocity (${player.velocity.x.toFixed(2)}, ${player.velocity.y.toFixed(2)})</span></div>
+            <div class="pause-var-row"><span>bullets ${bullet.length}</span><span>power ups ${powerUp.length}</span></div>
             ${mobText}
-            ${simulation.isCheating ? "<br><br><em>lore disabled</em>" : ""}
+            ${simulation.isCheating ? `<div class="pause-var-section"><em>lore disabled</em></div>` : ""}
         </div>
     </details>
 </div>`
@@ -371,14 +533,41 @@ ${fullscreenRow}
 </div>
 </details>
 </div>`
+        text += `<div class="pause-grid-module">
+    <details id="pause-settings-details" style="padding: 0 8px;line-height: 140%;">
+    <summary>settings</summary>
+        <div class="pause-details settings-code-drawer">
+            <div class="le-code"><span class="color-symbol">{</span>
+                ${build.settingToggleHTML("show-num", "isDamageNumbers", "show in game combat text", localSettings.showDmgNumbers, "settings.isDamageNumbers = !settings.isDamageNumbers")}
+                ${build.settingToggleHTML("hide-hud", "isPerformanceMode", "hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks", localSettings.isHideHUD, "settings.isPerformanceMode = !settings.isPerformanceMode")}
+                ${build.settingToggleHTML("line-of-sight", "isLineOfSight", "walls block your view on every level, like on subway (low performance)", localSettings.isLineOfSight, "settings.isLineOfSight = !settings.isLineOfSight")}
+                <div class="le-prop"><span class="color-var" title="limit frames per second — use this to slow the game down">fpsCap</span><span class="color-symbol">: [</span><span id="pause-fps-select" class="settings-fps-list" role="group" aria-label="limit frames per second">${build.fpsOptions.map(([value, text]) => {
+                    const isOn = String(localSettings.fpsCapDefault) === value
+                    return `<button type="button" class="le-code-opt${isOn ? " is-on" : ""}" data-fps="${value}" onclick="settings.fpsCap = ${text}; if (event.detail) this.blur()" aria-pressed="${isOn}"${value === "max" ? ' title="no fps cap"' : ""}>${text}</button>`
+                }).join("")}</span><span class="color-symbol">],</span></div>
+                ${saveGame.exportHTML()}
+                ${build.uiThemeHTML()}
+            <span class="color-symbol">}</span></div>
+        </div>
+    </details>
+</div>`
+        text += `<div class="pause-grid-module">
+    <details id="pause-controls-details" style="padding: 0 8px;line-height: 140%;">
+    <summary>controls</summary>
+        <div class="pause-details settings-code-drawer pause-control-drawer">
+            ${input.controlsHTML()}
+        </div>
+    </details>
+</div>`
         text += `<div class="pause-grid-module card-background" style="height:auto;">
 <details id = "console-log-details" style="padding: 0 8px;">
 <summary>console log</summary>
 <div class="pause-details">
-    <div class="pause-grid-module" style="background-color: #e2e9ec;font-size: 0.85em; font-family: monospace; white-space: normal; overflow-wrap: anywhere;">${document.getElementById("text-log").innerHTML}</div>
+    <div id="pause-console-log" class="pause-grid-module" style="background-color: transparent; font-size: 0.85em; font-family: var(--font-mono); white-space: normal; overflow-wrap: anywhere;">${document.getElementById("text-log").innerHTML}</div>
     ${pauseConsole.html}
 </div>
 </details>
+</div>
 </div>`
         const style = `style="height:auto;"`
         text += `<div class="pause-grid-module card-background" id="pause-field" ${style}>
@@ -394,101 +583,78 @@ ${m.fieldUpgrades[m.fieldMode].descriptionFunction()}</div> </div>`
 <div class="grid-title"><span onclick="speechHandler.speech('${b.guns[b.inventory[i]].name}')">${powerUps.orb.gun()}</span> ${build.nameLink(b.guns[b.inventory[i]].name)} - <span style="font-size:100%;font-weight: 100;">${b.guns[b.inventory[i]].ammo}</span></div>
 ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         }
-        let el = document.getElementById("pause-grid-left")
         el.style.display = "grid"
         el.innerHTML = text
+        for (const [id, open] of details) document.getElementById(id).open = open
+        input.bindControlTable(document.getElementById("pause-control-table"))
+        document.getElementById("pause-controls-details")?.addEventListener("toggle", () => {
+            input.controlTextUpdate()
+            input.endKeySensing()
+        })
         pauseConsole.setup()
-        updateMusicLinks()
-        requestAnimationFrame(() => {
-            if (localSettings.isAllowed) {
-                document.getElementById("simulation-variables-details").open = localSettings.pauseMenuDetailsOpen[0]
-                document.getElementById("difficulty-parameters-details").open = localSettings.pauseMenuDetailsOpen[1]
-                document.getElementById("console-log-details").open = localSettings.pauseMenuDetailsOpen[2]
-                // document.getElementById("pause-music-details").open = localSettings.pauseMenuDetailsOpen[4]
-                document.getElementById("pause-settings-details").open = localSettings.pauseMenuDetailsOpen[5]
-            }
-        });
     },
-    generatePauseRight() {
-        //sort input tech to top
-        // tech.tech.sort((a, b) => {
-        //     // This moves 'true' to the front and 'false' to the back
-        //     return Number(b.isInput) - Number(a.isInput);
-        // });
-
-
+    pauseTechSort: "",
+    generatePauseRight(search = document.getElementById("pause-sort-input")?.value ?? "") {
+        const el = document.getElementById("pause-grid-right")
+        const focusedSort = document.activeElement?.dataset.pauseSort
         let text = `<div class="sort">
-        <button onclick="build.sortTech('PAUSE')" class='color-paused' data-help='pause' style="border: 1px #333 solid;border-radius: 0.3em;font-size: 0.5em;">PAUSE</button>
-    <button onclick="build.sortTech('guntech')" class='sort-button'>${powerUps.orb.gunTech()}</button>
-    <button onclick="build.sortTech('fieldtech')" class='sort-button'>${powerUps.orb.fieldTech()}</button>
-    <button onclick="build.sortTech('damage')" class='sort-button'><strong class='color-d' data-help='damage'>dmg</strong></button>
-    <button onclick="build.sortTech('damage taken')" class='sort-button'><strong data-help='defense' style="font-weight: 100;">dmg taken</strong></button>
-    <input type="search" id="pause-sort-input" style="font-size: 0.6em;color:#000;" placeholder="find" />
-</div>`;
-        // <input type="search" id="sort-input" style="width: 8em;font-size: 0.6em;color:#000;" placeholder="sort by" />
-        // <button onclick="build.sortTech('input')" class='sort-button' style="border-radius: 0em;border: 1.5px #000 solid;font-size: 0.6em;" value="damage">sort</button>
-        // tech.tech.sort((a, b) => {
-        //     if (a.isInput && b.isInput) {
-        //         return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-        //     }
-        //     if (a.isInput && !b.isInput) return -1; //sort to the top
-        //     if (!a.isInput && b.isInput) return 1; //sort to the bottom
-        //     return 0;
-        // });
-        for (let i = 0, len = tech.tech.length; i < len; i++) {
-            if (tech.tech[i].count > 0) {
-                const ejectClass = (tech.isPauseEjectTech && !simulation.isChoosing && m.immuneCycle < m.cycle) ? 'pause-eject' : '' //&& !tech.tech[i].isInput
-                const style = `style="height:auto;"`
-                // const techCountText = tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : "";
-                if (tech.tech[i].isInstant) {
-                    // text += `<div class="pause-grid-module" id ="${i}-pause-tech"  style = "border: 0px; opacity:0.5; font-size: 60%; line-height: 130%; margin: 1px; padding: 6px;"><div class="grid-title">${tech.tech[i].link} ${techCountText}</div>${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div></div>`
-                } else if (tech.tech[i].isFieldTech) {
-                    text += `<div id="${i}-pause-tech" class="pause-grid-module card-background ${ejectClass}" onclick="powerUps.pauseEjectTech(${i})" ${style}>`
-                    text += build.fieldTechText(i) + "</div>"
-                } else if (tech.tech[i].isGunTech) {
-                    text += `<div id="${i}-pause-tech" class="pause-grid-module card-background ${ejectClass}" onclick="powerUps.pauseEjectTech(${i})" ${style}>`
-                    text += build.gunTechText(i) + "</div>"
-                } else if (tech.tech[i].isSkin) {
-                    text += `<div id="${i}-pause-tech" class="pause-grid-module card-background ${ejectClass}" onclick="powerUps.pauseEjectTech(${i})" ${style}>`
-                    text += build.skinTechText(i) + "</div>"
-                } else if (tech.tech[i].isSkinUpgrade) {
-                    text += `<div id="${i}-pause-tech" class="pause-grid-module card-background ${ejectClass}" onclick="powerUps.pauseEjectTech(${i})" ${style}>`
-                    text += build.skinTechUpgradeText(i) + "</div>"
-                } else if (tech.tech[i].isJunk) {
-                    text += `<div id="${i}-pause-tech" class="pause-grid-module card-background ${ejectClass}" onclick="powerUps.pauseEjectTech(${i})" ${style}>`
-                    text += build.junkTechText(i) + "</div>"
-                } else {
-                    text += `<div id="${i}-pause-tech" class="pause-grid-module card-background ${ejectClass}" onclick="powerUps.pauseEjectTech(${i})" ${style}>`
-                    text += build.techText(i) + "</div>"
-                }
-            } else if (tech.tech[i].isLost) {
-                text += `<div class="pause-grid-module" style="text-decoration: line-through; padding-left: 8px; opacity: 0.4;"><div class="grid-title">${tech.tech[i].link}</div>${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div></div>`
+    <button type="button" data-pause-sort="PAUSE" class="experiment-sort-btn" data-help="pause"><span class="color-paused">PAUSE</span></button>
+    <button type="button" data-pause-sort="guntech" class="experiment-sort-btn">${powerUps.orb.gunTech()}</button>
+    <button type="button" data-pause-sort="fieldtech" class="experiment-sort-btn">${powerUps.orb.fieldTech()}</button>
+    <button type="button" data-pause-sort="damage" class="experiment-sort-btn"><strong class="color-d" data-help="damage">dmg</strong></button>
+    <button type="button" data-pause-sort="damage taken" class="experiment-sort-btn"><strong data-help="defense" style="font-weight: 100;">dmg taken</strong></button>
+    <input type="search" id="pause-sort-input" placeholder="find" spellcheck="false" autocomplete="off" />
+</div>`
+        const canEject = (tech.isPauseEjectTech || simulation.testing) && !simulation.isChoosing && m.immuneCycle < m.cycle
+        for (const { entry, index } of build.pauseTechCards()) {
+            if (entry.count > 0) {
+                const ejectClass = tech.isPauseEjectTech && canEject ? " pause-eject" : ""
+                const ejectAction = canEject ? ` onclick="powerUps.pauseEjectTech(${index})"` : ""
+                text += `<div id="${index}-pause-tech" class="pause-grid-module card-background${ejectClass}"${ejectAction} style="height:auto;">${build.techCardText(index)}</div>`
+            } else {
+                text += `<div class="pause-grid-module" style="text-decoration: line-through; padding-left: 8px; opacity: 0.4;"><div class="grid-title">${entry.link}</div>${entry.descriptionFunction ? entry.descriptionFunction() : entry.description}</div>`
             }
         }
-        const el = document.getElementById("pause-grid-right")
         el.style.display = "grid"
         el.innerHTML = text
+        for (const button of el.querySelectorAll("[data-pause-sort]")) {
+            button.addEventListener("click", event => {
+                if (event.detail !== 0) button.blur()
+                build.pauseTechSort = button.dataset.pauseSort
+                build.generatePauseRight()
+                el.scrollTop = 0
+            })
+            if (button.dataset.pauseSort === focusedSort) button.focus({ preventScroll: true })
+        }
+
         const searchBox = document.getElementById("pause-sort-input")
-        searchBox.addEventListener('input', () => build.filterPause(searchBox.value)) //filter as you type
-        searchBox.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') { //clear the search and show everything
+        searchBox.value = search
+        if (search) build.filterPause(search)
+        searchBox.addEventListener("input", () => build.filterPause(searchBox.value))
+        searchBox.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
                 event.preventDefault()
                 searchBox.value = ""
                 build.filterPause("")
             }
-            if (event.key === 'Enter' || event.key === 'Escape') searchBox.blur() //so the pause key works again
+            if (event.key === "Enter" || event.key === "Escape") searchBox.blur()
         })
-
-        //add event listener for pressing enter key when in sort
-        // function pressEnterSort(event) {
-        //     if (event.key === 'Enter') {
-        //         requestAnimationFrame(() => { document.getElementById("sort-input").focus(); });
-        //         // event.preventDefault(); // Prevent the default action to avoid form submission or any other default action
-        //         build.sortTech('input')
-        //     }
-        // }
-        // document.getElementById("sort-input").addEventListener('keydown', pressEnterSort);
-        // requestAnimationFrame(() => { document.getElementById("sort-input").focus(); });
+    },
+    pauseTechCards() { //choice cards and tech effects use the live array indexes
+        const find = build.pauseTechSort
+        const flag = { guntech: "isGunTech", fieldtech: "isFieldTech" }[find]
+        const cards = []
+        for (const [index, entry] of tech.tech.entries()) {
+            if (entry.count > 0 ? entry.isInstant : !entry.isLost) continue
+            let rank = 0
+            if (flag) {
+                if (entry[flag]) rank = entry.allowed() ? 2 : 1
+            } else if (find) {
+                rank = Number(build.techMatches(entry, find))
+            }
+            cards.push({ entry, index, rank })
+        }
+        return cards.sort((a, b) => b.rank - a.rank)
     },
     techMatches(t, find) { //compares against the text players see, ignoring case and html tags
         const text = (t.descriptionFunction ? t.descriptionFunction() : t.description).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ")
@@ -502,139 +668,41 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         }
     },
     experimentFilter: "",
-    filterExperiment(find) { //hides experiment tech cards that don't match, an empty search shows them all
-        find = find.trim()
-        const flags = { guntech: "isGunTech", fieldtech: "isFieldTech", heal: "isHealTech", bot: "isBotTech" }
-        for (let i = 0, len = tech.tech.length; i < len; i++) {
-            const techID = document.getElementById("tech-" + i)
-            if (!techID) continue
-            const isMatch = find === "" || (flags[find] ? tech.tech[i][flags[find]] : build.techMatches(tech.tech[i], find))
-            techID.classList.toggle("search-filtered", !isMatch)
+    filterExperiment(find) { //hides experiment cards (fields, guns, tech) that don't match, an empty search shows them all
+        find = find.trim().toLowerCase()
+        const isOwned = find === "owned"
+        const flags = { guntech: "isGunTech", fieldtech: "isFieldTech", heal: "isHealTech", bot: "isBotTech", instant: "isInstant" }
+        const orbs = { research: 'data-help="orb-research"', coupling: 'data-help="orb-coupling"' }
+        const orbAttr = orbs[find]
+        const filterCards = (list, prefix, owned) => {
+            for (let i = 0, len = list.length; i < len; i++) {
+                const el = document.getElementById(prefix + i)
+                if (!el) continue
+                const isMatch = find === ""
+                    || (isOwned ? owned(list[i], i)
+                        : flags[find] ? !!list[i][flags[find]]
+                            : (orbAttr && el.innerHTML.includes(orbAttr)) || build.techMatches(list[i], find))
+                el.classList.toggle("search-filtered", !isMatch)
+            }
         }
+        filterCards(m.fieldUpgrades, "field-", (_, i) => i === m.fieldMode)
+        filterCards(b.guns, "gun-", gun => !!gun.have)
+        filterCards(tech.tech, "tech-", t => t.count > 0 && (!t.isInstant || localSettings.isJunkExperiment))
         build.experimentFilter = find
     },
-    sortTech(find, isExperiment = false) {
-        const isButton = find !== 'input'
-        if (find === 'input') find = document.getElementById("sort-input").value.trim() //use the text typed into the sort by field
-        if (isExperiment) { //experiment mode filters instead of sorting, clicking the same button again clears it
-            if (isButton && find === build.experimentFilter) find = ""
-            build.filterExperiment(find)
-            document.getElementById("sort-input").value = find
-            const first = [...document.querySelectorAll("#experiment-grid [id^='tech-']")].find(el => el.offsetParent !== null)
-            if (first && find !== "") first.scrollIntoView(); //scroll to the first match
-            return
-        }
-        const hasKeywordCache = new Map() //each tech's description is built once, not twice per comparison
-        const hasKeyword = (t) => {
-            if (!hasKeywordCache.has(t)) hasKeywordCache.set(t, build.techMatches(t, find))
-            return hasKeywordCache.get(t)
-        }
-        const sortKeyword = (a, b) => {
-            let aHasKeyword = hasKeyword(a)
-            let bHasKeyword = hasKeyword(b)
-            if ((aHasKeyword) && !bHasKeyword) return -1;
-            if (!aHasKeyword && bHasKeyword) return 1;
-            return 0;
-        }
-        // if (find === '') {
-        //     tech.tech.sort((a, b) => { //sorts tech into the order the player got them using tech.tech[i].cycle = m.cycle
-        //         console.log(a.cycle, b.cycle)
-        //         if (a.cycle === undefined && b.cycle !== undefined) return -1;
-        //         if (a.cycle !== undefined && b.cycle === undefined) return 1;
-        //         if (a.cycle === undefined && b.cycle === undefined) return 0;
-        //         if (a.cycle !== b.cycle) return a.cycle - b.cycle;
-        //     });
-        // } else
-        if (find === 'guntech') {
-            tech.tech.sort((a, b) => {
-                if (a.isGunTech && b.isGunTech) {
-                    return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-                }
-                if (a.isGunTech && !b.isGunTech) return -1; //sort to the top
-                if (!a.isGunTech && b.isGunTech) return 1; //sort to the bottom
-                return 0;
-            });
-        } else if (find === 'fieldtech') {
-            tech.tech.sort((a, b) => {
-                if (a.isFieldTech && b.isFieldTech) {
-                    return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-                }
-                if (a.isFieldTech && !b.isFieldTech) return -1; //sort to the top
-                if (!a.isFieldTech && b.isFieldTech) return 1; //sort to the bottom
-                return 0;
-            });
-        } else if (find === 'allowed') {
-            // tech.tech.sort((a, b) => {
-            //     if (a.allowed() > !b.allowed()) return -1; //sort to the top
-            //     if (!a.allowed() < b.allowed()) return 1; //sort to the bottom
-            //     return 0;
-            // });
-            tech.tech.sort((a, b) => {
-                return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-            });
-        } else if (find === 'have') {
-            tech.tech.sort((a, b) => {
-                return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-            });
-        } else if (find === 'heal') {
-            tech.tech.sort((a, b) => {
-                if (a.isHealTech && b.isHealTech) {
-                    return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-                }
-                if (a.isHealTech && !b.isHealTech) return -1; //sort to the top
-                if (!a.isHealTech && b.isHealTech) return 1; //sort to the bottom
-                return 0;
-            });
-        } else if (find === 'bot') {
-            tech.tech.sort((a, b) => {
-                if (a.isBotTech && b.isBotTech) {
-                    return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-                }
-                if (a.isBotTech && !b.isBotTech) return -1; //sort to the top
-                if (!a.isBotTech && b.isBotTech) return 1; //sort to the bottom
-                return 0;
-            });
-            // } else if (document.getElementById("sort-input").value === 'skin') {
-            //     tech.tech.sort((a, b) => {
-            //         if (a.isSkin && b.isSkin) {
-            //             return (a.allowed() === b.allowed()) ? 0 : a.allowed() ? -1 : 1;
-            //         }
-            //         if (a.isSkin && !b.isSkin) return -1; //sort to the top
-            //         if (!a.isSkin && b.isSkin) return 1; //sort to the bottom
-            //         return 0;
-            //     });
-            // } else if (document.getElementById("sort-input").value === 'junk') {
-            //     tech.tech.sort((a, b) => {
-            //         if (a.isJunk && !b.isJunk) return -1; //sort to the top
-            //         if (!a.isJunk && b.isJunk) return 1; //sort to the bottom
-            //         return 0;
-            //     });
-        } else if (find === 'damage') {
-            tech.tech.sort(sortKeyword);
-        } else if (find === 'damage taken') {
-            tech.tech.sort(sortKeyword);
-        } else if (find === 'defense') {
-            tech.tech.sort(sortKeyword);
-        } else if (find === 'energy') {
-            tech.tech.sort(sortKeyword);
-        } else if (find === 'duplic') {
-            tech.tech.sort(sortKeyword);
-        } else if (find === 'PAUSE') {
-            tech.tech.sort(sortKeyword);
-        } else if (find !== '') {
-            tech.tech.sort(sortKeyword);
-        }
-        build.generatePauseRight() //makes the right side of the pause menu with the tech
-        simulation.updateTechHUD();
+    setExperimentFilter(find, toggle = true) {
+        if (toggle && find.toLowerCase() === build.experimentFilter) find = ""
+        build.filterExperiment(find)
+        document.getElementById("sort-input").value = find
+        if (find !== "") window.scrollTo(0, 0) //matching cards start below the top bar
     },
     unPauseGrid() {
+        input.endKeySensing()
         if (localSettings.isAllowed) {
-            //save details open/close state
-            if (document.getElementById("simulation-variables-details")) localSettings.pauseMenuDetailsOpen[0] = document.getElementById("simulation-variables-details").open
-            if (document.getElementById("difficulty-parameters-details")) localSettings.pauseMenuDetailsOpen[1] = document.getElementById("difficulty-parameters-details").open
-            if (document.getElementById("console-log-details")) localSettings.pauseMenuDetailsOpen[2] = document.getElementById("console-log-details").open
-            if (document.getElementById("pause-music-details")) localSettings.pauseMenuDetailsOpen[4] = document.getElementById("pause-music-details").open
-            if (document.getElementById("pause-settings-details")) localSettings.pauseMenuDetailsOpen[5] = document.getElementById("pause-settings-details").open
+            for (const [id, index] of Object.entries(build.pauseDetails)) {
+                const details = document.getElementById(id)
+                if (details) localSettings.pauseMenuDetailsOpen[index] = details.open
+            }
             localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
         }
 
@@ -660,50 +728,6 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
     },
     isExperimentSelection: false,
     isExperimentRun: false,
-    techText(i) {
-        return `<div class="card-text">
-                <div class="grid-title" ><span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.tech()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-                ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    },
-    instantTechText(i) {
-        // 
-        return `<div class="card-text">
-                <div class="grid-title" > <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.instant()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-                ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    },
-    skinTechText(i) {
-        return `<div class="card-text"> <div class="grid-title">
-                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.skin()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-                ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    },
-    // skinTechUpgradeText(i) {
-    //     return `<div class="card-text"> <div class="grid-title">
-    //             <span style="position:relative;" onclick="speechHandler.speech('${tech.tech[i].name}')">
-    //                 <div class="circle-grid-skin tech" style="opacity:0.5;"></div>
-    //                 <div class="circle-grid-skin-eye"></div>
-    //             </span> &nbsp; &nbsp; &nbsp; &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-    //             ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    // },
-    skinTechUpgradeText(i) {
-        return `<div class="card-text"> <div class="grid-title">
-                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.skinUpgrade()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-                ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    },
-    gunTechText(i) {
-        return `<div class="card-text"> <div class="grid-title">
-                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.gunTech()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-                ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    },
-    fieldTechText(i) {
-        return `<div class="card-text"><div class="grid-title">
-                <span onclick="speechHandler.speech('${tech.tech[i].name}')">${powerUps.orb.fieldTech()}</span> ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-                ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    },
-    junkTechText(i) {
-        return `<div class="card-text">
-                <div class="grid-title"><div class="circle-grid-title junk" onclick="speechHandler.speech('${tech.tech[i].name}')"></div> &nbsp; ${build.nameLink(tech.tech[i].name)} ${tech.tech[i].count > 1 ? `(${tech.tech[i].count}x)` : ""}</div>
-                ${tech.tech[i].descriptionFunction ? tech.tech[i].descriptionFunction() : tech.tech[i].description}</div>`
-    },
     choosePowerUp(index, type, isAllowed = false) {
         if (type === "gun") {
             let isDeselect = false
@@ -778,63 +802,68 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
                     if (tech.tech[i].count > 0) tech.removeTech(i)
                     if (techID.classList.contains("build-tech-selected")) techID.classList.remove("build-tech-selected");
                 }
-                const html = build.experimentCardText(i)
+                const html = build.techCardText(i)
                 if (techID.experimentHTML !== html) { //only rewrite cards whose text changed, rewriting all ~500 cards every click is slow
                     techID.innerHTML = html
                     techID.experimentHTML = html
                 }
             }
         }
+        if (build.experimentFilter === "owned") build.filterExperiment("owned")
+        build.updateResetButton()
     },
-    experimentCardText(i) { //the inside of an experiment tech card, populateGrid and updateExperimentText share it so their text matches
+    updateResetButton() { //disable reset when no field, gun, or tech is selected
+        const btn = document.getElementById("experiment-reset")
+        if (!btn) return
+        btn.disabled = m.fieldMode === 0 && b.inventory.length === 0 && !tech.tech.some(t => !t.isLore && t.count > 0)
+    },
+    techCardText(i) { //shared by the pause and experiment menus
         const t = tech.tech[i]
-        if (t.isFieldTech) return build.fieldTechText(i)
-        if (t.isGunTech) return build.gunTechText(i)
-        if (t.isSkin) return build.skinTechText(i)
-        if (t.isSkinUpgrade) return build.skinTechUpgradeText(i)
-        if (t.isJunk) return build.junkTechText(i)
-        if (t.isInstant) return build.instantTechText(i)
-        return build.techText(i)
+        let orb
+        if (t.isFieldTech) orb = powerUps.orb.fieldTech()
+        else if (t.isGunTech) orb = powerUps.orb.gunTech()
+        else if (t.isSkin) orb = powerUps.orb.skin()
+        else if (t.isSkinUpgrade) orb = powerUps.orb.skinUpgrade()
+        else if (t.isJunk) orb = null
+        else if (t.isInstant) orb = powerUps.orb.instant()
+        else orb = powerUps.orb.tech()
+
+        const speak = `onclick="speechHandler.speech('${t.name}')"`
+        const icon = orb === null ? `<div class="circle-grid-title junk" ${speak}></div> &nbsp;` : `<span ${speak}>${orb}</span>`
+        const count = t.count > 1 ? `(${t.count}x)` : ""
+        return `<div class="card-text"><div class="grid-title">${icon} ${build.nameLink(t.name)} ${count}</div>
+            ${t.descriptionFunction ? t.descriptionFunction() : t.description}</div>`
     },
 
     populateGrid() { //background-color:var(--build-bg-color);
+        seedRng.closeInspector()
         let text = `
 <div class="experiment-start-box">
-    <div class="sort" style="border: 0px;">
-    <button onclick="build.sortTech('PAUSE', true)" class='color-paused' data-help='pause' style="border: 1px #333 solid;border-radius: 0.3em;font-size: 0.5em;">PAUSE</button>
-        <button onclick="build.sortTech('guntech', true)" class='sort-button'>${powerUps.orb.gunTech()}</button>
-        <button onclick="build.sortTech('fieldtech', true)" class='sort-button'>${powerUps.orb.fieldTech()}</button>
-        <button onclick="build.sortTech('damage', true)" class='sort-button'><strong class='color-d' data-help='damage'>dmg</strong></button>
-        <button onclick="build.sortTech('damage taken', true)" class='sort-button'><strong data-help='defense' style="font-weight: 100;">dmg taken</strong></button>
-        <button onclick="build.sortTech('bot', true)" class='sort-button color-bot' data-help='bot' style="border-radius: 0px;">bot</button>
-        <button onclick="build.sortTech('energy', true)" class='sort-button'><strong class='energy' data-help='energy'>energy</strong></button>
-        <button onclick="build.sortTech('heal', true)" class='sort-button'><strong class='color-h' data-help='health'>heal</strong></button>
-        <button onclick="build.sortTech('duplic', true)" class='sort-button'><strong class='color-dup' data-help='duplicate'>dup</strong></button>
-
-        <input type="search" id="sort-input" style="font-size: 0.6em;color:#000;" placeholder="search" />
-    </div>
-    <div>
-        <div style="display: grid;grid-template-columns: repeat(3, 1fr);row-gap: 10px;column-gap: 25px;grid-auto-rows: minmax(5px, auto);margin:-5px 0px 10px 25px;line-height: 100%;">
-            <div style="grid-column: 1;grid-row: 2 / 4;">
-                <svg class="SVG-button" onclick="build.startExperiment()" width="150" height="70" >
-                    <g stroke='none' fill='#333' stroke-width="2" font-size="65px" font-family="Ariel, sans-serif">
-                        ${levelEditor.isActive ? `<text x="75" y="57" text-anchor="middle">set</text>` : `<text x="10" y="57">start</text>`}
-                    </g>
-                </svg>
+    <div class="experiment-menu">
+        <div class="experiment-actions">
+            <button type="button" class="experiment-action-btn experiment-start-btn" onclick="build.startExperiment()">${levelEditor.isActive ? "set" : "start"}</button>
+            <button type="button" id="experiment-show-all" class="experiment-action-btn" onclick="build.toggleShowAll()" aria-pressed="false" title="hide locked tech">hide</button>
+            <button type="button" id="experiment-reset" class="experiment-action-btn experiment-reset-btn" onclick="build.reset()">reset</button>
+        </div>
+        <div class="experiment-sort">
+            <div class="experiment-sort-row">
+                <button type="button" onclick="build.setExperimentFilter('research')" class="experiment-sort-btn">${powerUps.orb.research()}</button>
+                <button type="button" onclick="build.setExperimentFilter('coupling')" class="experiment-sort-btn">${powerUps.orb.coupling()}</button>
+                <button type="button" onclick="build.setExperimentFilter('guntech')" class="experiment-sort-btn">${powerUps.orb.gunTech()}</button>
+                <button type="button" onclick="build.setExperimentFilter('fieldtech')" class="experiment-sort-btn">${powerUps.orb.fieldTech()}</button>
+                <button type="button" onclick="build.setExperimentFilter('instant')" class="experiment-sort-btn">${powerUps.orb.instant()}</button>
+                <button type="button" onclick="build.setExperimentFilter('energy')" class="experiment-sort-btn"><strong class="energy" data-help="energy">energy</strong></button>
+                <button type="button" onclick="build.setExperimentFilter('heal')" class="experiment-sort-btn"><strong class="color-h" data-help="health">heal</strong></button>
             </div>
-            <div style="grid-column: 2;grid-row: 3;">
-                <svg class="SVG-button" onclick="build.reset()" width="50" height="25">
-                    <g stroke='none' fill='#333' stroke-width="2" font-size="17px" font-family="Ariel, sans-serif">
-                        <text x="5" y="18">reset</text>
-                    </g>
-                </svg>
+            <div class="experiment-sort-row">
+                <button type="button" onclick="build.setExperimentFilter('damage')" class="experiment-sort-btn"><strong class="color-d" data-help="damage">dmg</strong></button>
+                <button type="button" onclick="build.setExperimentFilter('damage taken')" class="experiment-sort-btn"><strong data-help="defense" style="font-weight: 100;">dmg taken</strong></button>
+                <button type="button" onclick="build.setExperimentFilter('bot')" class="experiment-sort-btn" data-help="bot"><span class="color-bot">bot</span></button>
+                <button type="button" onclick="build.setExperimentFilter('duplic')" class="experiment-sort-btn"><strong class="color-dup" data-help="duplicate">dup</strong></button>
+                <button type="button" onclick="build.setExperimentFilter('owned')" class="experiment-sort-btn" title="show only what you have">owned</button>
             </div>
-            <div style="grid-column: 2 / 4;grid-row: 2;margin-left: -7px;">
-                <svg id="experiment-show-all" class="SVG-button" onclick="build.toggleShowAll()" width="64" height="25">
-                    <g stroke='none' fill='#333' stroke-width="2" font-size="15px" font-family="Ariel, sans-serif">
-                        <text x="5" y="17">show all</text>
-                    </g>
-                </svg>
+            <div class="experiment-sort-row experiment-sort-row-search">
+                <input type="search" id="sort-input" placeholder="search" spellcheck="false" autocomplete="off" />
             </div>
         </div>
     </div>
@@ -856,13 +885,13 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         const cardText = [] //each tech card's text, remembered after the grid is built
         for (let i = 0, len = tech.tech.length; i < len; i++) {
             if ((!tech.tech[i].isJunk || localSettings.isJunkExperiment) && !tech.tech[i].isLore) {
-                const junkClass = tech.tech[i].isJunk ? " experiment-junk" : "" //hidden unless show all is on
+                const junkClass = tech.tech[i].isJunk ? " experiment-junk" : "" //not shown while the hide button is on
                 if ((tech.tech[i].allowed() || tech.tech[i].count > 0) && (!tech.tech[i].isInstant || localSettings.isJunkExperiment)) { // || tech.tech[i].name === "+1 cardinality") { //|| tech.tech[i].name === "leveraged investment"
                     text += `<div id="tech-${i}" class="experiment-grid-module card-background${junkClass} ${tech.tech[i].count ? "build-tech-selected" : ""}" onclick="build.choosePowerUp(${i},'tech')" ${hideStyle}>`
                 } else { //disabled
                     text += `<div id="tech-${i}" class="experiment-grid-module card-background${junkClass} experiment-grid-disabled" ${hideStyle}>`
                 }
-                const cardHTML = build.experimentCardText(i)
+                const cardHTML = build.techCardText(i)
                 cardText.push([i, cardHTML])
                 text += cardHTML + '</div>'
             }
@@ -875,7 +904,7 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         function pressEnterSort(event) {
             if (event.key === 'Enter') {
                 // event.preventDefault(); // Prevent the default action to avoid form submission or any other default action
-                build.sortTech('input', true)
+                build.setExperimentFilter(event.target.value.trim(), false)
             } else if (event.key === 'Escape') { //clear the search and show everything
                 event.preventDefault()
                 event.target.value = ""
@@ -896,6 +925,7 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         }
 
         build.applyShowAll()
+        build.updateResetButton()
         requestAnimationFrame(() => { document.getElementById("sort-input").focus(); });
     },
     toggleShowAll() { //saved in localSettings, on by default
@@ -903,9 +933,12 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
         build.applyShowAll()
     },
-    applyShowAll() {
-        document.getElementById("experiment-grid").classList.toggle("hide-unavailable", !localSettings.isExperimentShowAll)
-        document.getElementById("experiment-show-all").classList.toggle("is-on", !!localSettings.isExperimentShowAll)
+    applyShowAll() { //button is "hide", off when isExperimentShowAll is true
+        const isHidden = !localSettings.isExperimentShowAll
+        document.getElementById("experiment-grid").classList.toggle("hide-unavailable", isHidden)
+        const btn = document.getElementById("experiment-show-all")
+        btn.classList.toggle("is-on", isHidden)
+        btn.setAttribute("aria-pressed", String(isHidden))
     },
     nameLink(text) { //converts text into a clickable wikipedia search
         return `<a target="_blank" href='https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(text).replace(/' /g, '%27')}&title=Special:Search' class="link">${text}</a>`
@@ -984,6 +1017,7 @@ async function openExperimentMenu() {
     document.body.style.overflowX = "hidden";
     document.getElementById("info").style.display = 'none'
     levelPoolMenu.close()
+    if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
     seedRng.closeInspector()
     await build.reset();
 
@@ -1009,6 +1043,14 @@ document.getElementById("experiment-button").addEventListener("click", async () 
 // inputs
 // ************************************************************************************************
 const input = {
+    isTyping(target) {
+        return target?.offsetParent !== null && !!(target?.isContentEditable ||
+            target?.matches?.("textarea, input:not([type]), input[type='text'], input[type='search'], input[type='number']"))
+    },
+    menuUsesKey(event) {
+        return input.isTyping(event.target) || !!event.target.closest?.("#seed-inspector") ||
+            ((event.code === "Space" || event.code === "Enter") && !!event.target.closest?.("button, summary, a[href]"))
+    },
     fire: false, // left mouse
     field: false, // right mouse
     up: false, // jump
@@ -1059,59 +1101,89 @@ const input = {
     }),
     setDefault() {
         input.key = { ...input.defaultKey }
+        input.reset()
         input.controlTextUpdate()
+        input.endKeySensing()
     },
     isRebound() { //the player changed a control from its default, level.isTutorialNeeded() takes it as knowing the game, a key missing from an old save isn't a change
         return Object.keys(input.defaultKey).some(name => input.key[name] && input.key[name] !== input.defaultKey[name])
     },
-    controlTextUpdate() {
-        function cleanText(text) {
-            return text.replace('Key', '').replace('Digit', '')
+    cleanKeyText(text) {
+        return text.replace('Key', '').replace('Digit', '')
+    },
+    controlsHTML(prefix = "pause-") {
+        const row = (label, name, note = "") => {
+            const id = prefix ? "" : ` id="key-${name.replace("Gun", "-gun")}"`
+            const fixed = name === "num"
+            const key = fixed ? "1–0" : input.cleanKeyText(input.key[name])
+            const testing = name === "testing" ? ` id="${prefix}control-testing"` : ""
+            const hidden = testing && prefix && localSettings.loreCount === 0 ? ' style="visibility: hidden;"' : ""
+            return `<div${testing} class="le-prop control-key${fixed ? " control-key-fixed" : ""}"${hidden}><span class="control-bind"><span><span class="color-var">${label}</span><span class="color-symbol">:</span></span><strong${id} data-control-key="${name}" class="key-input">${key}</strong></span><span class="color-symbol">,</span>${note ? ` <span class="le-comment">// ${note}</span>` : ""}</div>`
         }
+        return `<div id="${prefix}control-table" class="le-code"><span class="color-symbol">{</span> <span id="${prefix}control-hint" class="le-comment">// click to rebind</span>
+            ${row("jump", "up", "up arrow")}
+            ${row("crouch", "down", "down arrow")}
+            ${row("left", "left", "left arrow")}
+            ${row("right", "right", "right arrow")}
+            ${row("fire", "fire", "left click")}
+            ${row("field", "field", "right click")}
+            ${row("prevGun", "previousGun", "scroll")}
+            ${row("nextGun", "nextGun", "scroll")}
+            ${row("gunSlot", "num")}
+            ${row("pause", "pause")}
+            ${row("fullscreen", "fullscreen")}
+            ${row("testing", "testing")}
+            <div class="le-prop"><button id="${prefix}control-reset" type="button" class="le-code-call" onclick="input.setDefault(); if (event.detail) this.blur()" title="restore default key bindings">resetControls()</button><span class="color-symbol">,</span></div>
+        <span class="color-symbol">}</span></div>`
+    },
+    bindControlTable(tableEl) {
+        if (!tableEl) return
+        tableEl.addEventListener("click", (event) => {
+            const target = event.target.closest?.(".control-key")?.querySelector(".key-input") || (event.target.classList?.contains("key-input") ? event.target : null)
+            if (target && target.dataset.controlKey !== "num") {
+                input.focus = target
+                input.setTextFocus()
+                window.addEventListener("keydown", input.setKeys, true)
+            }
+        })
+    },
+    controlTextUpdate() {
+        const cleanText = input.cleanKeyText
         if (!input.key.fire) input.key.fire = "KeyF"
-        document.getElementById("key-fire").innerHTML = cleanText(input.key.fire)
-        document.getElementById("key-field").innerHTML = cleanText(input.key.field)
-        document.getElementById("key-up").innerHTML = cleanText(input.key.up)
-        document.getElementById("key-down").innerHTML = cleanText(input.key.down)
-        document.getElementById("key-left").innerHTML = cleanText(input.key.left)
-        document.getElementById("key-right").innerHTML = cleanText(input.key.right)
-        document.getElementById("key-pause").innerHTML = cleanText(input.key.pause)
-        document.getElementById("key-fullscreen").innerHTML = cleanText(input.key.fullscreen)
-        document.getElementById("key-next-gun").innerHTML = cleanText(input.key.nextGun)
-        document.getElementById("key-previous-gun").innerHTML = cleanText(input.key.previousGun)
-        document.getElementById("key-testing").innerHTML = cleanText(input.key.testing) //if (localSettings.loreCount > 0)
-
-        document.getElementById("splash-up").innerHTML = cleanText(input.key.up)[0]
-        document.getElementById("splash-down").innerHTML = cleanText(input.key.down)[0]
-        document.getElementById("splash-left").innerHTML = cleanText(input.key.left)[0]
-        document.getElementById("splash-right").innerHTML = cleanText(input.key.right)[0]
-        document.getElementById("splash-pause").innerHTML = cleanText(input.key.pause)[0]
-        document.getElementById("splash-fullscreen").innerHTML = cleanText(input.key.fullscreen)[0]
-        document.getElementById("splash-next-gun").innerHTML = cleanText(input.key.nextGun)[0]
-        document.getElementById("splash-previous-gun").innerHTML = cleanText(input.key.previousGun)[0]
+        for (const el of document.querySelectorAll("[data-control-key]")) {
+            const name = el.dataset.controlKey
+            if (!(name in input.key)) continue
+            const text = cleanText(input.key[name])
+            el.textContent = text
+            if (el.id) {
+                const splash = document.getElementById(el.id.replace("key-", "splash-"))
+                if (splash) splash.textContent = text[0]
+            }
+        }
+        const pauseTopKey = document.getElementById("pause-top-key-pause")
+        if (pauseTopKey) pauseTopKey.textContent = cleanText(input.key.pause)
+        const pauseTopFullscreen = document.getElementById("pause-top-key-fullscreen")
+        if (pauseTopFullscreen) pauseTopFullscreen.textContent = cleanText(input.key.fullscreen)
 
         localSettings.key = input.key
         if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
         level.updateTutorialButton() //rebinding a key hides it, reset shows it again
     },
     focus: null,
-    setTextFocus() {
-        const backgroundColor = "#fff"
-        document.getElementById("key-fire").style.background = backgroundColor
-        document.getElementById("key-field").style.background = backgroundColor
-        document.getElementById("key-up").style.background = backgroundColor
-        document.getElementById("key-down").style.background = backgroundColor
-        document.getElementById("key-left").style.background = backgroundColor
-        document.getElementById("key-right").style.background = backgroundColor
-        document.getElementById("key-pause").style.background = backgroundColor
-        document.getElementById("key-fullscreen").style.background = backgroundColor
-        document.getElementById("key-next-gun").style.background = backgroundColor
-        document.getElementById("key-previous-gun").style.background = backgroundColor
-        document.getElementById("key-testing").style.background = backgroundColor
-        if (input.focus) input.focus.style.background = 'rgb(0, 200, 255)';
-        document.getElementById("key-num").style.background = backgroundColor //always not highlighted
+    setTextFocus() { //highlights the key being rebound, the tiles show it with .is-listening
+        for (const tile of document.querySelectorAll("#control-table .control-key, #pause-control-table .control-key")) {
+            tile.classList.toggle("is-listening", !!input.focus && tile.contains(input.focus))
+        }
+        for (const hint of document.querySelectorAll("#control-hint, #pause-control-hint")) {
+            const isListening = !!input.focus && !!hint.closest(".le-code")?.contains(input.focus)
+            hint.textContent = isListening ? "// press a new key, esc cancels" : "// click to rebind"
+            hint.classList.toggle("is-listening", isListening)
+        }
     },
     setKeys(event) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (event.code === "Escape") return input.endKeySensing() //esc cancels, like it closes the title page's other menus
         //check for duplicate keys
         if (event.code && !(
             event.code === "ArrowRight" ||
@@ -1125,71 +1197,34 @@ const input = {
             event.code === input.key.left ||
             event.code === input.key.right ||
             event.code === input.key.pause ||
-            // event.code === "Escape" ||
+            event.code === input.key.fullscreen ||
             event.code === input.key.nextGun ||
             event.code === input.key.previousGun ||
             event.code === input.key.testing ||
             event.code === "Digit1" || event.code === "Digit2" || event.code === "Digit3" || event.code === "Digit4" || event.code === "Digit5" || event.code === "Digit6" || event.code === "Digit7" || event.code === "Digit8" || event.code === "Digit9" || event.code === "Digit0" || event.code === "Minus" || event.code === "Equal"
         )) {
-            switch (input.focus.id) {
-                case "key-fire":
-                    input.key.fire = event.code
-                    break;
-                case "key-field":
-                    input.key.field = event.code
-                    break;
-                case "key-up":
-                    input.key.up = event.code
-                    break;
-                case "key-down":
-                    input.key.down = event.code
-                    break;
-                case "key-left":
-                    input.key.left = event.code
-                    break;
-                case "key-right":
-                    input.key.right = event.code
-                    break;
-                case "key-pause":
-                    input.key.pause = event.code
-                    break;
-                case "key-fullscreen":
-                    input.key.fullscreen = event.code
-                    break;
-                case "key-next-gun":
-                    input.key.nextGun = event.code
-                    break;
-                case "key-previous-gun":
-                    input.key.previousGun = event.code
-                    break;
-                case "key-testing":
-                    input.key.testing = event.code
-                    break;
+            const keyName = input.focus?.dataset?.controlKey
+            if (keyName) {
+                input.key[keyName] = event.code
+                input.reset()
             }
         }
         input.controlTextUpdate()
         input.endKeySensing()
     },
     endKeySensing() {
-        window.removeEventListener("keydown", input.setKeys);
+        window.removeEventListener("keydown", input.setKeys, true);
         input.focus = null
         input.setTextFocus()
     }
 }
 
-document.getElementById("control-table").addEventListener('click', (event) => {
-    if (event.target.className === 'key-input') {
-        input.focus = event.target
-        input.setTextFocus()
-        window.addEventListener("keydown", input.setKeys);
-    }
-});
+document.querySelector("#control-details .control-drawer").innerHTML = input.controlsHTML("")
+input.bindControlTable(document.getElementById("control-table"))
 document.getElementById("control-details").addEventListener("toggle", function () {
     input.controlTextUpdate()
     input.endKeySensing();
 })
-
-document.getElementById("control-reset").addEventListener('click', input.setDefault);
 
 window.addEventListener("blur", () => input.reset())
 window.addEventListener("keyup", function (event) {
@@ -1220,8 +1255,11 @@ window.addEventListener("keyup", function (event) {
     }
 });
 
-window.addEventListener("pointerdown", function () {
+window.addEventListener("pointerdown", function (event) {
     input.isMenuKeyFocus = false
+    if (input.focus && !event.target.closest?.("#control-table .control-key:not(.control-key-fixed), #pause-control-table .control-key:not(.control-key-fixed)")) {
+        input.endKeySensing()
+    }
 }, true);
 
 //After a click, game keys must not change the focused setting. Tab lets the player edit it with the keyboard instead.
@@ -1231,7 +1269,7 @@ window.addEventListener("keydown", function (event) {
         return
     }
     const el = event.target
-    if (el.tagName === "SELECT" || (el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio"))) {
+    if (el.tagName === "SELECT" || (el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio" || el.type === "range"))) {
         if (input.isMenuKeyFocus) {
             event.stopImmediatePropagation() //keep native menu controls without also moving, firing, or pausing the game
         } else {
@@ -1254,9 +1292,7 @@ window.addEventListener("keydown", function (event) {
 });
 
 window.addEventListener("keydown", function (event) {
-    if (event.target.id === "sort-input" || event.target.id === "pause-sort-input" || event.target.id === "seed" || event.target.id === "seed-inspector-input") return //typing in a menu input, don't move, switch guns, or pause
-    // input.lastDown = event.code
-    // console.log(event.code)
+    if (input.focus || input.menuUsesKey(event)) return
     switch (event.code) {
         case input.key.right:
         case "ArrowRight":
@@ -1292,6 +1328,7 @@ window.addEventListener("keydown", function (event) {
             simulation.previousGun();
             break
         case input.key.pause:
+            if (event.repeat) break //also keeps a key just bound to pause from unpausing while it's still held
             if (input.isPauseKeyReady && m.alive && !build.isExperimentSelection) {
                 input.isPauseKeyReady = false
                 setTimeout(function () { input.isPauseKeyReady = true }, 300);
@@ -1317,9 +1354,7 @@ window.addEventListener("keydown", function (event) {
             }
             break
         case input.key.fullscreen: {
-            //don't toggle fullscreen when typing an "o" into a text box like seed or sort
-            const isTyping = document.activeElement && document.activeElement.matches("textarea, input:not([type]), input[type='text'], input[type='search']")
-            if (event.repeat || isTyping) break
+            if (event.repeat) break
             //the fullscreenchange event handles pointer lock and input reset
             if (document.fullscreenElement) { //exit fullscreen mode if in fullscreen
                 mouseMove.unlock()
@@ -1697,7 +1732,7 @@ document.body.addEventListener("mouseleave", (e) => { //prevents mouse getting s
 });
 
 document.body.addEventListener("wheel", (e) => {
-    if (!simulation.paused) {
+    if (!simulation.paused && !e.target.closest?.("#seed-inspector")) {
         if (e.deltaY > 0) {
             simulation.nextGun();
         } else {
@@ -1786,7 +1821,7 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
     } else {
         simulation.fpsCapDefault = Number(localSettings.fpsCapDefault)
     }
-    document.getElementById("fps-select").value = localSettings.fpsCapDefault
+    build.showFpsCap()
 
     if (!localSettings.isLoreDoesNotNeedReset) {
         localSettings.isLoreDoesNotNeedReset = true
@@ -1795,16 +1830,20 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
     }
 
     if (localSettings.isHideHUD === undefined) localSettings.isHideHUD = false
-    document.getElementById("hide-hud").checked = localSettings.isHideHUD
+    build.setSettingToggle("hide-hud", localSettings.isHideHUD)
 
     if (localSettings.showDmgNumbers === undefined) localSettings.showDmgNumbers = true
-    document.getElementById("show-num").checked = localSettings.showDmgNumbers
+    build.setSettingToggle("show-num", localSettings.showDmgNumbers)
 
     if (localSettings.isLineOfSight === undefined) localSettings.isLineOfSight = false
-    document.getElementById("line-of-sight").checked = localSettings.isLineOfSight
+    build.setSettingToggle("line-of-sight", localSettings.isLineOfSight)
 
     if (localSettings.isAutoFullscreen === undefined) localSettings.isAutoFullscreen = false
-    document.getElementById("auto-fullscreen").checked = localSettings.isAutoFullscreen
+    build.setSettingToggle("auto-fullscreen", localSettings.isAutoFullscreen)
+
+    if (localSettings.uiHue === undefined) localSettings.uiHue = build.defaultUiHue
+    if (localSettings.uiChroma === undefined) localSettings.uiChroma = build.defaultUiChroma
+    build.applyUiTheme()
 
     if (!["youtube", "spotify", "apple"].includes(localSettings.musicService)) {
         localSettings.musicService = "youtube"
@@ -1820,21 +1859,24 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
     //Individual selections are restored below, after default settings are initialized.
 
     if (localSettings.pauseMenuDetailsOpen === undefined) {
-        localSettings.pauseMenuDetailsOpen = [true, false, false, true, false, false]
+        localSettings.pauseMenuDetailsOpen = [true, false, false, true, false, false, false]
         localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
-    } else if (localSettings.pauseMenuDetailsOpen[5] === undefined) {
+    } else if (localSettings.pauseMenuDetailsOpen[6] === undefined) {
         if (localSettings.pauseMenuDetailsOpen[4] === undefined) localSettings.pauseMenuDetailsOpen[4] = false
-        localSettings.pauseMenuDetailsOpen[5] = false
+        if (localSettings.pauseMenuDetailsOpen[5] === undefined) localSettings.pauseMenuDetailsOpen[5] = false
+        localSettings.pauseMenuDetailsOpen[6] = false
         localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     }
     if (localSettings.techHistory === undefined) {
         localSettings.techHistory = []
         localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     }
-    if (localSettings.isExperimentShowAll === undefined) localSettings.isExperimentShowAll = true //saves from before show all start with it on
+    if (localSettings.isExperimentShowAll === undefined) localSettings.isExperimentShowAll = true //saves from before the hide button start with it off
     if (localSettings.isTrainingBasicsDone === undefined) localSettings.isTrainingBasicsDone = false
     if (localSettings.isTrainingGunsAttempted === undefined) localSettings.isTrainingGunsAttempted = false
     if (localSettings.isTrainingDone === undefined) localSettings.isTrainingDone = false
+    if (localSettings.runsPlayed === undefined) localSettings.runsPlayed = localSettings.runCount > 24 ? 5 : 0 //runCount adds up levelsCleared at each level, 4 runs to level 3 is 24, so more than that is a 5th run or a run past level 3
+    if (localSettings.mostLevelsCleared === undefined) localSettings.mostLevelsCleared = localSettings.levelsClearedLastGame || 0
 } else {
     console.log('setting default localSettings') // eslint-disable-line no-console
     const isAllowed = localSettings.isAllowed //don't overwrite isAllowed value
@@ -1843,14 +1885,16 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         isAllowed: isAllowed,
         personalSeeds: [],
         isJunkExperiment: false,
-        isExperimentShowAll: true, //experiment mode's show all button, off hides tech you can't take yet and JUNK
+        isExperimentShowAll: true, //experiment mode's hide button, false hides tech you can't take yet and JUNK
         isCommunityMaps: false,
         difficultyMode: '2',
         difficultyCompleted: [null, false, false, false, false, false, false, false],
         fpsCapDefault: 'max',
         fpsPreferenceIsExplicit: false,
         estimatedDisplayFps: null,
-        runCount: 0,
+        runCount: 0, //adds levelsCleared at the start of each level, not a count of runs, see runsPlayed
+        runsPlayed: 0, //runs that made it past the initial level, not counting training, testing, or experiment mode
+        mostLevelsCleared: 0, //the furthest any of those runs got
         isTrainingNotAttempted: true,
         isTrainingBasicsDone: false, //finished the tutorial up to level.trainingSecondPart, a tutorial run ends there until this is set
         isTrainingGunsAttempted: false, //made it past the first gun level of the tutorial
@@ -1864,16 +1908,21 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         showDmgNumbers: true,
         isLineOfSight: false,
         isAutoFullscreen: false,
+        uiHue: build.defaultUiHue,
+        uiChroma: build.defaultUiChroma,
         musicService: "youtube",
-        pauseMenuDetailsOpen: [true, false, false, true, false, false],
+        pauseMenuDetailsOpen: [true, false, false, true, false, false, false],
         techHistory: [],
     };
     input.setDefault()
     if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     simulation.isCommunityMaps = localSettings.isCommunityMaps
-    document.getElementById("fps-select").value = localSettings.fpsCapDefault
-    document.getElementById("show-num").checked = localSettings.showDmgNumbers
-    document.getElementById("auto-fullscreen").checked = localSettings.isAutoFullscreen
+    build.showFpsCap()
+    build.setSettingToggle("hide-hud", localSettings.isHideHUD)
+    build.setSettingToggle("show-num", localSettings.showDmgNumbers)
+    build.setSettingToggle("line-of-sight", localSettings.isLineOfSight)
+    build.setSettingToggle("auto-fullscreen", localSettings.isAutoFullscreen)
+    build.applyUiTheme()
 }
 simulation.difficultyOptions = localSettings.difficultyOptions ? powerUps.difficulty.normalize(localSettings.difficultyOptions) : powerUps.difficulty.fromLegacy(localSettings.difficultyMode);
 localSettings.difficultyOptions = { ...simulation.difficultyOptions };
@@ -1928,7 +1977,7 @@ function detectDisplayFps() {
                 if (!hasExplicitFpsPreference) {
                     localSettings.fpsCapDefault = median < 15 ? '60' : 'max'
                     simulation.fpsCapDefault = median < 15 ? 60 : 999999999
-                    document.getElementById("fps-select").value = localSettings.fpsCapDefault
+                    build.showFpsCap()
                 }
                 if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
                 return
@@ -1944,39 +1993,13 @@ if (document.readyState === 'complete') {
     window.addEventListener('load', detectDisplayFps, { once: true })
 }
 
-document.getElementById("fps-select").addEventListener("input", () => {
-    build.setFpsCap(document.getElementById("fps-select").value)
-});
-
-document.getElementById("auto-fullscreen").addEventListener("input", () => {
-    localSettings.isAutoFullscreen = document.getElementById("auto-fullscreen").checked
-    if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
-});
-
 //**********************************************************************
-// progression tab and level pool
+// level pool
 // drag or click a level to move it into or out of the random pool, see level.randomLevelPool()
 // each level shows a zoomed out picture above its name, they only load while the menu is open
 //**********************************************************************
 const levelPoolMenu = {
-    siteLink: `<a class="level-menu-site-link" href="https://whyisthisnotavalable.github.io/n-vote/" target="_blank" rel="noopener" title="n-vote, a fan site for sharing and rating n-gon maps">upload, download, and rate maps on n-vote</a>`,
-    tabs(isProgression, isOpening = false) {
-        return `<div class="level-menu-tabs" role="group" aria-label="level menus">
-            <button type="button" class="level-menu-tab" data-training-tab${isProgression ? "" : ' aria-current="true"'}>Training</button>
-            <button type="button" class="level-menu-tab" ${isProgression ? `aria-current="true"${isOpening ? " autofocus" : ""}` : 'onclick="levelPoolMenu.open()"'}>Progression</button>
-        </div>`
-    },
-    toolbar(isProgression, actions, isOpening = false) {
-        const description = isProgression
-            ? "a standard 13-level run with randomized levels, combat, multiple routes, and tech progression"
-            : "single play, scripted, puzzles, with more linear paths and set tech/guns/field"
-        return `<div class="level-menu-toolbar">
-            ${levelPoolMenu.tabs(isProgression, isOpening)}
-            ${levelPoolMenu.siteLink}
-            ${actions ? `<div class="level-menu-actions">${actions}</div>` : ""}
-            <div class="level-menu-description level-pool-note">${description}</div>
-        </div>`
-    },
+    siteLink: `<span class="le-comment level-menu-site">// upload, download on <a class="level-menu-site-link" href="https://whyisthisnotavalable.github.io/n-vote/" target="_blank" rel="noopener" title="n-vote, a fan site for sharing and rating n-gon maps">n-vote</a></span>`,
     dragging: null, //name of the level being dragged
     thumbnailPath: "img/levels/", //made by tools/level-thumbnails.js, run "npm run level-thumbnails" after adding a level or changing how one looks
     thumbnailSize: [320, 160], //about twice the size they show at
@@ -2067,37 +2090,33 @@ const levelPoolMenu = {
         fill(map, mapColor)
         return canvas
     },
-    zone(zoneName, names, emptyText) {
-        return `<div class="level-pool-zone level-pool-zone-${zoneName}" data-zone="${zoneName}">${names.length ? names.map(name => levelPoolMenu.chip(name)).join("") : `<span class="level-pool-empty">${emptyText}</span>`}</div>`
-    },
-    header(text, button = "") {
-        return `<div class="level-pool-header"><span>${text}</span>${button}</div>`
+    collection(zoneName, label, names, emptyText, action = "", note = "") {
+        return `<div class="level-pool-header"><span><span class="color-var">${label}</span>${note}</span>${action}</div>
+            <div class="level-pool-zone level-pool-zone-${zoneName}" data-zone="${zoneName}">${names.length ? names.map(name => levelPoolMenu.chip(name)).join("") : `<span class="level-pool-empty">${emptyText}</span>`}</div>`
     },
     render(isOpening = false) {
         const menu = document.getElementById("level-pool")
+        menu.classList.add("level-code-menu")
         const pool = level.randomLevelPool()
         const banned = level.playableLevels.filter(name => !pool.includes(name))
         const community = level.poolableLevels(level.communityLevels).filter(name => !pool.includes(name)) //only progression levels, training levels are in the training menu
         const local = level.poolableLevels(level.localLevels()).filter(name => !pool.includes(name))
-        const locked = name => `<span class="level-route-locked">${name}</span>`
-        const random = count => `<span class="level-route-random">${count} random</span>`
-        const addAll = (zoneName, names) => names.length ? `<button type="button" class="level-pool-button" data-add-all="${zoneName}">add all</button>` : ""
+        const resetBtn = `<button type="button" class="le-code-call" data-reset${isOpening ? " autofocus" : ""} title="every n-gon level, no community levels">reset()</button>`
+        const addAll = (zoneName, names) => names.length ? `<button type="button" class="le-code-call" data-add-all="${zoneName}">addAll()</button>` : ""
+        const runComment = `<span class="le-comment level-menu-site">// [initial, 6× pool, reactor, 3× pool, reservoir | factory | interferometer, subway, final]</span>`
         menu.innerHTML = `
-            ${levelPoolMenu.toolbar(true, "", isOpening)}
-            <div class="level-route">
-                <div class="level-route-order">
-                    ${[locked("initial"), random(6), locked("reactor"), random(3), locked("reservoir / factory / interferometer"), locked("subway"), locked("final")]
-                    .map((step, i) => i ? `<span class="level-route-step"><span class="level-route-dash">-</span>${step}</span>` : step).join("")}
+            <div class="level-menu-header">
+                <div class="level-menu-bar">
+                    <span class="level-menu-title"><span class="color-var">levelPool</span></span>
+                    <span class="level-menu-bar-right">
+                        <button type="button" class="le-code-call level-menu-close" data-close title="close (Esc)" aria-label="close">×</button>
+                    </span>
                 </div>
-                <button type="button" class="level-pool-button" data-reset title="every n-gon level, no community levels">reset</button>
             </div>
-            ${levelPoolMenu.zone("pool", pool, "")}
-            ${levelPoolMenu.header("local storage", addAll("local", local))}
-            ${levelPoolMenu.zone("local", local, "progression levels from local storage")}
-            ${levelPoolMenu.header("community progression", addAll("community", community))}
-            ${levelPoolMenu.zone("community", community, "progression community maps go here")}
-            ${levelPoolMenu.header("banned", addAll("banned", banned))}
-            ${levelPoolMenu.zone("banned", banned, "")}`
+            ${levelPoolMenu.collection("pool", "pool", pool, "", resetBtn, runComment)}
+            ${levelPoolMenu.collection("local", "local", local, "// progression levels from local storage", addAll("local", local))}
+            ${levelPoolMenu.collection("community", "community", community, "// all community progression maps are in pool", addAll("community", community), levelPoolMenu.siteLink)}
+            ${levelPoolMenu.collection("banned", "banned", banned, "// none", addAll("banned", banned))}`
     },
     zoneUnder(event) { //the zone a dragged level goes to, other levels only drop on the pool, pool levels drop anywhere else on the page and go back where they came from
         if (!levelPoolMenu.dragging) return null
@@ -2113,6 +2132,13 @@ const levelPoolMenu = {
         if (!menu) return false
         return typeof menu.showPopover === "function" ? menu.matches(":popover-open") : menu.classList.contains("level-pool-open")
     },
+    updateButton() {
+        const btn = document.getElementById("level-pool-button")
+        if (!btn) return
+        const isOpen = levelPoolMenu.isOpen()
+        btn.classList.toggle("is-on", isOpen)
+        btn.setAttribute("aria-expanded", String(isOpen))
+    },
     prepareOpen(menu) {
         levelPoolMenu.localThumbnails = {}
         levelPoolMenu.render(true) //local levels can change in the level editor
@@ -2121,6 +2147,8 @@ const levelPoolMenu = {
     open() {
         const menu = document.getElementById("level-pool")
         if (!menu) return
+        seedRng.closeInspector()
+        if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
         if (typeof menu.showPopover === "function") {
             if (!menu.matches(":popover-open")) menu.showPopover()
         } else {
@@ -2129,6 +2157,7 @@ const levelPoolMenu = {
             document.body.classList.add("level-pool-open")
             menu.querySelector("[autofocus]")?.focus({ preventScroll: true })
         }
+        levelPoolMenu.updateButton()
     },
     close() {
         const menu = document.getElementById("level-pool")
@@ -2139,15 +2168,11 @@ const levelPoolMenu = {
             menu.classList.remove("level-pool-open")
             document.body.classList.remove("level-pool-open")
         }
+        levelPoolMenu.updateButton()
     },
-    showProgression() { //the settings shortcut opens the same picker with progression selected
-        seedRng.closeInspector()
-        if (!level.isTrainingMenuOpen()) level.chooseCommunityTraining()
-        levelPoolMenu.open()
-    },
-    showTraining() {
-        levelPoolMenu.close()
-        document.querySelector("#choose-grid [data-training-tab]")?.focus({ preventScroll: true })
+    toggle() {
+        if (levelPoolMenu.isOpen()) levelPoolMenu.close()
+        else levelPoolMenu.open()
     },
 }
 {
@@ -2155,26 +2180,38 @@ const levelPoolMenu = {
     menu.addEventListener("beforetoggle", (event) => {
         if (event.newState === "open") levelPoolMenu.prepareOpen(menu)
     })
+    menu.addEventListener("toggle", () => levelPoolMenu.updateButton())
     //a manual pop up, clicking outside it doesn't close it because a click on the title art starts a run
     window.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return
         if (seedRng.isInspectorOpen()) seedRng.closeInspector()
-        else if (levelPoolMenu.isOpen()) levelPoolMenu.showTraining()
+        else if (levelPoolMenu.isOpen()) levelPoolMenu.close()
         else if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
     })
-    for (const details of document.querySelectorAll('details[name="front-page-group"]')) { //one title page menu at a time, opening one closes the training menu, see level.chooseCommunityTraining()
+    for (const details of document.querySelectorAll('details[name="front-page-group"]')) { //one title page menu at a time, toggling a menu closes the training menu, level pool, and seed popover
         details.addEventListener("toggle", () => {
             if (details.open && level.isTrainingMenuOpen()) level.closeTrainingMenu()
+            if (levelPoolMenu.isOpen()) levelPoolMenu.close()
+            if (seedRng.isInspectorOpen()) seedRng.closeInspector()
+            if (details.id === "settings-details" && details.open) seedRng.updateSeedButton()
+        })
+    }
+    const seedInputEl = document.getElementById("seed-input")
+    if (seedInputEl) {
+        seedInputEl.addEventListener("input", () => seedRng.setSelectedSeed(seedInputEl.value))
+        seedInputEl.addEventListener("change", () => { settings.seed = seedInputEl.value })
+        seedInputEl.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === "Escape") seedInputEl.blur()
         })
     }
     menu.addEventListener("click", (event) => {
+        if (event.target.closest("[data-close]")) return levelPoolMenu.close()
         const chip = event.target.closest("[data-level]")
         if (chip) {
             if (event.detail !== 0) chip.blur() //like menus, so the field key (space) doesn't move it again
             levelPoolMenu.move(chip.dataset.level, !levelPoolMenu.isInPool(chip.dataset.level))
             return
         }
-        if (event.target.closest("[data-training-tab]")) return levelPoolMenu.showTraining()
         const button = event.target.closest("button[data-reset], button[data-add-all]")
         if (!button) return
         const pool = localSettings.levelPool
@@ -2307,14 +2344,14 @@ const musicPlaylists = {
         links: {
             youtube: "https://music.youtube.com/watch?v=3BR7-AzE2dQ&list=OLAK5uy_ljXkQlhVlWyV7BxSxMMzgOLbzYS_-JPt4",
             spotify: "https://open.spotify.com/album/2M2Ae2SvZe3fmzUtlVOV5Z",
-            apple: "https://music.apple.com/us/album/undertale-soundtrack/1528217465"
+            apple: "https://music.apple.com/us/album/undertale-soundtrack/6813342945"
         }
     },
     "deltarune": {
         links: {
             youtube: "https://music.youtube.com/watch?v=XEdoMoV4D6k&list=OLAK5uy_kidGzGmzCUSJK1LAtIh7ngZwRF9MT3qjE",
             spotify: "https://open.spotify.com/album/6putGW0KxGMrgTZzplp2pF",
-            apple: "https://music.apple.com/us/album/deltarune-chapter-1-original-game-soundtrack/1443475587"
+            apple: "https://music.apple.com/us/album/deltarune-chapter-1-original-game-soundtrack/6813279267"
         }
     }
 }
@@ -2327,7 +2364,15 @@ const musicServiceNames = {
 
 function updateMusicLinks() {
     const service = localSettings.musicService
-    for (const select of document.querySelectorAll("[data-music-service]")) select.value = service
+    for (const el of document.querySelectorAll("[data-music-service]")) {
+        if (el.tagName === "BUTTON") {
+            const isOn = el.dataset.musicService === service
+            el.classList.toggle("is-on", isOn)
+            el.setAttribute("aria-pressed", String(isOn))
+        } else {
+            el.value = service
+        }
+    }
     for (const link of document.querySelectorAll("[data-music-playlist]")) {
         const playlist = musicPlaylists[link.dataset.musicPlaylist]
         const url = playlist && playlist.links[service]
@@ -2346,13 +2391,20 @@ function updateMusicLinks() {
 }
 
 document.addEventListener("input", event => {
-    if (!event.target.matches("[data-music-service]")) return
+    if (!event.target.matches("select[data-music-service]")) return
     localSettings.musicService = event.target.value
     if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     updateMusicLinks()
 })
 
 document.addEventListener("click", event => {
+    const serviceBtn = event.target.closest && event.target.closest("button[data-music-service]")
+    if (serviceBtn) {
+        localSettings.musicService = serviceBtn.dataset.musicService
+        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+        updateMusicLinks()
+        return
+    }
     const link = event.target.closest && event.target.closest("[data-music-playlist]")
     if (!link || localSettings.musicService !== "youtube") return
     const playlist = musicPlaylists[link.dataset.musicPlaylist]
@@ -2363,72 +2415,24 @@ document.addEventListener("click", event => {
 
 updateMusicLinks()
 
-document.getElementById("updates").addEventListener("toggle", function () {
-    function loadJSON(path, success, error) { //generic function to get JSON
-        const xhr = new XMLHttpRequest();
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState === XMLHttpRequest.DONE) {
-                if (xhr.status === 200) {
-                    if (success)
-                        success(JSON.parse(xhr.responseText));
-                } else {
-                    if (error)
-                        error(xhr);
-                }
-            }
-        };
-        xhr.open("GET", path, true);
-        xhr.send();
+document.getElementById("updates").addEventListener("toggle", async function () {
+    const panel = document.getElementById("updates-div")
+    if (!this.open || panel.dataset.loaded) return
+    panel.dataset.loaded = "loading"
+    const header = `<pre><strong>n-gon</strong>: <a href="https://github.com/landgreen/n-gon/blob/master/todo.txt">todo list</a>, complete <a href="https://github.com/landgreen/n-gon/commits/master">change-log</a>, commit <a href="https://www.cornbread2100.com/n-gon-loader">loader</a><hr>`
+    panel.innerHTML = header + "</pre>"
+    try {
+        const response = await fetch("https://api.github.com/repos/landgreen/n-gon/commits?per_page=20")
+        if (!response.ok) throw new Error(`Could not load updates (${response.status})`)
+        const entries = (await response.json()).slice(0, 20)
+            .filter(({ commit }) => commit.message !== "quick bug fix")
+            .map(({ commit }) => `<strong>${consoleMirror.escape(commit.author.date.slice(0, 10))}</strong> - ${consoleMirror.escape(commit.message)}`)
+        panel.innerHTML = header + entries.join("<hr>") + `</pre><hr><em>complete <a href="https://github.com/landgreen/n-gon/commits/master">change-log</a></em>`
+        panel.dataset.loaded = "true"
+    } catch (error) {
+        delete panel.dataset.loaded //retry the next time the drawer opens
+        console.error(error)
     }
-
-    // fetch(`https://api.github.com/repos/landgreen/n-gon/commits?per_page=100`)
-    //     .then(response => {
-    //         if (!response.ok) {
-    //             throw new Error(`GitHub API responded with status ${response.status}`);
-    //         }
-    //         return response.json();
-    //     })
-    //     .then(commits => {
-    //         // console.log(commits.sha)
-    //         const array = []
-    //         commits.forEach(commitData => {
-    //             const shortHash = commitData.sha.substr(0, 7);
-    //             array.push(shortHash)
-    //         });
-    //         console.log(array)
-    //     })
-    //     .catch(error => {
-    //         console.error('Error fetching commits:', error);
-    //     });
-
-
-
-    let text = `<pre><strong>n-gon</strong>: <a href="https://github.com/landgreen/n-gon/blob/master/todo.txt">todo list</a>, complete <a href="https://github.com/landgreen/n-gon/commits/master">change-log</a>, commit <a href="https://www.cornbread2100.com/n-gon-loader">loader</a><hr>`
-    document.getElementById("updates-div").innerHTML = text
-
-    ///  https://api.github.com/repos/landgreen/n-gon/stats/commit_activity
-    loadJSON('https://api.github.com/repos/landgreen/n-gon/commits',
-        function (data) {
-            // console.log(data[0].sha, lastShortHash)
-            // if (data[0].sha.substr(0, 7) === lastShortHash) {
-            //     text += "<br><em>https://github.com/landgreen/n-gon/</em>: hash matches latest version<hr>"
-            // } else {
-            //     text += "<br><em>https://github.com/landgreen/n-gon/</em>: hash does <strong>not</strong> match latest version<br><hr>"
-            // }
-            for (let i = 0, len = 20; i < len; i++) {
-                if (data[i].commit.message !== "quick bug fix") {
-                    text += "<strong>" + data[i].commit.author.date.substr(0, 10) + "</strong> - "; //+ "<br>"
-                    text += data[i].commit.message
-                    if (i < len - 1) text += "<hr>"
-                }
-            }
-            text += `</pre><hr><em>complete <a href="https://github.com/landgreen/n-gon/commits/master">change-log</a></em>`
-            document.getElementById("updates-div").innerHTML = text.replace(/\n/g, "<br />")
-        },
-        function (xhr) {
-            console.error(xhr);
-        }
-    );
 })
 const sound = {
     tone(frequency, end = 1000, gain = 0.05) {

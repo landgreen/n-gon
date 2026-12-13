@@ -139,6 +139,14 @@ const m = {
     ceilingSlide: 14, //how far the player can slide sideways around a ceiling corner while jumping
     ledgeStep: 30, //how far above the player's foot a ledge can be and still be climbed onto
     ledgeClimbSpeed: 3, //how fast the player climbs up a ledge they barely missed
+    slopeJumpX: 0.45, //horizontal jump force scale when jumping downhill off a slope (run speed is ~1/3 of jump speed)
+    slopeJumpYAngle: 0.5, //fraction of the slope angle used to tilt vertical lift, preserves most jump height
+    jumpLean: 0.28, //most horizontal push from leaning into a jump on flat ground, as a fraction of jump force, like the grip of the player's feet, it never pushes past run speed
+    jumpLeanCycles: 5, //a direction pressed this many cycles after a straight up jump still angles it
+    jumpLeanUntil: 0, //the last cycle a late direction can still angle the jump
+    supports: [], //everything touching the jump sensor this physics step
+    groundSlopeLeft: 0, //rise over run of the ground under the player's left and right foot, positive when it goes down to the right, kept during coyote time
+    groundSlopeRight: 0,
     angle: 0,
     walk_cycle: 0,
     legPhase: 0, //where the legs are in their step, see updateLegGround
@@ -199,6 +207,7 @@ const m = {
         h.activeGun = b.activeGun
     },
     move() {
+        if (m.onGround) m.findGroundSlopes() //remembered for coyote time jumps
         m.pos.x = player.position.x;
         m.pos.y = playerBody.position.y - m.yOff;
         if (player.scale !== 1) m.pos.y += m.yOff * (1 - player.scale)// adjusts m.pos due to the new scale for drawing and for other various m.pos.y uses 
@@ -304,13 +313,76 @@ const m = {
         const cyclesSincePress = m.cycle - input.upPressCycle
         return cyclesSincePress >= 0 && cyclesSincePress < m.jumpBufferCycles
     },
+    findGroundSlopes() { //the slope under each foot, the spot of ground touching the jump sensor that's farthest to that side, so it works on seams, peaks, and several blocks at once
+        const x = jumpSensor.position.x, y = jumpSensor.position.y
+        const left = x - 18 * player.scale, right = x + 18 * player.scale //not jumpSensor.bounds, they stretch in the direction the player moves
+        const top = y - 6 * player.scale, bottom = y + 6 * player.scale //the sensor and a few pixels of slack
+        const maxSlope = 2 //steeper than about 63° is a wall, not ground
+        let leftX = Infinity, leftY = 0, rightX = -Infinity, rightY = 0
+        m.groundSlopeLeft = m.groundSlopeRight = 0
+        for (const who of m.supports) {
+            const v = who.vertices
+            for (let i = 0, len = v.length; i < len; i++) {
+                const a = v[i], b = v[(i + 1) % len]
+                const dx = b.x - a.x, dy = b.y - a.y
+                if (dx === 0 || Math.abs(dy) > maxSlope * Math.abs(dx)) continue
+                if (dx * (dx * (who.position.y - a.y) - dy * (who.position.x - a.x)) <= 0) continue //an underside, the body's center is above it
+                const x1 = Math.max(left, Math.min(a.x, b.x)), x2 = Math.min(right, Math.max(a.x, b.x))
+                if (x1 >= x2) continue
+                const slope = dy / dx
+                const y1 = a.y + (x1 - a.x) * slope, y2 = a.y + (x2 - a.x) * slope
+                if (Math.min(y1, y2) > bottom || Math.max(y1, y2) < top) continue
+                //when two surfaces reach equally far the player stands on the higher one
+                if (x1 < leftX - 1 || (x1 < leftX + 1 && y1 < leftY)) {
+                    leftX = x1
+                    leftY = y1
+                    m.groundSlopeLeft = slope
+                }
+                if (x2 > rightX + 1 || (x2 > rightX - 1 && y2 < rightY)) {
+                    rightX = x2
+                    rightY = y2
+                    m.groundSlopeRight = slope
+                }
+            }
+        }
+    },
+    uphill(dir) { //how steeply the ground under the front foot rises in this direction, negative is downhill, 0 in the air after normal coyote time
+        if (!m.onGround && m.cycle - m.lastOnGroundCycle > 8) return 0
+        return dir > 0 ? -m.groundSlopeRight : m.groundSlopeLeft
+    },
+    downhill(dir) {
+        return Math.max(0, -m.uphill(dir))
+    },
+    jumpPush(dir, jumpForce) { //horizontal force of a jump while pressing left or right
+        const slopePush = jumpForce * Math.sin(Math.atan(m.downhill(dir))) * m.slopeJumpX //along the ground's normal
+        if (typeof autopilot !== "undefined" && autopilot.isOn && !input.movementKeys.size) return dir * slopePush //it plans its jumps without the lean
+        //a slow player leans into the jump and pushes off toward run speed, a player already running has nothing to gain, uphill there's less grip to push against
+        const grip = jumpForce * Math.max(0, m.jumpLean - Math.max(0, m.uphill(dir)))
+        const toRunSpeed = 0.89 / 0.11 * m.Fx - dir * (player.velocity.x - m.moverX) * player.mass / simulation.delta ** 2 //0.89 is the friction at run speed in m.groundControl()
+        return dir * (slopePush + Math.max(0, Math.min(grip, toRunSpeed)))
+    },
     jump() {
         m.buttonCD_jump = m.cycle; //can't jump again until 20 cycles pass
         input.upPressCycle = -Infinity //use up the buffered jump press
+        const jumpForce = m.jumpForce * (tech.isPerfectBrake && tech.isRay && m.standingOn?.isRay ? m.rayJumpScale : 1); //player jump force, tech: eddy current jumps higher off tech: ray's line
+        let jumpX = 0
+        let jumpY = -jumpForce
+        const dir = (input.right && !input.left) ? 1 : (input.left && !input.right) ? -1 : 0
+        if (m.onGround) m.findGroundSlopes()
+        if (dir) {
+            jumpX = m.jumpPush(dir, jumpForce)
+            jumpY = -jumpForce * Math.cos(Math.atan(m.downhill(dir)) * m.slopeJumpYAngle)
+        }
+        m.jumpLeanUntil = dir ? 0 : m.cycle + m.jumpLeanCycles
         //apply a fraction of the jump force to the body the player is jumping off of
         // 0.2 * Math.max(0, Math.min(3 * (m.cycle - m.lastOnGroundCycle), Math.min(120, m.lastOnGroundCycle + m.coyoteCycles - m.cycle)))
-        if (m.cycle - m.lastOnGroundCycle < 6) Matter.Body.applyForce(m.standingOn, m.pos, { x: 0, y: m.jumpForce * 0.12 * Math.min(m.standingOn.mass, 5) });
-        player.force.y = -m.jumpForce * (tech.isPerfectBrake && tech.isRay && m.standingOn?.isRay ? m.rayJumpScale : 1); //player jump force, tech: eddy current jumps higher off tech: ray's line
+        if (m.cycle - m.lastOnGroundCycle < 6) {
+            const reaction = 0.12 * Math.min(m.standingOn.mass, 5)
+            const scale = jumpForce ? m.jumpForce / jumpForce : 1
+            Matter.Body.applyForce(m.standingOn, m.pos, { x: -jumpX * scale * reaction, y: -jumpY * scale * reaction });
+        }
+        player.force.x += jumpX
+        player.force.y = jumpY
         Matter.Body.setVelocity(player, { //zero player y-velocity for consistent jumps
             x: player.velocity.x,
             y: Math.max(-10, Math.min(m.standingOn.velocity.y, 10)) //cap velocity contribution from blocks you are standing on to 10 in the vertical
@@ -399,6 +471,11 @@ const m = {
         if (input.up && m.buttonCD_jump + 20 < m.cycle && m.lastOnGroundCycle + m.coyoteCycles > m.cycle && !m.isAutopilotHoldingJump()) {
             // console.log("air", m.groundCount, player.speed, player.velocity)
             m.jump()
+        }
+        //pressing a direction just after jumping still angles the jump
+        if (m.cycle <= m.jumpLeanUntil && input.left !== input.right) {
+            m.jumpLeanUntil = 0
+            player.force.x += m.jumpPush(input.right ? 1 : -1, m.jumpForce)
         }
         //check for short jumps   //moving up   //recently pressed jump  //but not pressing jump key now
         if (m.buttonCD_jump + 60 > m.cycle && !(input.up) && m.Vy < 0) {
@@ -525,6 +602,7 @@ const m = {
                 lore.techCount = 0
                 if (keep !== "tech") { //other tech are randomized, so also reset what they leave behind like resetAllTech does
                     tech.duplication = 0
+                    tech.emptySetCount = 0
                     tech.pauseEjectTech = 2
                     powerUps.retainList = []
                     powerUps.setPowerUpMode()
@@ -877,7 +955,7 @@ const m = {
         if (tech.isSpeedHarm && (tech.speedAdded + player.speed) > 0.1) dmg *= 1 - Math.min((tech.speedAdded + player.speed) * 0.01583, 0.95) //capped at speed of 60
         if (tech.isHarmReduce && input.field) dmg *= 0.1
         if (tech.isNeutronium && input.field && m.fieldCDcycle < m.cycle) dmg *= 0.05
-        if (tech.isBotArmor) dmg *= 0.96 ** b.totalBots()
+        if (tech.isBotArmor) dmg *= 0.96 ** b.totalBots(0.5)
         if (tech.isHarmArmor && m.lastHarmCycle + 600 > m.cycle) dmg *= 0.5;
         if (tech.isNoFireDefense && m.cycle > m.lastFireFieldCycle + 120) dmg *= 0.3
         if (tech.isTurret && m.crouch) dmg *= 0.3;
@@ -1276,6 +1354,42 @@ const m = {
         m.isLegLine = false
         m.legGroundCycle = -1
     },
+    findGroundEdge(lowest) { //the walkable edge of m.standingOn closest to the player's feet, or null if too steep, underside, or wedged in a notch
+        //the edge of the ground closest to the player's feet, measured from the ground itself, the player's own pointed bottom or flat side can touch a steep slope first
+        const v = m.standingOn.vertices
+        const p = jumpSensor.position
+        const center = m.standingOn.position
+        const maxSlope = 2 //steeper than about 63° is a wall, not ground
+        let best = Infinity, bestSlope = 0, bestX = 0, bestY = 0, bestI = 0, bestIsFloor = false
+        for (let i = 0, len = v.length; i < len; i++) {
+            const a = v[i], b = v[(i + 1) % len]
+            const dx = b.x - a.x, dy = b.y - a.y
+            const lenSq = dx * dx + dy * dy
+            if (lenSq === 0) continue
+            const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
+            const cx = a.x + t * dx, cy = a.y + t * dy
+            const ex = cx - p.x, ey = cy - p.y
+            const dist = ex * ex + ey * ey
+            //outward normal points up when the edge runs right on top of the body (clockwise winding in Matter, checked against its center)
+            const sign = !center || dx * (center.y - a.y) - dy * (center.x - a.x) >= 0 ? 1 : -1
+            const isFloor = sign * dx > 0 && Math.abs(dy) <= maxSlope * Math.abs(dx)
+            if (dist < best - 1e-6 || (Math.abs(dist - best) <= 1e-6 && isFloor && !bestIsFloor)) {
+                best = dist
+                bestIsFloor = isFloor
+                if (isFloor) {
+                    bestSlope = dy / dx
+                    bestX = cx
+                    bestY = cy
+                    bestI = i
+                }
+            }
+        }
+        if (!bestIsFloor) return null
+        //wedged in a notch between two slopes, ground just below the downhill corner of the body, the feet stand flat across it
+        const probe = Math.abs(bestSlope) > 0.5 && { x: player.position.x + Math.sign(bestSlope) * 22 * player.scale, y: lowest + 4 }
+        if (probe && (Matter.Query.point(map, probe).length || Matter.Query.point(body, probe).length)) return null
+        return { slope: bestSlope, x: bestX, y: bestY, index: bestI, maxSlope }
+    },
     updateLegGround() { //once a cycle: the step phase, and the ground under the player, its slope, height, and where it ends, so the feet step along it
         if (m.legGroundCycle === m.cycle) return
         m.legGroundCycle = m.cycle
@@ -1289,70 +1403,36 @@ const m = {
         let lowest = -Infinity //the body's lowest corner, its bounds stretch in the direction it moves
         for (const vertex of playerBody.vertices) if (vertex.y > lowest) lowest = vertex.y
         if (m.onGround && m.standingOn?.vertices) {
-            //the edge of the ground closest to the player's feet, measured from the ground itself, the player's own pointed bottom or flat side can touch a steep slope first
-            const v = m.standingOn.vertices
-            const p = jumpSensor.position
-            const center = m.standingOn.position
-            const maxSlope = 2 //steeper than about 63° is a wall, not ground
-            let best = Infinity, bestSlope = 0, bestX = 0, bestY = 0, bestI = 0, bestIsFloor = false
-            for (let i = 0, len = v.length; i < len; i++) {
-                const a = v[i], b = v[(i + 1) % len]
-                const dx = b.x - a.x, dy = b.y - a.y
-                const lenSq = dx * dx + dy * dy
-                if (lenSq === 0) continue
-                const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
-                const cx = a.x + t * dx, cy = a.y + t * dy
-                const ex = cx - p.x, ey = cy - p.y
-                const dist = ex * ex + ey * ey
-                //outward normal points up when the edge runs right on top of the body (clockwise winding in Matter, checked against its center)
-                const sign = !center || dx * (center.y - a.y) - dy * (center.x - a.x) >= 0 ? 1 : -1
-                const isFloor = sign * dx > 0 && Math.abs(dy) <= maxSlope * Math.abs(dx)
-                if (dist < best - 1e-6 || (Math.abs(dist - best) <= 1e-6 && isFloor && !bestIsFloor)) {
-                    best = dist
-                    bestIsFloor = isFloor
-                    if (isFloor) {
-                        bestSlope = dy / dx
-                        bestX = cx
-                        bestY = cy
-                        bestI = i
-                    }
-                }
-            }
             m.isLegEdgeLeft = m.isLegEdgeRight = false
-            if (bestIsFloor) {
-                //wedged in a notch between two slopes, ground just below the downhill corner of the body, the feet stand flat across it
-                const probe = Math.abs(bestSlope) > 0.5 && { x: player.position.x + Math.sign(bestSlope) * 22 * player.scale, y: lowest + 4 }
-                if (probe && (Matter.Query.point(map, probe).length || Matter.Query.point(body, probe).length)) {
-                    m.legSlopeGoal = 0
-                    m.isLegLine = false
-                } else {
-                    m.legSlopeGoal = bestSlope
-                    m.legLineX = bestX
-                    m.legLineY = bestY
-                    m.isLegLine = true
-                    //the steps stay on this edge when the ground ends past either of its corners, at a ledge or the top of a peak
-                    const count = v.length
-                    for (let end = 0; end < 2; end++) {
-                        const corner = v[(bestI + end) % count], inner = v[(bestI + 1 - end) % count] //this end, and the other end back along the ground
-                        if (Math.abs(corner.x - player.position.x) > 80 * player.scale) continue //too far for a step to reach
-                        const beyond = end ? v[(bestI + 2) % count] : v[(bestI - 1 + count) % count] //the next corner past it
-                        const dir = Math.sign(corner.x - inner.x) //the side the ground ends on
-                        const nx = beyond.x - corner.x, ny = beyond.y - corner.y
-                        const fall = (corner.y - inner.y) / Math.abs(corner.x - inner.x) //how fast the ground goes down toward the corner
-                        if (dir * nx > 0 && Math.abs(ny) <= maxSlope * Math.abs(nx) && ny / Math.abs(nx) - fall < 0.5) continue //more ground past the corner, not dropping away much faster
-                        const past = { x: corner.x + dir * 8, y: corner.y + 8 } //other ground right past the corner is a seam between two pieces, not a ledge
-                        const isOther = b => b !== m.standingOn && b !== m.standingOn.parent //only made near a corner, not every cycle
-                        if (Matter.Query.point(map, past).some(isOther) || Matter.Query.point(body, past).some(isOther)) continue
-                        if (dir > 0) {
-                            m.isLegEdgeRight = true
-                            m.legEdgeRightX = corner.x
-                        } else {
-                            m.isLegEdgeLeft = true
-                            m.legEdgeLeftX = corner.x
-                        }
+            const edge = m.findGroundEdge(lowest)
+            if (edge) {
+                m.legSlopeGoal = edge.slope
+                m.legLineX = edge.x
+                m.legLineY = edge.y
+                m.isLegLine = true
+                //the steps stay on this edge when the ground ends past either of its corners, at a ledge or the top of a peak
+                const v = m.standingOn.vertices
+                const count = v.length
+                for (let end = 0; end < 2; end++) {
+                    const corner = v[(edge.index + end) % count], inner = v[(edge.index + 1 - end) % count] //this end, and the other end back along the ground
+                    if (Math.abs(corner.x - player.position.x) > 80 * player.scale) continue //too far for a step to reach
+                    const beyond = end ? v[(edge.index + 2) % count] : v[(edge.index - 1 + count) % count] //the next corner past it
+                    const dir = Math.sign(corner.x - inner.x) //the side the ground ends on
+                    const nx = beyond.x - corner.x, ny = beyond.y - corner.y
+                    const fall = (corner.y - inner.y) / Math.abs(corner.x - inner.x) //how fast the ground goes down toward the corner
+                    if (dir * nx > 0 && Math.abs(ny) <= edge.maxSlope * Math.abs(nx) && ny / Math.abs(nx) - fall < 0.5) continue //more ground past the corner, not dropping away much faster
+                    const past = { x: corner.x + dir * 8, y: corner.y + 8 } //other ground right past the corner is a seam between two pieces, not a ledge
+                    const isOther = b => b !== m.standingOn && b !== m.standingOn.parent //only made near a corner, not every cycle
+                    if (Matter.Query.point(map, past).some(isOther) || Matter.Query.point(body, past).some(isOther)) continue
+                    if (dir > 0) {
+                        m.isLegEdgeRight = true
+                        m.legEdgeRightX = corner.x
+                    } else {
+                        m.isLegEdgeLeft = true
+                        m.legEdgeLeftX = corner.x
                     }
                 }
-            } else { //too steep or underside: stand flat
+            } else { //too steep, underside, or wedged in a notch: stand flat
                 m.legSlopeGoal = 0
                 m.isLegLine = false
             }
@@ -2314,16 +2394,16 @@ const m = {
                             const immune = 10
                             if (m.immuneCycle < m.cycle + immune) m.immuneCycle = m.cycle + immune; //player is immune to damage for 10 cycles
 
-                            if (m.eigen.block && m.eigen.block.position.x) {
-                                Composite.remove(engine.world, m.eigen.block)
-                                body.splice(body.indexOf(m.eigen.block), 1)
-                                // console.log(m.eigen.block.position)
-                            }
+                            Composite.remove(engine.world, m.eigen.block)
+                            const index = body.indexOf(m.eigen.block)
+                            if (index !== -1) body.splice(index, 1)
 
                             if (m.holdingTarget === m.eigen.block) {
                                 m.eigen.makeBlock()
                                 m.holdingTarget = m.eigen.block
                                 m.isHolding = true;
+                                m.holdingTarget.collisionFilter.category = 0; //the new block starts solid, a held block collides with nothing
+                                m.holdingTarget.collisionFilter.mask = 0;
                             } else {
                                 if (m.holdingTarget) m.drop();
                                 m.eigen.makeBlock()
@@ -4029,7 +4109,7 @@ const m = {
         if (m.holdingTarget) {
             if (!m.holdingTarget.isStatic) {
                 m.holdingTarget.collisionFilter.category = cat.body;
-                m.holdingTarget.collisionFilter.mask = cat.player | cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet
+                m.holdingTarget.collisionFilter.mask = m.blockMask(m.holdingTarget)
             }
             m.holdingTarget = null;
         }
@@ -4174,6 +4254,10 @@ const m = {
     throwSpeed(charge, mass) { //block throw speed, also used for the trajectory preview
         return tech.isPrinter ? 5 + 80 * charge * Math.min(0.85, 0.8 / Math.pow(mass, 0.1)) : 80 * charge * Math.min(0.85, 0.8 / Math.pow(mass, 0.25))
     },
+    blockMask(block, mask = cat.player | cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet) { //a block's mask after it's held, limited by its own collisionMask, like a level editor block set to skip the player
+        if (block.collisionMask === undefined) return mask
+        return arguments.length > 1 ? mask & block.collisionMask : block.collisionMask
+    },
     solidifyThrownBlock(block) { //thrown blocks don't hit you until they are 100 away
         let wait = 12 //game cycles before the first check
         simulation.ephemera.push({
@@ -4187,7 +4271,7 @@ const m = {
                 const dy = block.position.y - player.position.y;
                 if (dx * dx + dy * dy > 10000 && block !== m.holdingTarget) {
                     block.collisionFilter.category = cat.body; //make solid
-                    block.collisionFilter.mask = cat.player | cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet; //can hit player now
+                    block.collisionFilter.mask = m.blockMask(block); //can hit player now
                     simulation.removeEphemera(this)
                 } else {
                     wait = 3
@@ -4465,7 +4549,7 @@ const m = {
                 if (m.holdingConstraint) { //fling player off constrained block
                     m.releaseHoldingConstraint();
                     m.holdingTarget.collisionFilter.category = cat.body;
-                    m.holdingTarget.collisionFilter.mask = cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet;
+                    m.holdingTarget.collisionFilter.mask = m.blockMask(m.holdingTarget, cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet);
                     m.solidifyThrownBlock(m.holdingTarget);
 
                     const charge = Math.min(m.throwCharge / 5, 1);
@@ -4535,7 +4619,7 @@ const m = {
                 } else { //normal throw
                     //bullet-like collisions
                     m.holdingTarget.collisionFilter.category = cat.bullet
-                    m.holdingTarget.collisionFilter.mask = cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet | cat.mobShield;
+                    m.holdingTarget.collisionFilter.mask = m.blockMask(m.holdingTarget, cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet | cat.mobShield);
                     if (tech.isBlockRestitution && !m.holdingTarget.isImmutable) {
                         m.holdingTarget.restitution = 0.999 //extra bouncy
                         m.holdingTarget.friction = m.holdingTarget.frictionStatic = m.holdingTarget.frictionAir = 0.001
@@ -4630,7 +4714,7 @@ const m = {
                 m.isHolding = false;
                 //bullet-like collisions
                 m.holdingTarget.collisionFilter.category = cat.bullet
-                m.holdingTarget.collisionFilter.mask = cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet | cat.mobShield;
+                m.holdingTarget.collisionFilter.mask = m.blockMask(m.holdingTarget, cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet | cat.mobShield);
                 if (tech.isBlockRestitution && !m.holdingTarget.isImmutable) {
                     m.holdingTarget.restitution = 0.999 //extra bouncy
                     m.holdingTarget.friction = m.holdingTarget.frictionStatic = m.holdingTarget.frictionAir = 0.001
@@ -4950,7 +5034,7 @@ const m = {
             });
             Composite.add(engine.world, m.holdingConstraint);
             m.holdingTarget.collisionFilter.category = cat.body;
-            m.holdingTarget.collisionFilter.mask = cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet;
+            m.holdingTarget.collisionFilter.mask = m.blockMask(m.holdingTarget, cat.map | cat.body | cat.bullet | cat.mob | cat.mobBullet);
             return;
         }
         //conserve momentum when player mass changes

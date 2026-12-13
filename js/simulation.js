@@ -421,8 +421,8 @@ const simulation = {
     lastLogTime: 0,
     isTextLogOpen: true,
     consoleLength: 0,
-    inGameConsole(text, time = 240) {
-        if (!localSettings.isHideHUD && simulation.isTextLogOpen && !build.isExperimentSelection) {
+    inGameConsole(text, time = 240, isTrainingText = false) {
+        if ((!localSettings.isHideHUD || isTrainingText) && simulation.isTextLogOpen && !build.isExperimentSelection) {
             if (simulation.lastLogTime > m.cycle && simulation.consoleLength < 30) { //if there is an older message
                 document.getElementById("text-log").innerHTML = document.getElementById("text-log").innerHTML + '<br>' + text;
                 simulation.lastLogTime = m.cycle + time;
@@ -689,8 +689,16 @@ const simulation = {
     restoreCamera() {
         ctx.restore();
     },
+    energyGenGraphicCycle: 0, //the cycle energyGenGraphicCount is counting
+    energyGenGraphicCount: 0,
     energyGenGraphic(totalCycles = 10 + Math.floor(Math.random() * 20)) {
         if (m.immuneCycle >= m.cycle || m.isTimeDilated) return
+        //at most 14 new sparkles a cycle, damage every cycle to many mobs (like neutron bombs with energy conservation) could add thousands
+        if (simulation.energyGenGraphicCycle !== m.cycle) {
+            simulation.energyGenGraphicCycle = m.cycle
+            simulation.energyGenGraphicCount = 0
+        }
+        if (++simulation.energyGenGraphicCount > 14) return
         //energy generation animation
         if (!localSettings.isHideHUD) {
             simulation.ephemera.push({
@@ -777,15 +785,13 @@ const simulation = {
         if (!wasEditor && !simulation.isTraining) {
             const prevSeed = String(Math.initialSeed ?? "").trim();
             seedRng.previousSeed = prevSeed;
-            const prevSafe = seedRng.escape(prevSeed);
-            document.getElementById("previous-seed").innerHTML = prevSeed
-                ? `previous seed: <button type="button" class="sort-button" style="font-size:0.85em;" onclick="seedRng.replayPrevious()" title="click to replay this seed">${prevSafe}</button><br>`
-                : "";
         }
-        const nextSeed = seedRng.generateSeed();
-        const seedInput = document.getElementById("seed");
-        seedInput.value = "";
-        seedInput.placeholder = Math.initialSeed = nextSeed;
+        simulation.isTraining = false
+        seedRng.setSelectedSeed("");
+        seedRng.setNextSeed(seedRng.generateSeed());
+        document.title = "n-gon"; //the browser tab, a run names it after the level
+        document.getElementById("text-log").style.display = "none"; //the in-game console only fades during a run, it would sit over the title page's menus
+        simulation.lastLogTime = 0;
 
         canvas.style.filter = "brightness(1)"
         simulation.clearTimeouts();
@@ -813,6 +819,7 @@ const simulation = {
         document.getElementById("level-editor-splash-button").style.display = "inline"
         document.getElementById("level-editor-splash-button").style.opacity = "0";
         document.getElementById("experiment-grid").style.display = "none"
+        input.endKeySensing()
         document.getElementById("pause-grid-left").style.display = "none"
         document.getElementById("pause-grid-right").style.display = "none"
         document.body.classList.remove("pause-open")
@@ -1025,25 +1032,16 @@ const simulation = {
         canvas.style.filter = "brightness(1)"
 
         //setup checks
-        if (!localSettings.isHideHUD) {
-            simulation.ephemera.push({
-                name: "dmgDefBars", count: 0, do() {
-                    if (!(m.cycle % 15)) { //4 times a second
-                        const defense = m.defense() //update defense bar
-                        if (m.lastCalculatedDefense !== defense) {
-                            document.getElementById("defense-bar").style.width = Math.floor(m.healthBarWidth(m.maxHealth) * (1 - defense)) + "px";
-                            m.lastCalculatedDefense = defense
-                        }
-                        const damage = tech.damageAdjustments() //update damage bar
-                        if (m.lastCalculatedDamage !== damage) {
-                            m.lastCalculatedDamage = damage
-                        }
-                    }
-                },
-            })
-        }
         simulation.ephemera.push({
             name: "checks", count: 0, do() {
+                if (!localSettings.isHideHUD && !(m.cycle % 15)) {
+                    const defense = m.defense()
+                    if (m.lastCalculatedDefense !== defense) {
+                        document.getElementById("defense-bar").style.width = Math.floor(m.healthBarWidth(m.maxHealth) * (1 - defense)) + "px";
+                        m.lastCalculatedDefense = defense
+                    }
+                    m.lastCalculatedDamage = tech.damageAdjustments()
+                }
                 if (localSettings.showDmgNumbers && !(m.cycle % 30)) {
                     for (let i = 0; i < mob.length; i++) {
                         if (mob[i].dmgLog) {
@@ -1339,6 +1337,7 @@ const simulation = {
                 friction: holdTarget.friction,
                 frictionAir: holdTarget.frictionAir,
                 frictionStatic: holdTarget.frictionStatic,
+                collisionMask: holdTarget.collisionMask,
                 isKey: holdTarget.isKey,
                 isImmutable: holdTarget.isImmutable,
                 draw: holdTarget.draw

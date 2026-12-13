@@ -2541,7 +2541,7 @@ const mobs = {
                     tech.mineralDamageReduction = 1 - (1 - tech.mineralDamageReduction) * Math.pow(0.9, seconds);
                     tech.mineralDamage = 1 + (tech.mineralDamage - 1) * Math.pow(0.9, seconds);
                     //apply mineral damage
-                    tech.mineralDamage *= 1.08
+                    tech.mineralDamage *= 1.07
                 }
                 if (isRepeat) powerUps.spawnTechPowerUps(this.position.x, this.position.y, true) //the first roll is in powerUps.spawnRandomPowerUp
                 if (Math.random() < tech.sporesOnDeath) {

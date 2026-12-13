@@ -11,7 +11,7 @@ const levelElements = {
     //*********************************************************************
     // properties, shown and edited in the editor's inspector
     //*********************************************************************
-    //{ key, kind: "number" | "bool" | "text" | "select" | "mask" | "veto", step, min, max, options, read(el), write(el, value) }
+    //{ key, kind: "number" | "bool" | "text" | "select" | "mask" | "veto" | "pool", step, min, max, options, read(el), write(el, value) }
     //read and write are for values worked out from other values, like a block's mass from its density
     prop: {
         number(key, settings = {}) { return { key, kind: "number", ...settings } },
@@ -22,6 +22,7 @@ const levelElements = {
         ref(key, types, settings = {}) { return { key, kind: "ref", types, ...settings } }, //another element's id or null, types are the kinds it can be
         mask(key, settings = {}) { return { key, kind: "mask", ...settings } }, //collision categories as names, like "player map body", see levelElements.collision
         veto(key, tiers, noun, settings = {}) { return { key, kind: "veto", tiers, noun, ...settings } }, //mob or boss names it won't spawn, tiers() is [[label, names], ...], each tier keeps at least one, noun is "mob" or "boss"
+        pool(key, tiers, noun, settings = {}) { return { key, kind: "pool", tiers, noun, ...settings } }, //mob names it can spawn, tiers() is [[label, names], ...], empty defaults to random
     },
 
     //*********************************************************************
@@ -296,18 +297,18 @@ const levelElements = {
     // presets, common shapes from written levels for the editor's add menu, made as map, or block when the block tool is on
     // points(w, h) is the outline in a w × h box with its top left at 0, 0, rects(w, h) makes several rects instead, like stairs, their button pictures are saved in levelEditor.shapeIcons
     //*********************************************************************
-    presets: [ //no two are the same shape turned or mirrored, flip and rotate make the rest
+    presets: [ //no two are the same shape turned or mirrored, flip and rotate make the rest; ordered in two 7-wide rows (C sits at the end of row 1) with matching pairs stacked
         { name: "square", size: [200, 200], rects: (w, h) => [[0, 0, w, h]] }, //a plain rect
         { name: "rounded rect", size: [400, 200], points: (w, h, c = Math.min(50, w / 4, h / 4)) => [[c, 0], [w - c, 0], [w, c], [w, h - c], [w - c, h], [c, h], [0, h - c], [0, c]] }, //like spawn.bodyRectCorner
-        { name: "rounded bottom", size: [150, 400], points: (w, h, c = Math.min(40, w / 4, h / 4)) => [[0, 0], [w, 0], [w, h - c], [w - c, h], [c, h], [0, h - c]] },
         { name: "trapezoid", size: [400, 100], points: (w, h) => [[w / 4, 0], [w * 3 / 4, 0], [w, h], [0, h]] },
         { name: "dome", size: [400, 200], points: (w, h, n = 12) => Array.from({ length: n + 1 }, (_, i) => [w / 2 - w / 2 * Math.cos(Math.PI * i / n), h - h * Math.sin(Math.PI * i / n)]) }, //like the half circles in written levels, turn it for a bowl
+        { name: "spike", size: [200, 200], points: (w, h) => [[w / 2, 0], [w, h], [0, h]] },
         { name: "ramp", size: [400, 200], points: (w, h) => [[w, 0], [w, h], [0, h]] }, //up to the right, flip it for the other way
+        { name: "point up", size: [300, 500], points: (w, h) => [[w / 2, 0], [w, h * 0.15], [w, h], [0, h], [0, h * 0.15]] },
+        { name: "rounded bottom", size: [150, 400], points: (w, h, c = Math.min(40, w / 4, h / 4)) => [[0, 0], [w, 0], [w, h - c], [w - c, h], [c, h], [0, h - c]] },
         { name: "hexagon", size: [300, 260], points: (w, h) => [[w / 4, 0], [w * 3 / 4, 0], [w, h / 2], [w * 3 / 4, h], [w / 4, h], [0, h / 2]] }, //the game's namesake, flat on top
         { name: "circle", size: [300, 300], points: (w, h, n = 16) => Array.from({ length: n }, (_, i) => [w / 2 + w / 2 * Math.cos(2 * Math.PI * i / n), h / 2 + h / 2 * Math.sin(2 * Math.PI * i / n)]) },
-        { name: "point up", size: [300, 500], points: (w, h) => [[w / 2, 0], [w, h * 0.15], [w, h], [0, h], [0, h * 0.15]] },
         { name: "diamond", size: [300, 400], points: (w, h) => [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]] },
-        { name: "spike", size: [200, 200], points: (w, h) => [[w / 2, 0], [w, h], [0, h]] },
         { name: "stairs", size: [600, 300], rects: (w, h, steps = 4) => Array.from({ length: steps }, (_, i) => [w * i / steps, h * (steps - 1 - i) / steps, w / steps, h * (i + 1) / steps]) }, //like spawn.spawnStairs, up to the right, flip it for the other way
         { name: "arch", size: [400, 300], rects: (w, h, t = Math.min(w, h) / 5) => [[0, 0, w, t], [0, t, t, h - t], [w - t, t, t, h - t]] }, //a beam on two pillars, three rects
     ],
@@ -362,6 +363,11 @@ const levelElements = {
                 else owner[key] = value.split(" ").filter(name => levelElements.collision.names.includes(name) || (prop.names && prop.names.includes(name))).join(" ")
             } else if (prop.kind === "veto") {
                 owner[key] = Array.isArray(value) ? value.filter(isName) : []
+            } else if (prop.kind === "pool") {
+                const allowed = typeof spawn !== "undefined" && prop.tiers ? new Set(prop.tiers().flatMap(([, names]) => names)) : null
+                const ok = name => isName(name) && name !== "random" && (!allowed || allowed.has(name))
+                const list = typeof value === "string" ? (ok(value) ? [value] : []) : Array.isArray(value) ? value.filter(ok) : []
+                owner[key] = [...new Set(list)]
             }
         }
         return owner
@@ -776,6 +782,7 @@ levelElements.define("block", {
         if (el.immutable) who.isImmutable = true
         who.collisionFilter.category = cat.body
         who.collisionFilter.mask = levelElements.collision.mask(el.collides)
+        if (!levelElements.collision.isDefault(el)) who.collisionMask = who.collisionFilter.mask //picking it up and letting go puts this mask back
         Composite.add(engine.world, who)
         who.classType = "body"
         if (!el.hasForce && (!el.surface || el.surface === "normal")) return
@@ -801,7 +808,7 @@ levelElements.define("block", {
         if (el.velocityX || el.velocityY) setup.push(`Matter.Body.setVelocity(body[body.length - 1], { x: ${levelElements.args(el.velocityX)}, y: ${levelElements.args(el.velocityY)} });`)
         if (!el.holdable) setup.push(`body[body.length - 1].isNotHoldable = true;`)
         if (el.immutable) setup.push(`body[body.length - 1].isImmutable = true;`)
-        if (!levelElements.collision.isDefault(el)) setup.push(`body[body.length - 1].collisionFilter.mask = ${levelElements.collision.code(el.collides)};`)
+        if (!levelElements.collision.isDefault(el)) setup.push(`body[body.length - 1].collisionFilter.mask = body[body.length - 1].collisionMask = ${levelElements.collision.code(el.collides)}; //collisionMask is put back after it's held`)
         const forceName = `${name}Force`
         const surfaceName = `${name}Surface`
         const hasSurface = !!(el.surface && el.surface !== "normal")
@@ -1744,7 +1751,7 @@ levelElements.define("gravityZone", { //level.gravityZone
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("gravity", { step: 0.25 }),
-        levelElements.prop.bool("visible", { tip: "unchecked, players don't see the zone or its arrows, the editor still outlines it" }),
+        levelElements.prop.bool("visible", { tip: "when false, players don't see the zone or its arrows, the editor still outlines it" }),
     ],
     overlay(el) { //an invisible zone gets a dashed outline in the editor
         if (el.visible) return
@@ -3370,13 +3377,14 @@ levelElements.define("mob", { ...levelElements.mobType("randomMob", "mob", 40, "
 levelElements.define("smallMobs", { ...levelElements.mobType("randomSmallMob", "small mobs", 30, "rgba(255,120,80,0.35)", true, "small"), tip: "a few small random mobs, more on harder difficulties" })
 levelElements.define("mobGroup", { ...levelElements.mobType("randomGroup", "group", 50, "rgba(255,80,160,0.35)", true), tip: "a group of random mobs linked together, only after the first few levels" })
 levelElements.nestNames = () => ["random", ...(typeof spawn === "undefined" ? ["starter"] : [...new Set(spawn.tier.flat())])] //random is one of the level's mob types, spawn.js isn't loaded in the unit tests
+levelElements.nestTiers = () => typeof spawn === "undefined" ? [["tier 0", ["starter"]]] : spawn.tier.map((names, i) => [`tier ${i}`, [...new Set(names)].sort()]).filter(([, names]) => names.length)
 levelElements.define("nest", { //level.nest
     tip: "a mob that stays put and makes mobs while it sees the player, until max are alive, period is cycles between them (60 is a second), its mobs don't drop power ups",
     group: "mob",
-    defaults: () => ({ x: 0, y: -300, name: "random", period: 300, max: 4, radius: 60 }),
+    defaults: () => ({ x: 0, y: -300, name: [], period: 300, max: 4, radius: 60 }),
     props: [
         ...levelElements.position(),
-        { key: "name", kind: "select", get options() { return levelElements.nestNames() } },
+        levelElements.prop.pool("name", levelElements.nestTiers, "mob", { empty: "random" }),
         levelElements.prop.number("period", { step: 30, min: 1 }),
         levelElements.prop.number("max", { step: 1, min: 1 }),
         levelElements.prop.number("radius", { step: 5, min: 20 }),
@@ -3384,13 +3392,18 @@ levelElements.define("nest", { //level.nest
     bounds: el => ({ x: el.x - el.radius, y: el.y - el.radius, width: 2 * el.radius, height: 2 * el.radius }),
     contains: (el, p) => Math.hypot(p.x - el.x, p.y - el.y) < el.radius,
     overlay: el => levelElements.marker(el, el.radius, "rgba(150,40,120,0.35)", "nest"), //it's a mob, so it only spawns with mobs on
-    summary: el => `nest(${levelElements.args(el.x, el.y, el.name)})`,
+    summary(el) {
+        const list = Array.isArray(el.name) ? el.name : el.name && el.name !== "random" ? [el.name] : []
+        const label = !list.length ? `"random"` : list.length === 1 ? levelElements.args(list[0]) : list.length <= 3 ? `[${list.join(", ")}]` : `[${list.slice(0, 2).join(", ")}, +${list.length - 2}]`
+        return `nest(${levelElements.args(el.x, el.y)}, ${label})`
+    },
     build(el, options) {
-        if (options.isSpawning) level.nest(el.x, el.y, el.name, el.period, el.max, el.radius)
+        if (options.isSpawning) level.nest(el.x, el.y, el.name.length ? el.name.slice() : "random", el.period, el.max, el.radius)
     },
     code(el) {
+        const name = !el.name.length ? `"random"` : el.name.length === 1 ? levelElements.args(el.name[0]) : levelElements.namesCode(el.name)
         const extra = el.radius !== 60 ? [el.period, el.max, el.radius] : el.max !== 4 ? [el.period, el.max] : el.period !== 300 ? [el.period] : []
-        return { setup: [`level.nest(${levelElements.args(el.x, el.y, el.name, ...extra)});`] }
+        return { setup: [`level.nest(${levelElements.args(el.x, el.y)}, ${name}${extra.length ? `, ${levelElements.args(...extra)}` : ""});`] }
     },
 })
 levelElements.mobNames = () => typeof spawn === "undefined" ? ["starter"] : [...new Set([...spawn.tier.flat(), ...levelElements.bossNames()])] //every mob and boss by tier, spawn.js isn't loaded in the unit tests
@@ -3626,7 +3639,7 @@ levelElements.tips = {
     mass: "density times area, change either one",
     velocityX: "how fast it's moving right when the level starts, negative is left, game units a frame",
     velocityY: "how fast it's moving down when the level starts, negative is up, game units a frame",
-    holdable: "unchecked, the field can't pick it up",
+    holdable: "when false, the field can't pick it up",
     noSpin: "it slides but never turns",
     immutable: "tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back",
     chance: "probability it shows up each time the level loads, 0 to 1, 0.5 is half the time",
@@ -3677,7 +3690,7 @@ levelElements.typeTips = {
     vanish: { vertical: "shrinks sideways instead of down" },
     spinner: { spin: "how fast it's turning when the level starts, radians a frame", motor: "keeps it turning, negative turns the other way, its link turns the motor on and off", frictionAir: "slows its turning too, so a motor tops out sooner" },
     wind: { vx: "push to the right a frame, negative pushes left", vy: "push down a frame, negative pushes up", float: "cancels gravity inside it" },
-    chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", attached: "pins the far end too, unchecked it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles, lowers automatically for longer chains so they stay stable" },
+    chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", attached: "pins the far end too, when false it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles, lowers automatically for longer chains so they stay stable" },
     slime: { rise: "how fast it fills, game units a frame, 0 is always full, linked it drains while off" },
     heat: { damage: "how much it hurts while burning, refinery and furnace use 0.0006", burn: "frames it burns, 60 is a second, 0 burns for good once it starts", cool: "frames it's cool before it glows again, the warning is the end of it", warning: "frames it glows red before it burns", start: "frames until it first burns, stagger zones with it so they take turns", linked: "burns while on: its link lets it glow and burn, off it cools, cools while on: it's cool while its link is on and for cool frames after, like refinery's buttons" },
     toggle: { isOn: "how it starts", staysOn: "once it's on it can't be flipped back" },
@@ -3700,6 +3713,7 @@ levelElements.typeTips = {
     },
     powerUp: { name: "which power up", count: "how many" },
     debris: { count: "how many little blocks, about 15% are heal or ammo" },
+    nest: { name: "possible mobs this nest can spawn, pick from the list to add or remove, empty defaults to random", period: "cycles between spawns, 60 is a second", max: "most mobs from this nest alive at once", radius: "size of the nest, game units" },
     namedMob: { name: "which mob" },
     level: {
         name: "letters, numbers, - and _, no spaces, it's the save name and the level pool name",
@@ -3722,7 +3736,7 @@ levelElements.level = {
         levelElements.prop.text("name"),
         levelElements.prop.text("author"), //who made it, the level logs its name and author when it loads, see levelData.authorLog()
         levelElements.prop.text("log"), //a message in the in-game console when the level starts, after the author's
-        levelElements.prop.select("mobTier", ["1", "2", "3", "4", "5"], { label: "mob tier", tip: "the tier of random mobs and bosses (bosses are at most tier 4), used in training runs and when testing in the editor; training levels default to tier 1 until picked" }), //see level.applyMobTier(), not in defaults(), so default keeps it
+        levelElements.prop.select("mobTier", ["1", "2", "3", "4", "5"], { label: "mob tier", emptyLabel: "default", tip: "the tier of random mobs and bosses (bosses are at most tier 4), used in training runs and when testing in the editor; training levels default to tier 1 until picked" }), //see level.applyMobTier(), not in defaults(), so default keeps it
         levelElements.prop.number("zoom", { step: 100, min: 200 }), //level.defaultZoom when it's played
         levelElements.prop.color("background"),
         levelElements.prop.color("mapColor"),
