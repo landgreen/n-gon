@@ -103,6 +103,24 @@ Object.assign(levelEditor, {
                 <circle cx="3.2" cy="9.5" r="2.3" fill="rgb(182,99,124)" stroke="#222" stroke-width="0.6"/>
             </svg>`,
         },
+        mirrorBoss: { //its fill is a reflection drawn each frame, so a silver ball with a tilted floor, a tiny player, and a glint in it
+            icon: `<svg class="le-mob-icon" width="26" height="16" viewBox="0 0 26 16" aria-hidden="true">
+                <circle cx="13" cy="8" r="7" fill="#dde3ea"/>
+                <path d="M6.6 10.8L19.6 10A7 7 0 0 1 6.6 10.8Z" fill="#586370"/>
+                <path d="M14.5 7.5L15.8 8.9L14.9 10.2" fill="none" stroke="#222" stroke-width="0.6"/><circle cx="14.5" cy="6.3" r="1.5" fill="#fff" stroke="#222" stroke-width="0.6"/>
+                <path d="M8.2 6.6A5.2 5.2 0 0 1 11.6 3" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="13" cy="8" r="7" fill="none" stroke="#222" stroke-width="0.8"/>
+            </svg>`,
+        },
+        mirrorBoss2: { //the same ball, with bullets coming out of the reflection
+            icon: `<svg class="le-mob-icon" width="26" height="16" viewBox="0 0 26 16" aria-hidden="true">
+                <circle cx="17" cy="8" r="7" fill="#eadde1"/>
+                <path d="M10.6 10.8L23.6 10A7 7 0 0 1 10.6 10.8Z" fill="#705860"/>
+                <path d="M18.5 7.5L17.2 8.9L18.1 10.2" fill="none" stroke="#222" stroke-width="0.6"/><circle cx="18.5" cy="6.3" r="1.5" fill="#fff" stroke="#222" stroke-width="0.6"/>
+                <circle cx="17" cy="8" r="7" fill="none" stroke="#222" stroke-width="0.8"/>
+                <circle cx="14" cy="7" r="1.3" fill="#f00"/><circle cx="7.4" cy="8.2" r="1.3" fill="#f00"/><circle cx="2" cy="9.2" r="1.3" fill="#f00"/>
+            </svg>`,
+        },
         stentorBoss: { get icon() { return levelEditor.stentorIcon("30, 145, 170", "5, 75, 90", "0, 65, 80") } }, //its trumpet is drawn each frame, its body is only the round head
         stentorBoss3: { get icon() { return levelEditor.stentorIcon("30, 160, 135", "5, 85, 65", "0, 72, 58") } },
     },
@@ -313,6 +331,13 @@ Object.assign(levelEditor, {
     arrowIcon(name) { //undo curls back to the left, redo is it mirrored, in the text color so disabled grays them
         const flip = name === "redo" ? ` transform="matrix(-1 0 0 1 16 0)"` : ""
         return `<svg class="le-tool-icon" viewBox="0 0 16 14" width="16" height="14" aria-label="${name}"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"${flip}><path d="M3.5 5 H9 A4 4 0 0 1 9 13 H6"/><path d="M6.5 2 L3.5 5 L6.5 8"/></g></svg>`
+    },
+    explorerIcon(name) { //the explorer's hide (slashed eye) and lock (padlock) column icons, drawn in currentColor
+        const icons = {
+            hide: `<path d="M1.5 7C3 4.3 5 3.3 7 3.3S11 4.3 12.5 7C11 9.7 9 10.7 7 10.7S3 9.7 1.5 7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/><path d="M2.2 11.8L11.8 2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
+            lock: `<path d="M4.5 6V4.3A2.5 2.5 0 0 1 9.5 4.3V6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="3" y="6" width="8" height="6" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="7" cy="9" r="0.9" fill="currentColor"/>`,
+        }
+        return `<svg class="le-tool-icon le-explore-icon" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">${icons[name]}</svg>`
     },
     alignIcon(edge) { //bars against a line, for the inspector's align buttons
         const isX = ["left", "center", "right"].includes(edge)

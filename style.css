@@ -1,5 +1,5 @@
 :root {
-    --ui-hue: 275;
+    --ui-hue: 230;
     --ui-chroma: 1;
     --build-bg-color: oklch(76.0% calc(0.0213 * var(--ui-chroma)) var(--ui-hue));
     --card-color: #fafcfd;
@@ -158,13 +158,17 @@ td {
 .control-drawer,
 .pause-details.pause-control-drawer {
     overflow-x: auto;
-    overflow-y: hidden;
     white-space: nowrap;
+}
+
+.pause-details.pause-control-drawer {
+    overflow-y: hidden;
 }
 
 /* styled this way the scrollbar always shows when there's more to see, macOS hides the standard one until you scroll */
 .control-drawer::-webkit-scrollbar,
 .pause-control-drawer::-webkit-scrollbar {
+    width: 8px;
     height: 8px;
 }
 
@@ -268,21 +272,33 @@ wide enough for the longest name, fullscreen:, next to a one letter key */
 .pause-table {
     width: auto;
     border-collapse: separate;
-    border-spacing: 0 3px;
+    border-spacing: 0;
+}
+
+/* each row is as tall as a line of console text */
+.pause-table tr {
+    height: 1.4em;
 }
 
 .key-input-pause {
     padding: 0;
+    line-height: 1;
     white-space: nowrap;
     text-align: right;
+}
+
+/* the second column of keys */
+.key-used + .key-input-pause {
+    padding-left: 12px;
 }
 
 .key-input-pause .key-input-train {
     display: inline-block;
     min-width: 1.15em;
     padding: 0px 4px;
-    line-height: 1.25;
+    line-height: 1.1;
     font-size: 0.9em;
+    vertical-align: middle;
 }
 
 .key-input-pause .key-sep {
@@ -293,8 +309,10 @@ wide enough for the longest name, fullscreen:, next to a one letter key */
 }
 
 .key-used {
+    padding: 0 0 0 6px;
     color: var(--le-label);
     font-size: 80%;
+    line-height: 1;
 }
 
 summary {
@@ -398,8 +416,8 @@ summary {
 
 .choose-grid-no-images {
     border-radius: 0;
-    border: 6px solid var(--le-ink);
-    gap: 6px;
+    border: var(--choose-gap, 7px) solid var(--le-ink);
+    gap: var(--choose-gap, 7px);
     background-color: var(--le-ink);
     position: absolute;
     top: 50%;
@@ -421,6 +439,10 @@ summary {
     /* box-shadow: 7px 7px 6px rgba(0, 0, 0, 0.13); */
 }
 
+
+.choose-grid-no-images:has(.difficulty-options-grid) {
+    border-width: calc(var(--choose-gap, 7px) - 1px); /* inner difficulty tiles keep their own 1px border */
+}
 
 #choose-grid:not(:has(.training-picker))::-webkit-scrollbar {
     display: none;
@@ -813,7 +835,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 
 .experiment-start-box {
     --experiment-bar-scale: 1.33;
-    --experiment-shadow: oklch(29.1% calc(0.0434 * var(--ui-chroma)) var(--ui-hue) / 0.14);
+    --experiment-shadow: oklch(29.1% calc(0.0434 * var(--ui-chroma)) var(--ui-hue) / 0.24);
     grid-column: 1 / -1;
     position: sticky;
     top: 0;
@@ -828,7 +850,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 
 .experiment-menu {
     display: grid;
-    grid-template-columns: 0.9fr 1fr;
+    grid-template-columns: minmax(min-content, 47.3%) 1fr;
     gap: 1px;
     width: calc(495px * var(--experiment-bar-scale));
     max-width: 100%;
@@ -839,14 +861,14 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     border: 1px solid var(--le-ink);
     border-top: 0;
     border-radius: 0;
-    box-shadow: 0 2px 8px var(--experiment-shadow);
+    box-shadow: 0 4px 12px var(--experiment-shadow);
     background-color: var(--le-ink);
     pointer-events: auto;
 }
 
 .experiment-actions {
     display: grid;
-    grid-template-columns: 2.35fr 1fr;
+    grid-template-columns: minmax(min-content, 70%) 1fr;
     grid-template-rows: 1fr 1fr;
     gap: 1px;
     background-color: var(--le-ink);
@@ -980,7 +1002,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 }
 
 .choose-grid-no-images > .card-background + .stopping-reward {
-    margin-top: -6px; /* cancel the grid gap between the choice and its reward */
+    margin-top: calc(-1 * var(--choose-gap, 7px)); /* cancel the grid gap between the choice and its reward */
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
 }
 
 .stopping-reward {
@@ -1088,13 +1113,17 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 
 .research-cancel {
     display: flex;
-    gap: 10px;
+    gap: var(--choose-gap, 7px);
     line-height: 160%;
     /* background-color: var(--card-color); */
     font-size: 1em;
     position: sticky;
     top: 0px;
     z-index: 10;
+}
+
+.research-cancel > .research-card {
+    flex: 1 1 275px;
 }
 
 .sticky {
@@ -1209,7 +1238,17 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 .choose-grid-no-images .card-text,
 .choose-grid-no-images .research-card,
 .choose-grid-no-images .cancel-card {
+    border: none;
+    margin: 0;
     border-radius: 0;
+}
+
+.choose-grid-no-images .research-card {
+    padding: 2px 0px 2px 10px;
+}
+
+.choose-grid-no-images .cancel-card {
+    padding: 2px;
 }
 
 .experiment-grid-module:hover .card-text {
@@ -1290,6 +1329,11 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 }
 
 #info .details-div {
+    box-sizing: border-box;
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--le-on) transparent;
     pointer-events: auto;
     border-left: none;
 }
@@ -1375,7 +1419,6 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 .music-drawer {
     width: fit-content;
     padding: 0;
-    overflow: hidden;
     user-select: none;
 }
 
@@ -1426,9 +1469,9 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     outline-offset: -2px;
 }
 
-.about-drawer {
+#info .about-drawer {
     width: 26rem;
-    max-height: min(358px, calc(100vh - 160px));
+    max-height: min(358px, calc(100vh - 180px));
     line-height: normal;
 }
 
@@ -1508,6 +1551,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     font-family: var(--font-mono);
     font-size: 16px;
     line-height: 1.55;
+    overflow-x: hidden;
     user-select: none;
 }
 
@@ -1574,7 +1618,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     height: 10px;
     margin: 0 5px 0 1px;
     padding: 0;
-    border: 1px solid var(--le-ink);
+    border: none;
     border-radius: 0;
     vertical-align: middle;
     cursor: pointer;
@@ -1620,10 +1664,6 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 .settings-theme-val {
     color: var(--le-code-number);
     font-variant-numeric: tabular-nums;
-}
-
-.settings-theme-reset[hidden] {
-    display: none;
 }
 
 .pause-details.settings-code-drawer .settings-theme-slider {
@@ -1720,6 +1760,111 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     outline: none;
     background-color: #fff;
     box-shadow: inset 0 -2px 0 var(--le-on-bar);
+}
+
+#splash-console-wrap {
+    width: 0;
+    min-width: 100%;
+    margin-top: 8px;
+    user-select: text;
+}
+
+#splash-console-wrap .color-var {
+    color: hsl(253, 100%, 58%);
+}
+
+#splash-console-wrap .color-symbol {
+    color: hsl(290, 100%, 40%);
+}
+
+#splash-console-log-box {
+    display: flex;
+    flex-direction: column;
+    height: calc(3 * 1.45em);
+    margin-bottom: 5px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    font-family: var(--font-mono);
+    font-size: 0.78em;
+    line-height: 1.45;
+    scrollbar-width: thin;
+    scrollbar-color: var(--le-on) transparent;
+}
+
+#splash-console-log {
+    margin-top: auto;
+    color: #555;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#splash-console {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+}
+
+#info .details-div #splash-console-input {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+    border: none;
+    border-radius: 0;
+    background-color: var(--le-paper);
+    color: #000;
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+}
+
+#info .details-div #splash-console-input::placeholder {
+    color: var(--le-muted);
+}
+
+#info .details-div #splash-console-input:hover {
+    background-color: var(--le-sheet);
+}
+
+#info .details-div #splash-console-input:focus {
+    outline: none;
+    background-color: var(--le-sheet);
+    box-shadow: inset 0 -2px 0 var(--le-on-bar);
+}
+
+@media (max-height: 700px), (max-width: 900px) {
+    #info {
+        font-size: 1.3em;
+    }
+
+    .SVG-button-splash {
+        height: 41px;
+        padding: 0 9px;
+        font-size: 26px;
+    }
+
+    #info .details-div {
+        max-height: calc(100vh - 160px);
+    }
+
+    #info .about-drawer {
+        max-height: min(358px, calc(100vh - 160px));
+    }
+
+    #settings-details > .details-div {
+        padding: 6px 10px 8px;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    #info .control-drawer {
+        padding: 6px 10px 8px;
+        font-size: 14px;
+        line-height: 1.55;
+    }
+
+    #splash-console-wrap {
+        margin-top: 6px;
+    }
 }
 
 #seed-inspector {
@@ -2220,7 +2365,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     background-color: rgba(255, 255, 255, 0.5);
     pointer-events: none;
     user-select: none;
-    font-size: 1.2em;
+    font-size: clamp(12px, 1.1vw, 16px);
     font-family: var(--font-mono);
     overflow-wrap: anywhere;
 }
@@ -3498,7 +3643,7 @@ button [data-help] {
 }
 
 .difficulty-option-section+.difficulty-option-section {
-    margin-top: 5px;
+    margin-top: calc(var(--choose-gap, 7px) - 1px);
 }
 
 .difficulty-option:disabled {
@@ -3516,7 +3661,7 @@ button [data-help] {
     overflow: visible;
     /* justify-self: center; */
     /* width: 450px; */
-    margin-top: 5px;
+    margin-top: calc(var(--choose-gap, 7px) - 2px);
     font-size: 1em;
     border-radius: 0;
 }
@@ -3525,7 +3670,7 @@ button [data-help] {
     grid-column: 1 / -1;
     position: relative;
     height: 18px;
-    margin-bottom: 5px;
+    margin-bottom: calc(var(--choose-gap, 7px) - 1px);
     background-color: #fff;
     border: 1px solid var(--le-ink);
     border-radius: 0;
@@ -3648,7 +3793,7 @@ the gaps show the border color through, so the lines are only between options an
 .pause-details.settings-code-drawer {
     padding: 6px 6px 7px;
     font-family: var(--font-mono);
-    font-size: 1.2em;
+    font-size: 0.95em;
     line-height: 1.45;
     user-select: none;
 }
@@ -3669,12 +3814,8 @@ the gaps show the border color through, so the lines are only between options an
     color: var(--le-code-comment);
 }
 
-#pause-ui-theme-reset:not([hidden]) {
-    display: block;
-}
-
 .pause-details.pause-control-drawer {
-    font-size: 1.2em;
+    font-size: 0.95em;
     line-height: 1.75;
 }
 
@@ -3711,7 +3852,7 @@ the gaps show the border color through, so the lines are only between options an
 }
 /* level editor, see js/level-editor.js
 the panels show while body has .level-editor, the HUD it replaces is hidden */
-/* blueprint theme, near gray drafting paper driven by --ui-hue (default 275) and --ui-chroma (default 1) */
+/* blueprint theme, near gray drafting paper driven by --ui-hue (default 230) and --ui-chroma (default 1) */
 :root {
     --le-ink: oklch(32.9% calc(0.0140 * var(--ui-chroma)) var(--ui-hue)); /* outlines, charcoal with a trace of theme hue */
     --le-paper: oklch(92.6% calc(0.0054 * var(--ui-chroma)) var(--ui-hue)); /* gray with a barely there tint, the left panel and status bar */
@@ -4030,13 +4171,13 @@ body.level-editor #text-log {
     bottom: 36px;
 }
 
-/* the explorer's search, it lists only what matches */
+/* the explorer's search, sits on the same row as the hide and lock column titles */
 .le-explore-search {
     box-sizing: border-box;
-    display: block;
-    width: 100%;
-    margin-bottom: 6px;
-    padding: 3px 6px;
+    flex: 1;
+    min-width: 0;
+    margin-right: 4px;
+    padding: 2px 5px;
     border: none;
     border-radius: 0;
     background-color: var(--le-paper);
@@ -4284,23 +4425,70 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
     display: none;
 }
 
-/* explorer, entrance and exit flat at the top, then elements folded by group, see explorerHtml() */
+/* explorer: search + hide/lock header row, flat entrance/exit, then folded groups with quiet dot-matrix cells, see explorerHtml() */
+.le-explore-head,
+.le-explorer {
+    --le-explore-col: 26px;
+}
+
+.le-explore-head {
+    display: flex;
+    align-items: center;
+    padding-bottom: 4px;
+    margin-bottom: 3px;
+    border-bottom: 1px solid var(--le-rule-light);
+}
+
+.le-explore-status {
+    margin-bottom: 2px;
+}
+
+.le-button.le-explore-clear {
+    max-width: 100%;
+    padding: 0 3px;
+    border: none;
+    background: transparent;
+    color: var(--le-on-ink);
+    font-size: 10px;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.le-button.le-explore-clear:hover {
+    background-color: var(--le-on);
+}
+
+.le-explore-col {
+    flex: none;
+    width: var(--le-explore-col);
+    text-align: center;
+    font-size: 10px;
+    line-height: 1.2;
+    color: var(--le-label);
+}
+
 .le-explore-group>summary {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 0;
+    min-height: 20px;
     font-size: 13px;
     margin: 0;
-    padding: 1px 0;
+    padding: 0;
 }
 
 .le-explore-type {
     flex: 1;
     min-width: 0;
+    padding: 1px 0;
 }
 
 .le-explore-row {
     display: flex;
+    align-items: stretch;
+    gap: 0;
     padding-left: 12px;
 }
 
@@ -4312,10 +4500,20 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
     margin-top: 3px;
 }
 
+.le-explore-row:hover,
+.le-explore-group>summary:hover {
+    background-color: var(--le-hover);
+}
+
 .le-explore-row.le-selected {
     background-color: var(--le-on);
     box-shadow: inset 2px 0 0 var(--le-on-bar);
 }
+
+.le-explore-row.le-selected:hover {
+    background-color: var(--le-on-hover);
+}
+
 .le-explore-row.le-selected .le-explore-name {
     color: var(--le-on-ink);
 }
@@ -4334,33 +4532,110 @@ body.level-editor.pause-open .le-hint.le-stop-hint {
     font-size: 11px;
 }
 
-.le-explorer .le-button:not(.le-explore-name) {
-    width: 34px;
-    padding: 0 3px;
-    font-size: 11px;
-    line-height: 1.3;
+.le-button.le-explore-name:hover {
+    background: none;
 }
 
-/* hide and lock touch, only the stroke between them, and each element's pair touches the one above, like a table */
-.le-explore-group>summary {
-    gap: 0;
+.le-explore-row.le-is-hidden>.le-explore-name,
+.le-explore-group>summary.le-is-hidden>.le-explore-type {
+    color: var(--le-muted);
+    text-decoration: line-through;
 }
 
-.le-explorer .le-button:not(.le-explore-name)+.le-button {
-    border-left: none;
+.le-explore-row.le-is-locked>.le-explore-name,
+.le-explore-group>summary.le-is-locked>.le-explore-type {
+    color: var(--le-soft);
 }
 
-.le-explore-row {
-    gap: 0;
-    align-items: stretch;
+.le-button.le-explore-toggle,
+.le-explore-blank {
+    flex: none;
+    width: var(--le-explore-col);
+    min-height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.le-explore-group>summary>.le-button.le-explore-toggle,
+.le-explore-group>summary>.le-explore-blank {
+    min-height: 20px;
+}
+
+.le-explore-blank {
+    color: var(--le-rule-light);
+    font-size: 10px;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.le-explore-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background-color: var(--le-rule);
+}
+
+.le-explore-toggle .le-explore-icon {
+    display: none;
+}
+
+.le-button.le-explore-toggle.le-partial .le-explore-dot {
+    width: 6px;
+    height: 6px;
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--le-on-bar);
+}
+
+.le-button.le-explore-toggle:hover,
+.le-button.le-explore-toggle:focus-visible {
+    background-color: color-mix(in oklch, var(--le-on) 45%, transparent);
+    color: var(--le-ink);
+}
+
+.le-button.le-explore-toggle:focus-visible {
+    outline: 1px solid var(--le-on-bar);
+    outline-offset: -1px;
+}
+
+.le-button.le-explore-toggle:hover .le-explore-dot,
+.le-button.le-explore-toggle:focus-visible .le-explore-dot,
+.le-button.le-explore-toggle.le-inherited .le-explore-dot,
+.le-button.le-explore-toggle.le-on .le-explore-dot {
+    display: none;
+}
+
+.le-button.le-explore-toggle:hover .le-explore-icon,
+.le-button.le-explore-toggle:focus-visible .le-explore-icon,
+.le-button.le-explore-toggle.le-inherited .le-explore-icon,
+.le-button.le-explore-toggle.le-on .le-explore-icon {
+    display: block;
+}
+
+.le-button.le-explore-toggle.le-inherited {
+    color: var(--le-muted);
+    background-color: color-mix(in oklch, var(--le-on) 28%, transparent);
+}
+
+.le-button.le-explore-toggle.le-inherited:hover {
+    color: var(--le-on-ink);
+    background-color: color-mix(in oklch, var(--le-on) 55%, transparent);
+}
+
+.le-button.le-explore-toggle.le-on {
+    background-color: var(--le-on);
+    color: var(--le-on-ink);
+}
+
+.le-button.le-explore-toggle.le-on:hover {
+    background-color: var(--le-on-hover);
 }
 
 .le-explore-group>summary+.le-explore-row {
-    margin-top: 3px;
-}
-
-.le-explore-row+.le-explore-row .le-button:not(.le-explore-name) {
-    border-top: none;
+    margin-top: 2px;
 }
 
 .le-explore-group[open] {
@@ -5788,4 +6063,84 @@ button.le-history-line:hover {
 
 .le-report-line.le-ok {
     color: var(--le-muted);
+}
+
+/* optional rounded corners, toggled by settings.isRoundedCorners */
+:root.rounded-corners {
+    --choose-gap: 10px;
+}
+
+:root.rounded-corners .SVG-button-splash {
+    border-radius: 6px;
+}
+
+:root.rounded-corners #info .details-div {
+    border-radius: 0 6px 6px 0;
+}
+
+:root.rounded-corners .pause-details,
+:root.rounded-corners .le-details,
+:root.rounded-corners .le-add-box,
+:root.rounded-corners .le-load-box {
+    border-radius: 6px;
+}
+
+:root.rounded-corners .le-details {
+    --le-inner-radius: 5px;
+}
+
+:root.rounded-corners .experiment-menu {
+    border-radius: 0 0 8px 8px;
+}
+
+:root.rounded-corners .choose-grid-no-images:not(:has(.training-picker)) {
+    border-radius: 10px;
+}
+
+:root.rounded-corners .choose-grid-no-images .card-text,
+:root.rounded-corners .choose-grid-no-images .research-card,
+:root.rounded-corners .choose-grid-no-images .cancel-card,
+:root.rounded-corners .choose-grid-no-images .stopping-reward,
+:root.rounded-corners .choose-grid-no-images .constraint-module,
+:root.rounded-corners .choose-grid-no-images .grid-container,
+:root.rounded-corners .choose-grid-no-images > .choose-grid-module:not(.card-background) {
+    border-radius: 5px;
+}
+
+:root.rounded-corners .difficulty-option-section > .difficulty-option:first-child {
+    border-top-left-radius: 5px;
+}
+
+:root.rounded-corners .difficulty-option-section > .difficulty-option:nth-child(2) {
+    border-top-right-radius: 5px;
+}
+
+:root.rounded-corners .difficulty-option-section > .difficulty-option:nth-last-child(2) {
+    border-bottom-left-radius: 5px;
+}
+
+:root.rounded-corners .difficulty-option-section > .difficulty-option:last-child {
+    border-bottom-right-radius: 5px;
+}
+
+:root.rounded-corners .difficulty-confirm {
+    border-radius: 5px;
+}
+
+:root.rounded-corners .difficulty-readout {
+    border-radius: 9px;
+}
+
+:root.rounded-corners #hover-help,
+:root.rounded-corners #right-HUD-constraint,
+:root.rounded-corners #text-log,
+:root.rounded-corners .box {
+    border-radius: 6px;
+}
+
+:root.rounded-corners #guns,
+:root.rounded-corners #field,
+:root.rounded-corners #right-HUD,
+:root.rounded-corners .le-hint {
+    border-radius: 5px;
 }

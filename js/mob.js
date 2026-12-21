@@ -2570,7 +2570,7 @@ const mobs = {
                     }
                 }
                 if (tech.isConchoidal) {
-                    const dmg = 1.04
+                    const dmg = 1.03
                     m.damageDone *= dmg
                     tech.conchoidalDamage *= dmg
                 }

@@ -330,10 +330,23 @@ const levelElements = {
         const type = levelElements.types[typeName]
         return { type: typeName, ...type.defaults(), ...values }
     },
+    renamedKeys: { //true or false settings that start with is now, like the settings menu, older saves are renamed in fillDefaults(), the level's own in levelData.normalize()
+        bump: "isBump", holdable: "isHoldable", noSpin: "isNoSpin", immutable: "isImmutable", onTouch: "isOnTouch", smoothStop: "isSmoothStop", vertical: "isVertical",
+        float: "isFloat", attached: "isAttached", tracking: "isTracking", trackReset: "isTrackReset", motion: "isMotionQuery", reverse: "isReverse", visible: "isVisible",
+        staysOn: "isStaysOn", startsOn: "isStartsOn", circle: "isCircle", effects: "isEffects", closed: "isClosed", small: "isSmall", clamps: "isClamps", lineOfSight: "isLineOfSight",
+    },
+    renameKeys(owner, defaults) { //an older save's name for a setting to its new one, only for settings the owner's type has
+        for (const [old, key] of Object.entries(levelElements.renamedKeys)) {
+            if (!(old in owner) || !(key in defaults)) continue
+            if (owner[key] === undefined) owner[key] = owner[old]
+            delete owner[old]
+        }
+    },
     fillDefaults(el) { //older saves are missing properties added to a type later
         const type = levelElements.types[el.type]
         if (!type) return el
         const defaults = type.defaults()
+        levelElements.renameKeys(el, defaults)
         for (const key of Object.keys(defaults)) {
             if (el[key] === undefined && !(key === "width" && el.vertices) && !(key === "height" && el.vertices)) el[key] = defaults[key]
         }
@@ -603,8 +616,8 @@ levelElements.define("spawn", { //still "spawn" in the data, the editor calls it
     editorName: "entrance",
     summary: el => `entrance(${levelElements.args(el.x, el.y)})`,
     isSingleton: true,
-    defaults: () => ({ x: 0, y: -50, bump: true }),
-    props: [...levelElements.position(), levelElements.prop.bool("bump")],
+    defaults: () => ({ x: 0, y: -50, isBump: true }),
+    props: [...levelElements.position(), levelElements.prop.bool("isBump")],
     bounds: el => ({ x: el.x - 50, y: el.y - 150, width: 100, height: 200 }), //the entrance arch around the player
     overlay(el) { //where the run's constraint text shows, see the level properties
         const data = levelData.data
@@ -624,11 +637,11 @@ levelElements.define("spawn", { //still "spawn" in the data, the editor calls it
         } else {
             level.setPosToSpawn(el.x, el.y)
         }
-        if (el.bump) spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20)
+        if (el.isBump) spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20)
         return { custom() { level.enter.draw() } }
     },
     code: el => ({
-        setup: [`level.setPosToSpawn(${levelElements.args(el.x, el.y)});`, ...(el.bump ? ["spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20); //bump for level entrance"] : [])],
+        setup: [`level.setPosToSpawn(${levelElements.args(el.x, el.y)});`, ...(el.isBump ? ["spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20); //bump for level entrance"] : [])],
         custom: ["level.enter.draw();"],
     }),
 })
@@ -636,17 +649,17 @@ levelElements.define("spawn", { //still "spawn" in the data, the editor calls it
 levelElements.define("exit", {
     group: "core",
     isSingleton: true,
-    defaults: () => ({ x: 950, y: -20, bump: false }), //newer exits stand on the floor with no bump
-    props: [...levelElements.position(), levelElements.prop.bool("bump")],
+    defaults: () => ({ x: 950, y: -20, isBump: false }), //newer exits stand on the floor with no bump
+    props: [...levelElements.position(), levelElements.prop.bool("isBump")],
     bounds: el => ({ x: el.x, y: el.y - 170, width: 100, height: 210 }),
     build(el) {
         level.exit.x = el.x
         level.exit.y = el.y
-        if (el.bump) spawn.mapRect(el.x, el.y + 20, 100, 20)
+        if (el.isBump) spawn.mapRect(el.x, el.y + 20, 100, 20)
         return { custom() { level.exit.drawAndCheck() } }
     },
     code: el => ({
-        setup: [`level.exit.x = ${levelElements.args(el.x)};`, `level.exit.y = ${levelElements.args(el.y)};`, ...(el.bump ? ["spawn.mapRect(level.exit.x, level.exit.y + 20, 100, 20); //bump for level exit"] : [])],
+        setup: [`level.exit.x = ${levelElements.args(el.x)};`, `level.exit.y = ${levelElements.args(el.y)};`, ...(el.isBump ? ["spawn.mapRect(level.exit.x, level.exit.y + 20, 100, 20); //bump for level exit"] : [])],
         custom: ["level.exit.drawAndCheck();"],
     }),
 })
@@ -675,7 +688,7 @@ levelElements.define("map", {
     isLinkable: true,
     handlesLink: true, //appears or disappears instead of only running while it's on
     writesLink: true, //its code() uses context.link, edited, its link can't change
-    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, surface: "normal", friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears", startsOn: true }),
+    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, surface: "normal", friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears", isStartsOn: true }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.select("surface", ["normal", "slippery", "sticky"], { write: levelElements.setSurface }),
@@ -685,7 +698,7 @@ levelElements.define("map", {
         levelElements.prop.ref("link", levelElements.linkSources),
         levelElements.orLinkProp(),
         levelElements.prop.select("on", ["appears", "disappears", "toggle"], { label: "triggered state", isShown: el => !!(el.link || el.orLink) }), //what it does when its link turns on
-        levelElements.prop.bool("startsOn", { label: "starts on", isShown: el => !!(el.link || el.orLink) && el.on === "toggle" }),
+        levelElements.prop.bool("isStartsOn", { isShown: el => !!(el.link || el.orLink) && el.on === "toggle" }),
     ],
     overlay(el) { //a linked map piece can be gone, so its outline always shows
         if (!el.link && !el.orLink) return
@@ -733,7 +746,7 @@ levelElements.define("block", {
     isSnappable: true,
     group: "shape",
     color: "rgba(140,140,140,0.85)",
-    defaults: () => ({ x: 0, y: 0, width: 50, height: 50, density: 0.001, surface: "normal", friction: 0.05, frictionStatic: 0.5, frictionAir: 0.001, restitution: 0, velocityX: 0, velocityY: 0, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, holdable: true, noSpin: false, immutable: false, collides: levelElements.collision.defaults.block, chance: 1 }),
+    defaults: () => ({ x: 0, y: 0, width: 50, height: 50, density: 0.001, surface: "normal", friction: 0.05, frictionStatic: 0.5, frictionAir: 0.001, restitution: 0, velocityX: 0, velocityY: 0, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, isHoldable: true, isNoSpin: false, isImmutable: false, collides: levelElements.collision.defaults.block, chance: 1 }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("density", { step: 0.0005, min: 0.00001 }),
@@ -754,9 +767,9 @@ levelElements.define("block", {
         levelElements.prop.number("forceAngle", { step: 15, tip: "the way it pushes in degrees, 0 is right, 90 is up", isShown: el => el.hasForce }),
         levelElements.prop.select("forceMode", ["steady", "wave"], { tip: "steady always pushes, wave pushes back and forth, on a constraint it swings", isShown: el => el.hasForce }),
         levelElements.prop.number("forcePeriod", { step: 10, min: 2, tip: "frames for one push there and back, 60 is a second, on a constraint a period near how long it takes to swing builds up the biggest swing", isShown: el => el.hasForce && el.forceMode === "wave" }),
-        levelElements.prop.bool("holdable"), //false is isNotHoldable, the field can't pick it up
-        levelElements.prop.bool("noSpin"), //inertia Infinity, it slides but never turns
-        levelElements.prop.bool("immutable"), //isImmutable, like a key, tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back instead of removing it
+        levelElements.prop.bool("isHoldable"), //false is isNotHoldable, the field can't pick it up
+        levelElements.prop.bool("isNoSpin"), //inertia Infinity, it slides but never turns
+        levelElements.prop.bool("isImmutable"), //isImmutable, like a key, tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back instead of removing it
         levelElements.prop.mask("collides"),
         levelElements.prop.number("chance", { step: 0.1, min: 0, isShown: el => !levelElements.isHeld(el) }), //of showing up each time the level loads, like spawn.bodyRect's chance, always shows in the editor, a block a constraint holds always shows up
     ],
@@ -776,10 +789,10 @@ levelElements.define("block", {
         if (!options.isEditor && el.chance < 1 && !levelElements.isHeld(el) && Math.random() >= el.chance) return
         const who = body[body.length] = levelElements.matterBody(el, { friction: el.friction, frictionStatic: el.frictionStatic, frictionAir: el.frictionAir, restitution: el.restitution })
         Matter.Body.setDensity(who, el.density)
-        if (el.noSpin) Matter.Body.setInertia(who, Infinity) //after the density, setting it sets the inertia too
+        if (el.isNoSpin) Matter.Body.setInertia(who, Infinity) //after the density, setting it sets the inertia too
         if (el.velocityX || el.velocityY) Matter.Body.setVelocity(who, { x: el.velocityX, y: el.velocityY })
-        if (!el.holdable) who.isNotHoldable = true
-        if (el.immutable) who.isImmutable = true
+        if (!el.isHoldable) who.isNotHoldable = true
+        if (el.isImmutable) who.isImmutable = true
         who.collisionFilter.category = cat.body
         who.collisionFilter.mask = levelElements.collision.mask(el.collides)
         if (!levelElements.collision.isDefault(el)) who.collisionMask = who.collisionFilter.mask //picking it up and letting go puts this mask back
@@ -804,10 +817,10 @@ levelElements.define("block", {
             `spawn.bodyVertex(${levelElements.args(el.x, el.y, levelElements.pathText(el))}, ${properties});` :
             `spawn.bodyRect(${levelElements.args(el.x, el.y, el.width, el.height)}${isDefault ? "" : `, 1, ${properties}`});`]
         if (el.density !== 0.001) setup.push(`Matter.Body.setDensity(body[body.length - 1], ${levelElements.args(el.density)});`)
-        if (el.noSpin) setup.push(`Matter.Body.setInertia(body[body.length - 1], Infinity); //slides but never turns`)
+        if (el.isNoSpin) setup.push(`Matter.Body.setInertia(body[body.length - 1], Infinity); //slides but never turns`)
         if (el.velocityX || el.velocityY) setup.push(`Matter.Body.setVelocity(body[body.length - 1], { x: ${levelElements.args(el.velocityX)}, y: ${levelElements.args(el.velocityY)} });`)
-        if (!el.holdable) setup.push(`body[body.length - 1].isNotHoldable = true;`)
-        if (el.immutable) setup.push(`body[body.length - 1].isImmutable = true;`)
+        if (!el.isHoldable) setup.push(`body[body.length - 1].isNotHoldable = true;`)
+        if (el.isImmutable) setup.push(`body[body.length - 1].isImmutable = true;`)
         if (!levelElements.collision.isDefault(el)) setup.push(`body[body.length - 1].collisionFilter.mask = body[body.length - 1].collisionMask = ${levelElements.collision.code(el.collides)}; //collisionMask is put back after it's held`)
         const forceName = `${name}Force`
         const surfaceName = `${name}Surface`
@@ -940,28 +953,28 @@ levelElements.define("transport", { //platform that slides back and forth
 
 levelElements.define("elevator", {
     isSnappable: true,
-    tip: "platform that rises and falls, or only when the player stands on it with onTouch, linked it only starts a trip while on",
+    tip: "platform that rises and falls, or only when the player stands on it with isOnTouch, linked it only starts a trip while on",
     group: "element",
     handlesLink: true, //while off it finishes its trip and waits at the bottom, without move() it would fall through the map
     writesLink: true, //its code() uses context.link
-    defaults: () => ({ x: 0, y: -25, width: 200, height: 25, travel: 500, force: 0.003, downSpeed: 3.4, smoothStop: false, onTouch: false }),
+    defaults: () => ({ x: 0, y: -25, width: 200, height: 25, travel: 500, force: 0.003, downSpeed: 3.4, isSmoothStop: false, isOnTouch: false }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("travel", { isGrid: true, min: 0 }), //how far up it goes
         levelElements.prop.number("force", { step: 0.0005, min: 0 }),
         levelElements.prop.number("downSpeed", { step: 0.5, min: 1 }),
-        levelElements.prop.bool("smoothStop", { label: "smooth stop" }),
-        levelElements.prop.bool("onTouch"),
+        levelElements.prop.bool("isSmoothStop"),
+        levelElements.prop.bool("isOnTouch"),
     ],
     friction(el) { //level.elevator's air friction on the way down, falling with gravity it settles at about downSpeed, 3.4 is the written levels' default of 0.2
         return { up: 0.01, down: Math.round(0.68 / Math.max(1, el.downSpeed) * 10000) / 10000 }
     },
     build(el) {
-        const elevator = level.elevator(el.x, el.y, el.width, el.height, el.y - el.travel, el.force, levelElements.types.elevator.friction(el), false, el.smoothStop)
+        const elevator = level.elevator(el.x, el.y, el.width, el.height, el.y - el.travel, el.force, levelElements.types.elevator.friction(el), false, el.isSmoothStop)
         return {
             custom() {
                 const isOn = levelData.linkOn(el) !== false
-                if (el.onTouch) {
+                if (el.isOnTouch) {
                     elevator.moveOnTouch(isOn)
                 } else {
                     elevator.move(isOn)
@@ -975,8 +988,8 @@ levelElements.define("elevator", {
     code(el, name, context) {
         const link = context && context.link(el)
         return {
-            setup: [`const ${name} = level.elevator(${levelElements.args(el.x, el.y, el.width, el.height, el.y - el.travel, el.force)}${el.downSpeed === 3.4 && !el.smoothStop ? "" : `, { up: 0.01, down: ${levelElements.args(levelElements.types.elevator.friction(el).down)} }`}${el.smoothStop ? ", false, true" : ""});`],
-            custom: [`${name}.${el.onTouch ? "moveOnTouch" : "move"}(${link ? link.on : ""});`],
+            setup: [`const ${name} = level.elevator(${levelElements.args(el.x, el.y, el.width, el.height, el.y - el.travel, el.force)}${el.downSpeed === 3.4 && !el.isSmoothStop ? "" : `, { up: 0.01, down: ${levelElements.args(levelElements.types.elevator.friction(el).down)} }`}${el.isSmoothStop ? ", false, true" : ""});`],
+            custom: [`${name}.${el.isOnTouch ? "moveOnTouch" : "move"}(${link ? link.on : ""});`],
         }
     },
 })
@@ -985,14 +998,14 @@ levelElements.define("vanish", { //platform that shrinks away after the player t
     isSnappable: true,
     tip: "platform that shrinks away after the player touches it, then comes back",
     group: "element",
-    defaults: () => ({ x: 0, y: -25, width: 200, height: 25, vertical: false }),
-    props: [...levelElements.rect(), levelElements.prop.bool("vertical")],
+    defaults: () => ({ x: 0, y: -25, width: 200, height: 25, isVertical: false }),
+    props: [...levelElements.rect(), levelElements.prop.bool("isVertical")],
     build(el) {
-        const vanish = level.vanish(el.x, el.y, el.width, el.height, el.vertical)
+        const vanish = level.vanish(el.x, el.y, el.width, el.height, el.isVertical)
         return { top() { vanish.query() } }
     },
     code: (el, name) => ({
-        setup: [`const ${name} = level.vanish(${levelElements.args(el.x, el.y, el.width, el.height)}${el.vertical ? ", true" : ""});`],
+        setup: [`const ${name} = level.vanish(${levelElements.args(el.x, el.y, el.width, el.height)}${el.isVertical ? ", true" : ""});`],
         top: [`${name}.query();`],
     }),
 })
@@ -1049,24 +1062,24 @@ levelElements.define("spinner", { //block pinned at its center, a rect, or with 
 })
 
 levelElements.define("wind", {
-    tip: "pushes the player, blocks, and power ups inside it, float cancels gravity",
+    tip: "pushes the player, blocks, and power ups inside it, isFloat cancels gravity",
     group: "element",
-    defaults: () => ({ x: 0, y: -400, width: 400, height: 400, vx: 0, vy: -0.01, float: false }),
+    defaults: () => ({ x: 0, y: -400, width: 400, height: 400, vx: 0, vy: -0.01, isFloat: false }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("vx", { step: 0.005 }),
         levelElements.prop.number("vy", { step: 0.005 }),
-        levelElements.prop.bool("float"), //cancels gravity inside
+        levelElements.prop.bool("isFloat"), //cancels gravity inside
     ],
     build(el) {
-        const wind = level.wind(el.x, el.y, el.width, el.height, { x: el.vx, y: el.vy }, el.float)
+        const wind = level.wind(el.x, el.y, el.width, el.height, { x: el.vx, y: el.vy }, el.isFloat)
         return {
             custom() { wind.draw() },
             top() { if (!m.isTimeDilated) wind.do() },
         }
     },
     code: (el, name) => ({
-        setup: [`const ${name} = level.wind(${levelElements.args(el.x, el.y, el.width, el.height)}, { x: ${levelElements.args(el.vx)}, y: ${levelElements.args(el.vy)} }${el.float ? ", true" : ""});`],
+        setup: [`const ${name} = level.wind(${levelElements.args(el.x, el.y, el.width, el.height)}, { x: ${levelElements.args(el.vx)}, y: ${levelElements.args(el.vy)} }${el.isFloat ? ", true" : ""});`],
         custom: [`${name}.draw();`],
         top: [`if (!m.isTimeDilated) ${name}.do();`],
     }),
@@ -1244,9 +1257,9 @@ levelElements.chainProp = (key, options) => levelElements.prop.number(key, {
     },
 })
 levelElements.define("chain", { //level.chain, round links held together, pinned at x, y and with attached at the other end too
-    tip: "round links held together, pinned at the start, attached pins the other end too so it sags like a bridge, unattached it hangs like a rope, drag either end, the player and blocks hit it, the map doesn't",
+    tip: "round links held together, pinned at the start, isAttached pins the other end too so it sags like a bridge, unattached it hangs like a rope, drag either end, the player and blocks hit it, the map doesn't",
     group: "element",
-    defaults: () => ({ x: 0, y: -300, x2: 520, y2: -300, radius: 20, attached: true, stiffness: 1, damping: levelElements.chainDamping(14) }),
+    defaults: () => ({ x: 0, y: -300, x2: 520, y2: -300, radius: 20, isAttached: true, stiffness: 1, damping: levelElements.chainDamping(14) }),
     props: [
         levelElements.chainProp("x", { isGrid: true }),
         levelElements.chainProp("y", { isGrid: true }),
@@ -1263,7 +1276,7 @@ levelElements.define("chain", { //level.chain, round links held together, pinned
             },
         }),
         levelElements.chainProp("radius", { step: 1, min: 5 }),
-        levelElements.prop.bool("attached"),
+        levelElements.prop.bool("isAttached"),
         levelElements.prop.number("stiffness", { step: 0.05, min: 0, max: 1 }),
         levelElements.prop.number("damping", { step: 0.05, min: 0, max: 1 }),
     ],
@@ -1314,7 +1327,7 @@ levelElements.define("chain", { //level.chain, round links held together, pinned
         ctx.setLineDash([])
         ctx.fillStyle = "#444"
         ctx.beginPath()
-        for (const p of el.attached ? [{ x: el.x, y: el.y }, levelElements.chainOf(el).end] : [{ x: el.x, y: el.y }]) {
+        for (const p of el.isAttached ? [{ x: el.x, y: el.y }, levelElements.chainOf(el).end] : [{ x: el.x, y: el.y }]) {
             ctx.moveTo(p.x + 6, p.y)
             ctx.arc(p.x, p.y, 6, 0, 2 * Math.PI)
         }
@@ -1322,7 +1335,7 @@ levelElements.define("chain", { //level.chain, round links held together, pinned
     },
     chainArgs(el) { //level.chain()'s arguments, the defaults at the end left out
         const { angle, len } = levelElements.chainOf(el)
-        const args = [el.x, el.y, Math.round(angle * 1e10) / 1e10, !!el.attached, len, el.radius, el.stiffness, el.damping]
+        const args = [el.x, el.y, Math.round(angle * 1e10) / 1e10, !!el.isAttached, len, el.radius, el.stiffness, el.damping]
         const defaults = { 5: 20, 6: 1, 7: 1 } //radius, stiffness, damping
         while (args.length > 5 && args[args.length - 1] === defaults[args.length - 1]) args.pop()
         return args
@@ -1344,25 +1357,25 @@ levelElements.laserAngle = el => { //the laser's angle now, radians: where x2, y
 levelElements.reflectionsOf = el => Math.min(20, Math.max(0, Math.round(el.reflections || 0))) //a laser's or tripwire's bounces, each is another ray, so it stops at 20
 levelElements.laserStyles = { beam: "#ff0000", arc: "#46aaff" } //the top of its info box switches them, each with the color it starts with
 levelElements.define("laser", {
-    tip: "beam between two points that hurts the player, drag either end, the top of its info box makes it an arc of electricity that hits a little wider, spin and swing turn it around x, y, tracking turns it toward the player while it sees them, reflections bounce it off walls and blocks, motion query makes it a motion sensor",
+    tip: "beam between two points that hurts the player, drag either end, the top of its info box makes it an arc of electricity that hits a little wider, spin and swing turn it around x, y, isTracking turns it toward the player while it sees them, reflections bounce it off walls and blocks, isMotionQuery makes it a motion sensor",
     group: "element",
-    defaults: () => ({ x: 0, y: -300, x2: 400, y2: -300, damage: 0.12, color: levelElements.laserStyles.beam, style: "beam", spin: 0, swing: 0, swingTime: 240, tracking: false, trackSpeed: 60, trackRange: 1500, trackReach: 180, trackReset: false, reflections: 0, motion: false }),
+    defaults: () => ({ x: 0, y: -300, x2: 400, y2: -300, damage: 0.12, color: levelElements.laserStyles.beam, style: "beam", spin: 0, swing: 0, swingTime: 240, isTracking: false, trackSpeed: 60, trackRange: 1500, trackReach: 180, isTrackReset: false, reflections: 0, isMotionQuery: false }),
     props: [
         ...levelElements.position(),
         levelElements.prop.number("x2", { isGrid: true }),
         levelElements.prop.number("y2", { isGrid: true }),
         levelElements.prop.number("damage", { step: 0.02, min: 0 }),
         levelElements.prop.color("color"),
-        levelElements.prop.bool("tracking"), //level.laser's track(), replaces spin and swing
-        levelElements.prop.number("trackSpeed", { step: 15, min: 0, label: "track speed", isShown: el => el.tracking }), //degrees a second
-        levelElements.prop.number("trackRange", { step: 100, min: 0, label: "track range", isShown: el => el.tracking }), //how far it sees
-        levelElements.prop.number("trackReach", { step: 15, min: 0, label: "track reach", isShown: el => el.tracking }), //degrees each way from where it points, 180 or more is all the way around
-        levelElements.prop.bool("trackReset", { label: "reset tracking", isShown: el => el.tracking }), //turns back to where it points when it can't see the player
-        levelElements.prop.number("spin", { step: 15, isShown: el => !el.tracking }), //degrees a second around x, y
-        levelElements.prop.number("swing", { step: 5, min: 0, isShown: el => !el.tracking }), //degrees each way
-        levelElements.prop.number("swingTime", { step: 30, min: 10, isShown: el => !el.tracking && el.swing > 0 }), //frames for one swing there and back
+        levelElements.prop.bool("isTracking"), //level.laser's track(), replaces spin and swing
+        levelElements.prop.number("trackSpeed", { step: 15, min: 0, label: "track speed", isShown: el => el.isTracking }), //degrees a second
+        levelElements.prop.number("trackRange", { step: 100, min: 0, label: "track range", isShown: el => el.isTracking }), //how far it sees
+        levelElements.prop.number("trackReach", { step: 15, min: 0, label: "track reach", isShown: el => el.isTracking }), //degrees each way from where it points, 180 or more is all the way around
+        levelElements.prop.bool("isTrackReset", { isShown: el => el.isTracking }), //turns back to where it points when it can't see the player
+        levelElements.prop.number("spin", { step: 15, isShown: el => !el.isTracking }), //degrees a second around x, y
+        levelElements.prop.number("swing", { step: 5, min: 0, isShown: el => !el.isTracking }), //degrees each way
+        levelElements.prop.number("swingTime", { step: 30, min: 10, isShown: el => !el.isTracking && el.swing > 0 }), //frames for one swing there and back
         levelElements.prop.number("reflections", { step: 1, min: 0 }), //bounces off the map and blocks
-        levelElements.prop.bool("motion", { label: "motion query" }), //level.laser's motionQuery()
+        levelElements.prop.bool("isMotionQuery"), //level.laser's motionQuery()
     ],
     ...levelElements.segment,
     flip(el, axis, center) { //the ends mirror, and it spins the other way
@@ -1371,22 +1384,22 @@ levelElements.define("laser", {
     },
     overlay(el) { //the line, and where it turns: a circle for spin, the two ends of a swing, tracking's reach and how far it sees
         levelElements.segment.overlay(el)
-        if (el.tracking ? false : !el.spin && !el.swing) return
+        if (el.isTracking ? false : !el.spin && !el.swing) return
         const length = Math.hypot(el.x2 - el.x, el.y2 - el.y)
         const base = Math.atan2(el.y2 - el.y, el.x2 - el.x)
-        const reach = (el.tracking ? Math.min(180, el.trackReach) : el.swing) * Math.PI / 180
+        const reach = (el.isTracking ? Math.min(180, el.trackReach) : el.swing) * Math.PI / 180
         ctx.save()
         ctx.setLineDash([12, 8])
         ctx.lineWidth = 2
         ctx.strokeStyle = "rgba(255,0,0,0.35)"
         ctx.beginPath()
-        if (el.tracking) {
+        if (el.isTracking) {
             ctx.arc(el.x, el.y, el.trackRange, 0, 2 * Math.PI) //how far it sees
             ctx.stroke()
             ctx.beginPath()
             ctx.setLineDash([4, 6])
         }
-        if (el.tracking ? reach >= Math.PI : el.spin) {
+        if (el.isTracking ? reach >= Math.PI : el.spin) {
             ctx.arc(el.x, el.y, length, 0, 2 * Math.PI)
         } else {
             for (const side of [-1, 1]) {
@@ -1407,13 +1420,13 @@ levelElements.define("laser", {
         const length = Math.hypot(el.x2 - el.x, el.y2 - el.y)
         return {
             custom() {
-                if (el.tracking) {
-                    laser.track(el.trackSpeed * Math.PI / 180 / 60, el.trackRange, Math.min(180, el.trackReach) * Math.PI / 180, Boolean(el.trackReset))
+                if (el.isTracking) {
+                    laser.track(el.trackSpeed * Math.PI / 180 / 60, el.trackRange, Math.min(180, el.trackReach) * Math.PI / 180, Boolean(el.isTrackReset))
                 } else if (el.spin || el.swing) {
                     const angle = levelElements.laserAngle(el)
                     laser.look = { x: el.x + length * Math.cos(angle), y: el.y + length * Math.sin(angle) }
                 }
-                if (el.motion) laser.motionQuery()
+                if (el.isMotionQuery) laser.motionQuery()
                 else laser.query()
             },
         }
@@ -1421,8 +1434,8 @@ levelElements.define("laser", {
     code(el, name) {
         const a = levelElements.args
         const custom = []
-        if (el.tracking) {
-            custom.push(`${name}.track(${a(el.trackSpeed * Math.PI / 180 / 60)}, ${a(el.trackRange)}, ${a(Math.min(180, el.trackReach) * Math.PI / 180)}${el.trackReset ? ", true" : ""});`)
+        if (el.isTracking) {
+            custom.push(`${name}.track(${a(el.trackSpeed * Math.PI / 180 / 60)}, ${a(el.trackRange)}, ${a(Math.min(180, el.trackReach) * Math.PI / 180)}${el.isTrackReset ? ", true" : ""});`)
         } else if (el.spin || el.swing) { //like written levels' oscillating lasers
             const length = Math.hypot(el.x2 - el.x, el.y2 - el.y)
             const base = Math.atan2(el.y2 - el.y, el.x2 - el.x)
@@ -1431,7 +1444,7 @@ levelElements.define("laser", {
             if (el.swing) parts.push(`${a(el.swing * Math.PI / 180)} * Math.sin(${a(2 * Math.PI / el.swingTime)} * simulation.cycle)`)
             custom.push(`const ${name}Angle = ${parts.join(" + ")};`, `${name}.look = { x: ${a(el.x)} + ${a(length)} * Math.cos(${name}Angle), y: ${a(el.y)} + ${a(length)} * Math.sin(${name}Angle) };`)
         }
-        custom.push(el.motion ? `${name}.motionQuery();` : `${name}.query();`)
+        custom.push(el.isMotionQuery ? `${name}.motionQuery();` : `${name}.query();`)
         return {
             setup: [`const ${name} = level.laser({ x: ${a(el.x)}, y: ${a(el.y)} }, { x: ${a(el.x2)}, y: ${a(el.y2)} }, ${a(el.damage)}${el.color === levelElements.laserStyles.beam ? "" : `, ${a(el.color)}`});`, ...(el.style === "arc" ? [`${name}.isArc = true; //electricity, hits a little wider`] : []), ...(levelElements.reflectionsOf(el) ? [`${name}.reflections = ${levelElements.reflectionsOf(el)}; //bounces off the map and blocks`] : [])],
             custom,
@@ -1443,7 +1456,7 @@ levelElements.sawRoute = (el, data) => { //{ points, isLoop, start, at }, the bu
     const path = el.path && data ? levelData.find(data, el.path) : null
     if (!path || path.type !== "path") return { points: [[el.x, el.y]], isLoop: false, start: 0, at: { x: el.x, y: el.y } }
     const outline = levelElements.pathOutline(path)
-    const route = path.closed ? [...outline, outline[0]] : outline
+    const route = path.isClosed ? [...outline, outline[0]] : outline
     let along = 0
     let best = { start: 0, at: route[0], distance: Infinity }
     for (let i = 0; i < route.length - 1; i++) {
@@ -1458,10 +1471,10 @@ levelElements.sawRoute = (el, data) => { //{ points, isLoop, start, at }, the bu
         if (distance < best.distance) best = { start: along + t * length, at, distance }
         along += length
     }
-    return { points: outline.map(p => [p.x, p.y]), isLoop: !!path.closed, start: best.start, at: best.at }
+    return { points: outline.map(p => [p.x, p.y]), isLoop: !!path.isClosed, start: best.start, at: best.at }
 }
 levelElements.sawStart = el => { //starting position and follower for a buzzsaw based on its move mode
-    const dir = el.reverse ? -1 : 1
+    const dir = el.isReverse ? -1 : 1
     if (el.move === "map edge") return { follower: level.mapEdgeFollower(el.x, el.y, dir) }
     if (el.move === "horizontal") return { follower: level.mapHorizontalFollower(el.x, el.y, dir) }
     return { route: levelElements.sawRoute(el, levelData.data) }
@@ -1473,7 +1486,7 @@ levelElements.define("buzzsaw", { //level.buzzsaw
     writesLink: true, //its code() uses context.link
     rebuildWithRefs: true, //it follows the path as it was when it was built
     outlivesRefs: true, //deleting its path leaves it where it is, a constraint goes with its block
-    defaults: () => ({ x: 0, y: -200, radius: 40, move: "path", path: null, reverse: false, speed: 4, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, damage: 0.1, spin: 0.25, look: "blade" }),
+    defaults: () => ({ x: 0, y: -200, radius: 40, move: "path", path: null, isReverse: false, speed: 4, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, damage: 0.1, spin: 0.25, look: "blade" }),
     props: [
         ...levelElements.position(),
         levelElements.prop.number("radius", { isGrid: true, min: 5 }),
@@ -1487,7 +1500,7 @@ levelElements.define("buzzsaw", { //level.buzzsaw
                 el.y = Math.round(at.y)
             },
         }),
-        levelElements.prop.bool("reverse", { isShown: el => !levelElements.isConstrained(el) && el.move !== "path" }),
+        levelElements.prop.bool("isReverse", { isShown: el => !levelElements.isConstrained(el) && el.move !== "path" }),
         levelElements.prop.number("speed", { step: 1, min: 0, isShown: el => !levelElements.isConstrained(el) }),
         levelElements.prop.number("force", { step: 0.1, tip: "how hard it pushes each moment, 1 is as strong as gravity", isShown: el => levelElements.isConstrained(el) && el.hasForce }),
         levelElements.prop.number("forceAngle", { step: 15, tip: "the way it pushes in degrees, 0 is right, 90 is up", isShown: el => levelElements.isConstrained(el) && el.hasForce }),
@@ -1555,7 +1568,7 @@ levelElements.define("buzzsaw", { //level.buzzsaw
             args = [el.radius, 4, el.damage, el.spin, false, 0, el.look || "blade"]
         } else if (el.move === "map edge" || el.move === "horizontal") {
             const fn = el.move === "map edge" ? "level.mapEdgeFollower" : "level.mapHorizontalFollower"
-            const followerArgs = el.reverse ? [el.x, el.y, -1] : [el.x, el.y]
+            const followerArgs = el.isReverse ? [el.x, el.y, -1] : [el.x, el.y]
             firstArg = `${fn}(${levelElements.args(...followerArgs)})`
             args = [el.radius, el.speed, el.damage, el.spin, false, 0, el.look || "blade"]
         } else {
@@ -1588,7 +1601,7 @@ levelElements.define("train", { //level.train
     writesLink: true, //its code() uses context.link
     rebuildWithRefs: true, //it follows the path as it was when it was built
     outlivesRefs: true, //deleting its path leaves it where it is
-    defaults: () => ({ x: 0, y: -200, width: 200, height: 25, path: null, speed: 4, smoothStop: true }),
+    defaults: () => ({ x: 0, y: -200, width: 200, height: 25, path: null, speed: 4, isSmoothStop: true }),
     props: [
         ...levelElements.position(), //its middle, on the path
         levelElements.prop.number("width", { isGrid: true, min: 10 }),
@@ -1603,7 +1616,7 @@ levelElements.define("train", { //level.train
             },
         }),
         levelElements.prop.number("speed", { step: 1, min: 0 }),
-        levelElements.prop.bool("smoothStop", { label: "smooth stop" }),
+        levelElements.prop.bool("isSmoothStop"),
     ],
     bounds: el => ({ x: el.x - el.width / 2, y: el.y - el.height / 2, width: el.width, height: el.height }),
     handles: el => [{ id: "size", x: el.x + el.width / 2, y: el.y + el.height / 2 }],
@@ -1624,7 +1637,7 @@ levelElements.define("train", { //level.train
     },
     build(el) {
         const { points, isLoop, start } = levelElements.sawRoute(el, levelData.data)
-        const train = level.train(points, el.width, el.height, el.speed, isLoop, start, el.smoothStop)
+        const train = level.train(points, el.width, el.height, el.speed, isLoop, start, el.isSmoothStop)
         return {
             containsPoint: point => Matter.Bounds.contains(train.bounds, point), //clicking the moving train selects it
             custom() { train.move(levelData.linkOn(el) !== false) },
@@ -1635,7 +1648,7 @@ levelElements.define("train", { //level.train
         const link = context && context.link(el)
         const route = levelElements.sawRoute(el, context ? context.data : levelData.data)
         const round = n => Math.round(n * 10) / 10
-        const args = [el.width, el.height, el.speed, route.isLoop, round(route.start), el.smoothStop]
+        const args = [el.width, el.height, el.speed, route.isLoop, round(route.start), el.isSmoothStop]
         const defaults = [200, 25, 4, false, 0, true]
         while (args.length && args[args.length - 1] === defaults[args.length - 1]) args.pop() //leave out what's the default
         return {
@@ -1743,38 +1756,108 @@ levelElements.define("oneWay", { //level.oneWay, x, y, width, height is its rect
 
 levelElements.define("gravityZone", { //level.gravityZone
     label: "gravity",
-    tip: "changes gravity inside for the player, blocks, and power ups, 0 floats, 0.5 is half, negative falls up, uncheck visible to hide it from players, linked it only pulls while on",
+    tip: "changes gravity inside for the player, blocks, and power ups, 0 floats, 0.5 is half, negative falls up, angle turns the player to walk on walls or the ceiling, drag the end of its arrow to aim it, players only see it with isVisible checked, linked it only pulls while on",
     group: "element",
     handlesLink: true, //off it still draws its box
     writesLink: true, //its code() uses context.link
-    defaults: () => ({ x: 0, y: -500, width: 500, height: 500, gravity: 0, visible: true }),
+    defaults: () => ({ x: 0, y: -500, width: 500, height: 500, gravity: 0, angle: -90, isPlayerRotate: true, isVisible: false }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("gravity", { step: 0.25 }),
-        levelElements.prop.bool("visible", { tip: "when false, players don't see the zone or its arrows, the editor still outlines it" }),
+        levelElements.prop.number("angle", {
+            step: 90,
+            tip: "the way things fall, -90 is down, 0 right, 90 up, 180 left, any way but down also turns the player to stand on that side",
+            write(el, value) {
+                el.angle = value
+                if (el.gravity === 0) el.gravity = 1 //a new zone floats, so turning it would look like it does nothing
+            },
+        }),
+        levelElements.prop.bool("isPlayerRotate", {
+            tip: "when true, the player turns to stand on the side it pulls toward, false only pulls them that way, like blocks",
+            isShown: el => levelElements.wrapTurn(el.angle) !== 270,
+        }),
+        levelElements.prop.bool("isVisible", { tip: "when true, players see a tinted box with arrows drifting the way things fall, the editor always shows the zone" }),
     ],
-    overlay(el) { //an invisible zone gets a dashed outline in the editor
-        if (el.visible) return
-        ctx.setLineDash([10, 8])
+    arrow(el) { //from the middle of the zone to the aim handle, the way angle points
+        const a = el.angle * Math.PI / 180
+        const length = Math.max(30, Math.min(150, 0.3 * Math.min(el.width, el.height)))
+        return { x: el.x + el.width / 2, y: el.y + el.height / 2, dx: Math.cos(a), dy: -Math.sin(a), length }
+    },
+    handles(el) {
+        const { x, y, dx, dy, length } = this.arrow(el)
+        return [...levelElements.rectHandles(el), { id: "aim", x: x + dx * length, y: y + dy * length }]
+    },
+    dragHandle(el, id, point, min) {
+        const { x, y, width, height } = el
+        const box = { x, y, width, height }
+        levelElements.dragHandle(box, id, point, min) //a plain box, like any rect
+        Object.assign(el, box)
+    },
+    aim(el, point, step) { //turn the pull toward point, in steps of degrees, the box stays put
+        const { x, y } = this.arrow(el)
+        const degrees = Math.atan2(y - point.y, point.x - x) * 180 / Math.PI
+        const angle = Number((Math.round(degrees / step) * step).toFixed(1)) || 0 //never -0
+        this.props.find(prop => prop.key === "angle").write(el, angle === -180 ? 180 : angle)
+    },
+    rotate(el, degrees, center) { //turns the way it pulls, a quarter turn also swaps its width and height
+        levelElements.orbit(el, degrees, center)
+        el.angle = Number((el.angle - degrees).toFixed(3))
+        if (Math.abs(degrees % 180) !== 90) return
+        el.x += (el.width - el.height) / 2
+        el.y += (el.height - el.width) / 2
+        const width = el.width
+        el.width = el.height
+        el.height = width
+    },
+    flip(el, axis, center) {
+        levelElements.flipPosition(el, axis, center)
+        el.angle = levelElements.flipAngle(el.angle, axis)
+    },
+    overlay(el) { //a dashed outline while players can't see it, and an arrow the way things fall, or a ring when they float
         ctx.lineWidth = 2
         ctx.strokeStyle = el.gravity < 0 ? "rgba(255,90,0,0.5)" : "rgba(120,0,255,0.45)"
-        ctx.strokeRect(el.x, el.y, el.width, el.height)
-        ctx.setLineDash([])
+        ctx.setLineDash([10, 8])
+        if (!el.isVisible) ctx.strokeRect(el.x, el.y, el.width, el.height)
+        const { x, y, dx, dy, length } = this.arrow(el)
+        const size = length / 4
+        ctx.beginPath()
+        if (el.gravity === 0) { //dashed out to the aim handle, it doesn't pull that way yet
+            ctx.moveTo(x + dx * size, y + dy * size)
+            ctx.lineTo(x + dx * length, y + dy * length)
+            ctx.stroke()
+            ctx.setLineDash([])
+            ctx.beginPath()
+            ctx.arc(x, y, size, 0, 2 * Math.PI)
+        } else {
+            ctx.setLineDash([])
+            const way = el.gravity < 0 ? -1 : 1 //negative pulls away from its angle
+            const tip = { x: x + way * dx * length, y: y + way * dy * length }
+            ctx.moveTo(x - dx * length, y - dy * length)
+            ctx.lineTo(x + dx * length, y + dy * length)
+            for (const side of [-1, 1]) {
+                ctx.moveTo(tip.x, tip.y)
+                ctx.lineTo(tip.x - size * (way * dx + side * 0.7 * dy), tip.y - size * (way * dy - side * 0.7 * dx))
+            }
+        }
+        ctx.lineWidth = 4
+        ctx.stroke()
     },
     build(el) {
-        const zone = level.gravityZone(el.x, el.y, el.width, el.height, el.gravity)
+        const zone = level.gravityZone(el.x, el.y, el.width, el.height, el.gravity, el.angle * Math.PI / 180, el.isPlayerRotate !== false)
         return {
             custom() {
                 zone.do(levelData.linkOn(el) !== false)
-                if (el.visible) zone.draw()
+                if (el.isVisible) zone.draw()
             },
         }
     },
     code(el, name, context) {
         const link = context && context.link(el)
+        const isTurned = levelElements.wrapTurn(el.angle) !== 270
+        const extra = isTurned ? `, ${levelElements.args(el.gravity)}, ${levelElements.args(el.angle)} * Math.PI / 180${el.isPlayerRotate === false ? ", false" : ""}` : el.gravity === 0 ? "" : `, ${levelElements.args(el.gravity)}`
         return {
-            setup: [`const ${name} = level.gravityZone(${levelElements.args(el.x, el.y, el.width, el.height)}${el.gravity === 0 ? "" : `, ${levelElements.args(el.gravity)}`});`],
-            custom: [`${name}.do(${link ? link.on : ""});`, ...(el.visible ? [`${name}.draw();`] : [])],
+            setup: [`const ${name} = level.gravityZone(${levelElements.args(el.x, el.y, el.width, el.height)}${extra});`],
+            custom: [`${name}.do(${link ? link.on : ""});`, ...(el.isVisible ? [`${name}.draw();`] : [])],
         }
     },
 })
@@ -1885,7 +1968,7 @@ levelElements.isToggleLink = el => el.runs === "toggle" || (el.type === "map" &&
 levelElements.runsProp = (canToggle = true) => canToggle
     ? levelElements.prop.select("runs", ["on", "off", "toggle"], { label: "triggered state", isShown: el => !!(el.link || el.orLink) }) //what a linked element does with its link, only shown once it has one
     : levelElements.prop.select("runs", ["while on", "while off"], { isShown: el => !!(el.link || el.orLink) })
-levelElements.startsOnProp = () => levelElements.prop.bool("startsOn", { label: "starts on", isShown: el => !!(el.link || el.orLink) && el.runs === "toggle" })
+levelElements.startsOnProp = () => levelElements.prop.bool("isStartsOn", { isShown: el => !!(el.link || el.orLink) && el.runs === "toggle" })
 levelElements.keyColors = ["yellow", "pink", "teal"] //level.keyColors by name
 levelElements.keyColor = name => level.keyColors[Math.max(0, levelElements.keyColors.indexOf(name))]
 levelElements.drawLinks = (el, from) => { //a dashed line from a button or toggle to each element linked to it
@@ -1905,7 +1988,7 @@ levelElements.drawLinks = (el, from) => { //a dashed line from a button or toggl
 levelElements.triggerModes = ["button", "scale", "toggle"] //the add menu only has button, its info box switches between them, see the triggerMode command and levelElements.triggerMode()
 levelElements.triggerMode = (el, typeName) => { //el's values as another of them, in the same spot on the floor, a toggle's y is 10 above a button's and a scale's is the same, what they don't share goes back to the defaults
     const floor = el.type === "toggle" ? el.y + 10 : el.y
-    const stays = el.on === "stays down" || el.staysOn === true
+    const stays = el.on === "stays down" || el.isStaysOn === true
     return {
         x: el.x,
         y: typeName === "toggle" ? floor - 10 : floor,
@@ -1914,7 +1997,7 @@ levelElements.triggerMode = (el, typeName) => { //el's values as another of them
         orLink: el.orLink,
         ...(el.group ? { group: el.group } : {}),
         ...(stays && typeName === "button" ? { on: "stays down" } : {}),
-        ...(stays && typeName === "toggle" ? { staysOn: true } : {}),
+        ...(stays && typeName === "toggle" ? { isStaysOn: true } : {}),
     }
 }
 levelElements.define("button", {
@@ -1952,27 +2035,27 @@ levelElements.define("toggle", { //level.toggle, a lever the player flips
     isSnappable: true,
     isAddedAs: "button", //not in the add menu, a button's info box turns it into one
     modes: levelElements.triggerModes,
-    tip: "lever the player or a block flips, linked doors open and linked elements run while it's on, staysOn can't be flipped back",
+    tip: "lever the player or a block flips, linked doors open and linked elements run while it's on, isStaysOn can't be flipped back",
     group: "element",
-    defaults: () => ({ x: 0, y: -10, isOn: false, staysOn: false }),
+    defaults: () => ({ x: 0, y: -10, isOn: false, isStaysOn: false }),
     props: [
         ...levelElements.position(),
         levelElements.prop.bool("isOn"), //how it starts
-        levelElements.prop.bool("staysOn"), //once it's on it can't be flipped off, level.toggle's isLockOn
+        levelElements.prop.bool("isStaysOn"), //once it's on it can't be flipped off, level.toggle's isLockOn
     ],
     bounds: el => ({ x: el.x - 5, y: el.y - 55, width: 140, height: 70 }), //the lever and its base, like level.toggle()
     overlay: el => levelElements.drawLinks(el, { x: el.x + 65, y: el.y - 5 }),
     linkOn: (el, runtime) => runtime.toggle ? runtime.toggle.isOn : null,
     linkCode: (el, name) => ({ on: `${name}.isOn`, off: `!${name}.isOn` }),
     build(el) {
-        const toggle = level.toggle(el.x, el.y, el.isOn, el.staysOn)
+        const toggle = level.toggle(el.x, el.y, el.isOn, el.isStaysOn)
         return {
             toggle,
             custom() { toggle.query() },
         }
     },
     code: (el, name) => ({
-        setup: [`const ${name} = level.toggle(${levelElements.args(el.x, el.y)}${el.isOn || el.staysOn ? `, ${!!el.isOn}` : ""}${el.staysOn ? ", true" : ""});${el.staysOn ? " //stays on once it's flipped" : ""}`],
+        setup: [`const ${name} = level.toggle(${levelElements.args(el.x, el.y)}${el.isOn || el.isStaysOn ? `, ${!!el.isOn}` : ""}${el.isStaysOn ? ", true" : ""});${el.isStaysOn ? " //stays on once it's flipped" : ""}`],
         custom: [`${name}.query();`],
     }),
 })
@@ -2040,7 +2123,7 @@ levelElements.tripwireWho = { player: "player", block: "body", mob: "mob", any: 
 levelElements.define("tripwire", { //a trigger, a link source that's on while the player (or a block or mob) breaks its beam, level.tripwire()
     tip: "a thin beam between two points, linked doors open and linked elements run while the player (or a block or mob) breaks it, drag either end, it doesn't hurt, it bounces off the map with reflections",
     group: "element",
-    defaults: () => ({ x: 0, y: -100, x2: 400, y2: -100, who: "player", on: "while broken", reflections: 0, visible: true, color: "#ff3c3c", lineWidth: 1.5 }),
+    defaults: () => ({ x: 0, y: -100, x2: 400, y2: -100, who: "player", on: "while broken", reflections: 0, isVisible: true, color: "#ff3c3c", lineWidth: 1.5 }),
     props: [
         ...levelElements.position(),
         levelElements.prop.number("x2", { isGrid: true }),
@@ -2048,9 +2131,9 @@ levelElements.define("tripwire", { //a trigger, a link source that's on while th
         levelElements.prop.select("who", Object.keys(levelElements.tripwireWho), { tip: "what breaks it: the player, a block, a mob, or any of them, anything else stops the beam short, a cloaked player doesn't break it" }),
         levelElements.prop.select("on", ["while broken", "stays on"], { tip: "while broken is on only while something is in the beam, stays on is on for good once it's been broken" }),
         levelElements.prop.number("reflections", { step: 1, min: 0, tip: "how many times it bounces off the map, 20 at most, blocks and mobs stop it" }),
-        levelElements.prop.bool("visible", { tip: "players see the beam, off makes it a hidden tripwire, the editor always draws it" }),
-        levelElements.prop.color("color", { tip: "any css color, it's faint while off and brighter while broken", isShown: el => el.visible !== false }),
-        levelElements.prop.number("lineWidth", { step: 0.5, min: 0.5, tip: "how thick it is while off, game units, it's twice as thick while broken", isShown: el => el.visible !== false }),
+        levelElements.prop.bool("isVisible", { tip: "players see the beam, off makes it a hidden tripwire, the editor always draws it" }),
+        levelElements.prop.color("color", { tip: "any css color, it's faint while off and brighter while broken", isShown: el => el.isVisible !== false }),
+        levelElements.prop.number("lineWidth", { step: 0.5, min: 0.5, tip: "how thick it is while off, game units, it's twice as thick while broken", isShown: el => el.isVisible !== false }),
     ],
     ...levelElements.segment,
     overlay(el) {
@@ -2064,7 +2147,7 @@ levelElements.define("tripwire", { //a trigger, a link source that's on while th
     build(el) {
         const tripwire = level.tripwire({ x: el.x, y: el.y }, { x: el.x2, y: el.y2 }, levelElements.tripwireWho[el.who] || "player", el.on === "stays on")
         tripwire.reflections = levelElements.reflectionsOf(el)
-        tripwire.isVisible = el.visible !== false //the editor draws its dashed line either way, overlay()
+        tripwire.isVisible = el.isVisible !== false //the editor draws its dashed line either way, overlay()
         tripwire.color = el.color || "#ff3c3c"
         tripwire.lineWidth = el.lineWidth > 0 ? el.lineWidth : 1.5
         return { tripwire, custom() { tripwire.query() } }
@@ -2079,38 +2162,38 @@ levelElements.define("tripwire", { //a trigger, a link source that's on while th
         if (el.on === "stays on") args.push("true")
         const reflections = levelElements.reflectionsOf(el)
         return {
-            setup: [`const ${name} = level.tripwire(${args.join(", ")});${el.on === "stays on" ? " //stays on once broken" : ""}`, ...(reflections ? [`${name}.reflections = ${reflections}; //bounces off the map`] : []), ...(el.visible === false ? [`${name}.isVisible = false; //hidden`] : []), ...(el.visible !== false && el.color && el.color !== "#ff3c3c" ? [`${name}.color = ${a(el.color)};`] : []), ...(el.visible !== false && el.lineWidth > 0 && el.lineWidth !== 1.5 ? [`${name}.lineWidth = ${a(el.lineWidth)};`] : [])],
+            setup: [`const ${name} = level.tripwire(${args.join(", ")});${el.on === "stays on" ? " //stays on once broken" : ""}`, ...(reflections ? [`${name}.reflections = ${reflections}; //bounces off the map`] : []), ...(el.isVisible === false ? [`${name}.isVisible = false; //hidden`] : []), ...(el.isVisible !== false && el.color && el.color !== "#ff3c3c" ? [`${name}.color = ${a(el.color)};`] : []), ...(el.isVisible !== false && el.lineWidth > 0 && el.lineWidth !== 1.5 ? [`${name}.lineWidth = ${a(el.lineWidth)};`] : [])],
             custom: [`${name}.query();`],
         }
     },
 })
 levelElements.baseZoom = (data = levelData.data) => data && Number.isFinite(data.zoom) ? data.zoom : 1400 //the level's zoom, a zone's zoom goals start as it, levelData.data is the level being played or edited
 levelElements.define("zone", { //a trigger, a link source that's on while the player is inside, only the editor draws it, a box, or with circle a circle around x, y
-    tip: "invisible box or circle, linked doors open and linked elements run while the player (or a block or mob) is inside, stays on once something has been in, check effects to push, slow, hurt, or drain what's inside",
+    tip: "invisible box or circle, linked doors open and linked elements run while the player (or a block or mob) is inside, stays on once something has been in, check isEffects to push, slow, hurt, or drain what's inside",
     group: "element",
     isBackground: true, //it's often big, lock it so the mouse goes through
-    defaults: () => ({ x: 0, y: -400, width: 400, height: 400, radius: 200, circle: false, who: "player", on: "inside", effects: false, force: 0, forceAngle: 90, drag: 0, damage: 0, energy: 0, affects: "player body bullet powerUp mob", visible: true, zoomOn: levelElements.baseZoom(), zoomOnTime: 2, zoomOff: levelElements.baseZoom(), zoomOffTime: 2 }),
+    defaults: () => ({ x: 0, y: -400, width: 400, height: 400, radius: 200, isCircle: false, who: "player", on: "inside", isEffects: false, force: 0, forceAngle: 90, drag: 0, damage: 0, energy: 0, affects: "player body bullet powerUp mob", isVisible: true, zoomOn: levelElements.baseZoom(), zoomOnTime: 2, zoomOff: levelElements.baseZoom(), zoomOffTime: 2 }),
     props: [
-        ...levelElements.rect().map(prop => prop.key === "width" || prop.key === "height" ? { ...prop, isShown: el => !el.circle } : prop),
-        levelElements.prop.number("radius", { isGrid: true, min: 1, isShown: el => !!el.circle }),
-        levelElements.prop.bool("circle", { isShown: () => false, write: (el, value) => levelElements.types.zone.setCircle(el, value) }), //switched from the top of the info box, kept in props for checkValues()
+        ...levelElements.rect().map(prop => prop.key === "width" || prop.key === "height" ? { ...prop, isShown: el => !el.isCircle } : prop),
+        levelElements.prop.number("radius", { isGrid: true, min: 1, isShown: el => !!el.isCircle }),
+        levelElements.prop.bool("isCircle", { isShown: () => false, write: (el, value) => levelElements.types.zone.setCircle(el, value) }), //switched from the top of the info box, kept in props for checkValues()
         levelElements.prop.select("who", Object.keys(levelElements.zoneWho)),
         levelElements.prop.select("on", ["inside", "stays on"]), //stays on once it's been entered
-        levelElements.prop.bool("effects", { tip: "does things to what's inside: pushes, slows, hurts, or drains energy, level.effectZone()" }), //off keeps the settings
-        levelElements.prop.number("force", { step: 0.1, tip: "how hard it pushes what's inside, 1 is as strong as gravity for any size, negative pushes the other way", isShown: el => el.effects }),
-        levelElements.prop.number("forceAngle", { step: 15, tip: "the way it pushes in degrees, 0 is right, 90 is up", isShown: el => el.effects && el.force !== 0 }),
-        levelElements.prop.number("drag", { step: 0.01, min: 0, max: 1, tip: "air friction, the share of speed lost each frame, 0.02 is thick air, 0.1 is mud, 1 stops everything", isShown: el => el.effects }),
-        levelElements.prop.number("damage", { step: 0.05, min: 0, tip: "damage each second to the player and mobs inside, 0.1 is a tenth of the player's health, it goes up with levels cleared like other hazards", isShown: el => el.effects }),
-        levelElements.prop.number("energy", { step: 0.1, tip: "energy drained from the player each second, 1 is a full bar, negative charges it up to max", isShown: el => el.effects }),
-        levelElements.prop.mask("affects", { names: ["player", "body", "mob", "bullet", "powerUp"], tip: "what the effects happen to, damage only hurts the player and mobs, energy is only the player's", isShown: el => el.effects }),
-        levelElements.prop.bool("visible", { tip: "players see a tint, red for damage, blue for draining, green for charging, and arrows the way it pushes, the editor always draws it", isShown: el => el.effects }),
-        levelElements.prop.number("zoomOn", { step: 100, min: 200, tip: "the zoom it goes to when it turns on, it starts as the level's zoom, bigger sees more, if both are the level's zoom it doesn't zoom, level.triggerZoom()", isShown: el => el.effects }),
-        levelElements.prop.number("zoomOnTime", { step: 0.5, min: 0, tip: "seconds the zoom takes when it turns on", isShown: el => el.effects }),
-        levelElements.prop.number("zoomOff", { step: 100, min: 200, tip: "the zoom it goes to when it turns off, it starts as the level's zoom, so leaving zooms back", isShown: el => el.effects }),
-        levelElements.prop.number("zoomOffTime", { step: 0.5, min: 0, tip: "seconds the zoom takes when it turns off", isShown: el => el.effects }),
+        levelElements.prop.bool("isEffects", { tip: "does things to what's inside: pushes, slows, hurts, or drains energy, level.effectZone()" }), //off keeps the settings
+        levelElements.prop.number("force", { step: 0.1, tip: "how hard it pushes what's inside, 1 is as strong as gravity for any size, negative pushes the other way", isShown: el => el.isEffects }),
+        levelElements.prop.number("forceAngle", { step: 15, tip: "the way it pushes in degrees, 0 is right, 90 is up", isShown: el => el.isEffects && el.force !== 0 }),
+        levelElements.prop.number("drag", { step: 0.01, min: 0, max: 1, tip: "air friction, the share of speed lost each frame, 0.02 is thick air, 0.1 is mud, 1 stops everything", isShown: el => el.isEffects }),
+        levelElements.prop.number("damage", { step: 0.05, min: 0, tip: "damage each second to the player and mobs inside, 0.1 is a tenth of the player's health, it goes up with levels cleared like other hazards", isShown: el => el.isEffects }),
+        levelElements.prop.number("energy", { step: 0.1, tip: "energy drained from the player each second, 1 is a full bar, negative charges it up to max", isShown: el => el.isEffects }),
+        levelElements.prop.mask("affects", { names: ["player", "body", "mob", "bullet", "powerUp"], tip: "what the effects happen to, damage only hurts the player and mobs, energy is only the player's", isShown: el => el.isEffects }),
+        levelElements.prop.bool("isVisible", { tip: "players see a tint, red for damage, blue for draining, green for charging, and arrows the way it pushes, the editor always draws it", isShown: el => el.isEffects }),
+        levelElements.prop.number("zoomOn", { step: 100, min: 200, tip: "the zoom it goes to when it turns on, it starts as the level's zoom, bigger sees more, if both are the level's zoom it doesn't zoom, level.triggerZoom()", isShown: el => el.isEffects }),
+        levelElements.prop.number("zoomOnTime", { step: 0.5, min: 0, tip: "seconds the zoom takes when it turns on", isShown: el => el.isEffects }),
+        levelElements.prop.number("zoomOff", { step: 100, min: 200, tip: "the zoom it goes to when it turns off, it starts as the level's zoom, so leaving zooms back", isShown: el => el.isEffects }),
+        levelElements.prop.number("zoomOffTime", { step: 0.5, min: 0, tip: "seconds the zoom takes when it turns off", isShown: el => el.isEffects }),
     ],
     setCircle(el, isCircle) { //a box becomes the circle in its middle, as big as the box on average, and back to the box around the circle, x, y is a circle's center
-        if (!!el.circle === !!isCircle) return
+        if (!!el.isCircle === !!isCircle) return
         if (isCircle) {
             el.radius = Math.max(1, Math.round((el.width + el.height) / 4))
             el.x += el.width / 2
@@ -2120,24 +2203,24 @@ levelElements.define("zone", { //a trigger, a link source that's on while the pl
             el.x -= el.radius
             el.y -= el.radius
         }
-        el.circle = !!isCircle
+        el.isCircle = !!isCircle
     },
-    bounds: el => el.circle ? { x: el.x - el.radius, y: el.y - el.radius, width: 2 * el.radius, height: 2 * el.radius } : { x: el.x, y: el.y, width: el.width, height: el.height },
+    bounds: el => el.isCircle ? { x: el.x - el.radius, y: el.y - el.radius, width: 2 * el.radius, height: 2 * el.radius } : { x: el.x, y: el.y, width: el.width, height: el.height },
     contains(el, p) {
-        if (el.circle) return Math.hypot(p.x - el.x, p.y - el.y) <= el.radius
+        if (el.isCircle) return Math.hypot(p.x - el.x, p.y - el.y) <= el.radius
         return p.x >= el.x && p.x <= el.x + el.width && p.y >= el.y && p.y <= el.y + el.height
     },
-    handles: el => el.circle ? [{ id: "radius", x: el.x + el.radius, y: el.y }] : levelElements.rectHandles(el),
+    handles: el => el.isCircle ? [{ id: "radius", x: el.x + el.radius, y: el.y }] : levelElements.rectHandles(el),
     dragHandle(el, id, point, min) {
         if (id === "radius") return el.radius = Math.max(1, Math.round(Math.hypot(point.x - el.x, point.y - el.y)))
         const box = { x: el.x, y: el.y, width: el.width, height: el.height }
         levelElements.dragHandle(box, id, point, min) //a plain box, like any rect
         Object.assign(el, box)
     },
-    summary: el => el.circle ? `zone(${levelElements.args(el.x, el.y, el.radius)})` : `zone(${levelElements.args(el.x, el.y, el.width, el.height)})`,
+    summary: el => el.isCircle ? `zone(${levelElements.args(el.x, el.y, el.radius)})` : `zone(${levelElements.args(el.x, el.y, el.width, el.height)})`,
     overlay(el) {
         ctx.fillStyle = "rgba(255,80,80,0.06)"
-        if (el.circle) {
+        if (el.isCircle) {
             ctx.beginPath()
             ctx.arc(el.x, el.y, el.radius, 0, 2 * Math.PI)
             ctx.fill()
@@ -2146,19 +2229,19 @@ levelElements.define("zone", { //a trigger, a link source that's on while the pl
             ctx.fillRect(el.x, el.y, el.width, el.height)
             ctx.strokeRect(el.x, el.y, el.width, el.height)
         }
-        levelElements.drawLinks(el, el.circle ? el : { x: el.x + el.width / 2, y: el.y + el.height / 2 })
+        levelElements.drawLinks(el, el.isCircle ? el : { x: el.x + el.width / 2, y: el.y + el.height / 2 })
     },
     linkOn: (el, runtime) => runtime.zone ? runtime.zone.isOn : null,
     linkCode: (el, name) => ({ on: `${name}.isOn`, off: `!${name}.isOn` }),
     affectsText: el => levelElements.collision.toggle(el.affects, "map", false).split(" ").filter(name => ["player", "body", "bullet", "powerUp", "mob"].includes(name)).join(" "), //only names it knows, it's written into code
-    hasEffects: el => !!el.effects && (el.force !== 0 || el.drag > 0 || el.damage > 0 || el.energy !== 0) && !!levelElements.types.zone.affectsText(el),
+    hasEffects: el => !!el.isEffects && (el.force !== 0 || el.drag > 0 || el.damage > 0 || el.energy !== 0) && !!levelElements.types.zone.affectsText(el),
     zoomGoals(el, data) { //{ on, off }, a goal below the level's zoom range is the level's zoom
         const base = levelElements.baseZoom(data)
         const goal = value => Number.isFinite(value) && value >= 200 ? value : base
         return { base, on: goal(el.zoomOn), off: goal(el.zoomOff) }
     },
     hasZoom(el, data) { //both goals at the level's zoom don't zoom
-        if (!el.effects) return false
+        if (!el.isEffects) return false
         const { base, on, off } = levelElements.types.zone.zoomGoals(el, data)
         return on !== base || off !== base
     },
@@ -2184,8 +2267,8 @@ levelElements.define("zone", { //a trigger, a link source that's on while the pl
     build(el) {
         const who = levelElements.zoneWho[el.who] || levelElements.zoneWho.player
         const type = levelElements.types.zone
-        const zone = el.circle ? { isOn: false, x: el.x, y: el.y, radius: el.radius } : { isOn: false, min: { x: el.x, y: el.y }, max: { x: el.x + el.width, y: el.y + el.height } }
-        const check = el.circle ? () => who.list().some(body => Vector.magnitude(Vector.sub(body.position, zone)) < zone.radius) : () => Matter.Query.region(who.list(), zone).length > 0 //a circle has a body in once its center is
+        const zone = el.isCircle ? { isOn: false, x: el.x, y: el.y, radius: el.radius } : { isOn: false, min: { x: el.x, y: el.y }, max: { x: el.x + el.width, y: el.y + el.height } }
+        const check = el.isCircle ? () => who.list().some(body => Vector.magnitude(Vector.sub(body.position, zone)) < zone.radius) : () => Matter.Query.region(who.list(), zone).length > 0 //a circle has a body in once its center is
         const options = type.hasEffects(el) ? type.effectOptions(el) : null
         const effects = options && level.effectZone(zone, { ...options, angle: (options.angle ?? 90) * Math.PI / 180 })
         const zoom = type.hasZoom(el, levelData.data) && level.triggerZoom(type.zoomOptions(el, levelData.data))
@@ -2196,15 +2279,15 @@ levelElements.define("zone", { //a trigger, a link source that's on while the pl
                 if (zoom) zoom.do(zone.isOn && levelData.linkState(el) !== false) //like its effects, only while its link is on
                 if (!effects) return
                 effects.do(levelData.linkState(el) !== false) //a zone linked to a trigger only does its effects while that's on
-                if (el.visible) effects.draw()
+                if (el.isVisible) effects.draw()
             },
         }
     },
     code(el, name, context) {
         const who = levelElements.zoneWho[el.who] || levelElements.zoneWho.player
         const type = levelElements.types.zone
-        const check = el.circle ? `${name}.isOn = ${who.code}.some(body => Vector.magnitude(Vector.sub(body.position, ${name})) < ${name}.radius);` : `${name}.isOn = Matter.Query.region(${who.code}, ${name}).length > 0;`
-        const setup = [el.circle ? `const ${name} = { isOn: false, x: ${levelElements.args(el.x)}, y: ${levelElements.args(el.y)}, radius: ${levelElements.args(el.radius)} }; //trigger zone, a circle` : `const ${name} = { isOn: false, min: { x: ${levelElements.args(el.x)}, y: ${levelElements.args(el.y)} }, max: { x: ${levelElements.args(el.x + el.width)}, y: ${levelElements.args(el.y + el.height)} } }; //trigger zone`]
+        const check = el.isCircle ? `${name}.isOn = ${who.code}.some(body => Vector.magnitude(Vector.sub(body.position, ${name})) < ${name}.radius);` : `${name}.isOn = Matter.Query.region(${who.code}, ${name}).length > 0;`
+        const setup = [el.isCircle ? `const ${name} = { isOn: false, x: ${levelElements.args(el.x)}, y: ${levelElements.args(el.y)}, radius: ${levelElements.args(el.radius)} }; //trigger zone, a circle` : `const ${name} = { isOn: false, min: { x: ${levelElements.args(el.x)}, y: ${levelElements.args(el.y)} }, max: { x: ${levelElements.args(el.x + el.width)}, y: ${levelElements.args(el.y + el.height)} } }; //trigger zone`]
         const custom = [el.on === "stays on" ? `if (!${name}.isOn) ${check} //stays on once it's been entered` : check]
         if (type.hasEffects(el)) {
             const options = type.effectOptions(el)
@@ -2212,7 +2295,7 @@ levelElements.define("zone", { //a trigger, a link source that's on while the pl
             setup.push(`const ${name}Effects = level.effectZone(${name}${fields.length ? `, { ${fields.join(", ")} }` : ""});`)
             const link = (el.link || el.orLink) && context && context.link(el)
             custom.push(`${name}Effects.do(${link ? link.on : ""});`)
-            if (el.visible) custom.push(`${name}Effects.draw();`)
+            if (el.isVisible) custom.push(`${name}Effects.draw();`)
         }
         if (type.hasZoom(el, context && context.data)) {
             const fields = Object.entries(type.zoomOptions(el, context && context.data)).map(([key, value]) => `${key}: ${levelElements.args(value)}`)
@@ -2463,7 +2546,7 @@ levelElements.define("door", {
     group: "element",
     isLinkable: true,
     handlesLink: true, //opens instead of only running while it's on
-    defaults: () => ({ x: 0, y: -400, width: 25, height: 400, distance: 355, speed: 1.5, link: null, orLink: null, runs: "on", startsOn: true }),
+    defaults: () => ({ x: 0, y: -400, width: 25, height: 400, distance: 355, speed: 1.5, link: null, orLink: null, runs: "on", isStartsOn: true }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("distance", { isGrid: true, min: 0 }), //how far up it slides
@@ -2534,7 +2617,7 @@ levelElements.linkable = (name, canToggle = true) => { //a link prop, so a butto
     const type = levelElements.types[name]
     const defaults = type.defaults
     type.isLinkable = true
-    type.defaults = () => ({ ...defaults(), link: null, orLink: null, runs: canToggle ? "on" : "while on", ...(canToggle ? { startsOn: true } : {}) })
+    type.defaults = () => ({ ...defaults(), link: null, orLink: null, runs: canToggle ? "on" : "while on", ...(canToggle ? { isStartsOn: true } : {}) })
     type.props.push(levelElements.prop.ref("link", levelElements.linkSources), levelElements.orLinkProp(), levelElements.runsProp(canToggle), ...(canToggle ? [levelElements.startsOnProp()] : []))
 }
 for (const name of ["boost", "mover", "transport", "elevator", "train", "laser", "buzzsaw", "wind", "slime", "heat", "fizzler", "spinner", "gravityZone", "dispenser"]) levelElements.linkable(name)
@@ -2778,25 +2861,25 @@ levelElements.define("path", { //lines and shapes of any outline, drawn behind o
     isVertexEditable: true,
     hasCurves: true, //vertex editing shows handles, double click a vertex to curve it or make it a corner
     addCommand: "drawPath", //its add button draws instead of adding one
-    defaults: () => ({ x: 0, y: -300, vertices: [[-200, 0], [200, 0]], handles: [], closed: false, fill: "none", stroke: "rgba(0,0,0,0.25)", lineWidth: 10, layer: "under player" }), //handles: see levelElements.pathSegments()
+    defaults: () => ({ x: 0, y: -300, vertices: [[-200, 0], [200, 0]], handles: [], isClosed: false, fill: "none", stroke: "rgba(0,0,0,0.25)", lineWidth: 10, layer: "under player" }), //handles: see levelElements.pathSegments()
     styles: { //what a newly drawn path looks like
         closed: { fill: "rgba(0,0,0,0.1)", stroke: "none" },
         open: { fill: "none", stroke: "rgba(0,0,0,0.25)" },
     },
     props: [
         ...levelElements.position(),
-        levelElements.prop.bool("closed"),
+        levelElements.prop.bool("isClosed"),
         levelElements.prop.color("fill"), //"none" for no fill
         levelElements.prop.color("stroke"), //"none" for no line
         levelElements.prop.number("lineWidth", { step: 1, min: 0 }),
         levelElements.prop.select("layer", levelElements.layers),
     ],
-    isOpen: el => !el.closed,
+    isOpen: el => !el.isClosed,
     contains(el, p) { //inside a filled path, or near its line
         const points = levelElements.pathOutline(el)
-        if (el.closed && !levelElements.isNoColor(el.fill) && levelElements.isInside(points, p)) return true
+        if (el.isClosed && !levelElements.isNoColor(el.fill) && levelElements.isInside(points, p)) return true
         const reach = Math.max(8, el.lineWidth / 2 + 4)
-        const count = el.closed ? points.length : points.length - 1
+        const count = el.isClosed ? points.length : points.length - 1
         for (let i = 0; i < count; i++) {
             const a = points[i]
             const b = points[(i + 1) % points.length]
@@ -2808,7 +2891,7 @@ levelElements.define("path", { //lines and shapes of any outline, drawn behind o
         return false
     },
     checkPoints(points, el) { //any outline works, it's only drawn
-        const min = el && el.closed ? 3 : 2
+        const min = el && el.isClosed ? 3 : 2
         if (points.length < min) return `needs at least ${min} vertices`
         if (points.length > 200) return "can't have more than 200 vertices"
         if (!points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) return "vertices need numbers"
@@ -2846,8 +2929,8 @@ levelElements.define("path", { //lines and shapes of any outline, drawn behind o
                 if (s.isCurve) ctx.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.b.x, s.b.y)
                 else ctx.lineTo(s.b.x, s.b.y)
             }
-            if (el.closed) ctx.closePath()
-            if (el.closed && !levelElements.isNoColor(el.fill)) {
+            if (el.isClosed) ctx.closePath()
+            if (el.isClosed && !levelElements.isNoColor(el.fill)) {
                 ctx.fillStyle = el.fill
                 ctx.fill()
             }
@@ -2863,10 +2946,10 @@ levelElements.define("path", { //lines and shapes of any outline, drawn behind o
         const a = levelElements.args
         const start = levelElements.points(el)[0]
         const segments = levelElements.pathSegments(el)
-        if (el.closed && !segments[segments.length - 1].isCurve) segments.pop() //closePath draws the last straight line
+        if (el.isClosed && !segments[segments.length - 1].isCurve) segments.pop() //closePath draws the last straight line
         const lines = ["ctx.beginPath();", `ctx.moveTo(${a(start.x, start.y)});`, ...segments.map(s => s.isCurve ? `ctx.bezierCurveTo(${a(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.b.x, s.b.y)});` : `ctx.lineTo(${a(s.b.x, s.b.y)});`)]
-        if (el.closed) lines.push("ctx.closePath();")
-        if (el.closed && !levelElements.isNoColor(el.fill)) lines.push(`ctx.fillStyle = ${levelElements.args(el.fill)};`, "ctx.fill();")
+        if (el.isClosed) lines.push("ctx.closePath();")
+        if (el.isClosed && !levelElements.isNoColor(el.fill)) lines.push(`ctx.fillStyle = ${levelElements.args(el.fill)};`, "ctx.fill();")
         if (!levelElements.isNoColor(el.stroke) && el.lineWidth > 0) lines.push(`ctx.strokeStyle = ${levelElements.args(el.stroke)};`, `ctx.lineWidth = ${levelElements.args(el.lineWidth)};`, "ctx.stroke();")
         return levelElements.isOver(el) ? { top: lines } : { custom: lines }
     },
@@ -2927,7 +3010,7 @@ levelElements.decorations = { //level.decoration() as elements in the add menu's
             { key: "droop", value: 0.2, prop: { step: 0.05, min: 0, tip: "how much less each wire after the first sags, 0 is all the same" } },
             { key: "sway", value: 3, prop: { step: 1, min: 0, tip: "how much they swing, 0 hangs still" } },
             { key: "tilt", value: 0, prop: { step: 25, tip: "how much lower the right end is, negative is higher" } },
-            { key: "clamps", value: false, prop: { tip: "a bracket holding each end" } },
+            { key: "isClamps", value: false, prop: { tip: "a bracket holding each end" } },
         ],
     },
     fan: { label: "fan", tip: "a spinning fan, it doesn't push anything, add wind for that", width: 150, height: 150, color: "rgba(0,0,0,0.16)", isAnimated: true },
@@ -3160,7 +3243,7 @@ levelElements.define("constraint", {
     tip: "a Matter.js constraint from a point in the level to a block or buzzsaw, pick another block or buzzsaw as its anchor to tie two together, like a chain or a pendulum",
     group: "constraint",
     rebuildWithRefs: true, //its bodies are new after they're rebuilt
-    defaults: () => ({ x: 0, y: -300, anchor: null, body: null, bx: 0, by: 0, stiffness: 1, damping: 0, length: 200, visible: true, color: "rgba(0,0,0,0.2)", lineWidth: 2 }),
+    defaults: () => ({ x: 0, y: -300, anchor: null, body: null, bx: 0, by: 0, stiffness: 1, damping: 0, length: 200, isVisible: true, color: "rgba(0,0,0,0.2)", lineWidth: 2 }),
     props: [
         ...levelElements.position(), //pointA, in the level, on the anchor body if it has one
         levelElements.prop.ref("anchor", ["block", "buzzsaw"], {
@@ -3184,9 +3267,9 @@ levelElements.define("constraint", {
         levelElements.prop.number("stiffness", { step: 0.05, min: 0 }), //1 is a rod, small is a spring
         levelElements.prop.number("damping", { step: 0.05, min: 0 }),
         levelElements.prop.number("length", { isGrid: true, min: 0 }),
-        levelElements.prop.bool("visible"),
-        levelElements.prop.color("color", { isShown: el => el.visible !== false }),
-        levelElements.prop.number("lineWidth", { step: 0.5, min: 0.5, isShown: el => el.visible !== false }),
+        levelElements.prop.bool("isVisible"),
+        levelElements.prop.color("color", { isShown: el => el.isVisible !== false }),
+        levelElements.prop.number("lineWidth", { step: 0.5, min: 0.5, isShown: el => el.isVisible !== false }),
     ],
     bounds: el => ({ x: el.x - 12, y: el.y - 12, width: 24, height: 24 }),
     contains(el, p) { //its point, or near the line to the block
@@ -3229,7 +3312,7 @@ levelElements.define("constraint", {
         ctx.fill()
         ctx.stroke()
         if (!end) return
-        if (el.visible === false) ctx.setLineDash([6, 6])
+        if (el.isVisible === false) ctx.setLineDash([6, 6])
         ctx.beginPath()
         ctx.moveTo(start.x, start.y)
         ctx.lineTo(end.x, end.y)
@@ -3253,7 +3336,7 @@ levelElements.define("constraint", {
         if (el.anchor && !anchor) throw levelElements.unfinished("its anchor is missing")
         const c = cons[cons.length] = Constraint.create({ ...(anchor ? { bodyA: anchor } : {}), pointA: levelElements.types.constraint.pointA(el, levelData.data), bodyB: who, pointB: { x: el.bx, y: el.by }, stiffness: el.stiffness, damping: el.damping, length: el.length })
         Composite.add(engine.world, c)
-        if (el.visible === false || levelElements.isNoColor(el.color) || !(el.lineWidth > 0)) return
+        if (el.isVisible === false || levelElements.isNoColor(el.color) || !(el.lineWidth > 0)) return
         const drawColor = el.color || "rgba(0,0,0,0.2)"
         const lineWidth = el.lineWidth
         const hasBody = b => body.includes(b) || composite.includes(b)
@@ -3284,7 +3367,7 @@ levelElements.define("constraint", {
         const anchorExpr = anchorName && (anchorEl && anchorEl.type === "buzzsaw" ? `${anchorName}.body` : anchorName)
         const a = levelElements.args
         const point = levelElements.types.constraint.pointA(el, data)
-        const isDrawn = el.visible !== false && !levelElements.isNoColor(el.color) && el.lineWidth > 0
+        const isDrawn = el.isVisible !== false && !levelElements.isNoColor(el.color) && el.lineWidth > 0
         const setup = [
             `${isDrawn ? `const ${name} = ` : ""}cons[cons.length] = Constraint.create({ ${anchorExpr ? `bodyA: ${anchorExpr}, ` : ""}pointA: { x: ${a(point.x)}, y: ${a(point.y)} }, bodyB: ${bodyExpr}, pointB: { x: ${a(el.bx)}, y: ${a(el.by)} }, stiffness: ${a(el.stiffness)}, damping: ${a(el.damping)}, length: ${a(el.length)} });`,
             `Composite.add(engine.world, ${isDrawn ? name : "cons[cons.length - 1]"});`,
@@ -3323,23 +3406,23 @@ levelElements.define("mobSpot", { //a place a random mob might spawn, spawn.rand
     group: "mob",
     label: "mob", //its add button, the data and export still call it a spot
     levelProps: ["mobVeto"], //the level's mob veto shows in its inspector too, it's for every spot
-    defaults: () => ({ x: 0, y: -300, small: false }),
-    props: [...levelElements.position(), levelElements.prop.bool("small")], //small spots get a few small mobs instead of one
-    radius: el => el.small ? 25 : 45, //about the size of the mobs it spawns
+    defaults: () => ({ x: 0, y: -300, isSmall: false }),
+    props: [...levelElements.position(), levelElements.prop.bool("isSmall")], //small spots get a few small mobs instead of one
+    radius: el => el.isSmall ? 25 : 45, //about the size of the mobs it spawns
     bounds(el) { const r = this.radius(el); return { x: el.x - r, y: el.y - r, width: 2 * r, height: 2 * r } },
     contains(el, p) { return Math.hypot(p.x - el.x, p.y - el.y) < this.radius(el) },
-    overlay(el) { levelElements.marker(el, this.radius(el), "rgba(255,80,80,0.2)", el.small ? "s" : "mob", 22) },
+    overlay(el) { levelElements.marker(el, this.radius(el), "rgba(255,80,80,0.2)", el.isSmall ? "s" : "mob", 22) },
     build(el, options) {
-        if (options.isSpawning) spawn.randomMobPositions.push({ x: el.x, y: el.y, isSmall: el.small }) //levelData.play() calls spawn.randomMobFromArray() after
+        if (options.isSpawning) spawn.randomMobPositions.push({ x: el.x, y: el.y, isSmall: el.isSmall }) //levelData.play() calls spawn.randomMobFromArray() after
     },
-    spawnLinked: el => spawn.randomMobAt(el.x, el.y, el.small, levelData.data.mobVeto), //linked, it isn't in the list and always spawns
+    spawnLinked: el => spawn.randomMobAt(el.x, el.y, el.isSmall, levelData.data.mobVeto), //linked, it isn't in the list and always spawns
     code(el, name, context) { //only linked ones, see levelData.isTogether()
         const veto = context ? context.data.mobVeto : []
-        return { setup: [`spawn.randomMobAt(${levelElements.args(el.x, el.y)}${el.small || veto.length ? `, ${!!el.small}` : ""}${veto.length ? `, ${levelElements.namesCode(veto)}` : ""});`] }
+        return { setup: [`spawn.randomMobAt(${levelElements.args(el.x, el.y)}${el.isSmall || veto.length ? `, ${!!el.isSmall}` : ""}${veto.length ? `, ${levelElements.namesCode(veto)}` : ""});`] }
     },
     codeAll: (elements, data) => [ //every spot goes in one list, the level's mobVeto goes with them
         "spawn.randomMobPositions = [",
-        ...elements.map(el => `    [${levelElements.args(el.x, el.y)}${el.small ? ", true" : ""}],`),
+        ...elements.map(el => `    [${levelElements.args(el.x, el.y)}${el.isSmall ? ", true" : ""}],`),
         "].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));",
         `spawn.randomMobFromArray(${data.mobVeto.length ? levelElements.namesCode(data.mobVeto) : ""})`,
     ],
@@ -3623,7 +3706,7 @@ levelElements.tips = {
     y: "top edge, or the middle for points and shapes with vertices, in game units, y goes down",
     width: "game units, the player is about 50 wide",
     height: "game units, a jump is about 390 high",
-    bump: "a small step under the door, older levels have one",
+    isBump: "a small step under the door, older levels have one",
     surface: "how it feels to walk on, slippery is ice, sticky is mud, also sets friction for blocks",
     friction: "how much things slide on it while moving, 0 is ice, 1 is very grippy",
     frictionStatic: "how hard it is to start sliding, Matter's default is 0.5",
@@ -3633,15 +3716,15 @@ levelElements.tips = {
     link: "the button, zone, logic, or other trigger that turns it on and off",
     orLink: "a second control, it's on while either one is",
     runs: "on runs it while its link is on, off runs it while its link is off, toggle flips it on and off each time its link turns on",
-    startsOn: "with toggle, whether it starts on when the level loads",
+    isStartsOn: "with toggle, whether it starts on when the level loads",
     delay: "cycles it waits to follow its link, 60 is a second, it turns on that long after its link does and off that long after",
     density: "mass per area, 0.001 is a normal block, more is heavier and harder to push",
     mass: "density times area, change either one",
     velocityX: "how fast it's moving right when the level starts, negative is left, game units a frame",
     velocityY: "how fast it's moving down when the level starts, negative is up, game units a frame",
-    holdable: "when false, the field can't pick it up",
-    noSpin: "it slides but never turns",
-    immutable: "tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back",
+    isHoldable: "when false, the field can't pick it up",
+    isNoSpin: "it slides but never turns",
+    isImmutable: "tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back",
     chance: "probability it shows up each time the level loads, 0 to 1, 0.5 is half the time",
     angle: "degrees, counterclockwise, 0 points right and 90 points up",
     speed: "game units a frame, negative goes the other way",
@@ -3658,16 +3741,16 @@ levelElements.tips = {
     spin: "keeps turning around x, y, degrees a second, negative turns the other way, 0 doesn't",
     swing: "sways back and forth around x, y, this many degrees each way from where it points, 0 doesn't",
     swingTime: "frames for one swing there and back, 60 is a second",
-    tracking: "turns toward the player while it can see them, in range, not cloaked, nothing in the way, when it loses them it holds still, spin and swing are off",
+    isTracking: "turns toward the player while it can see them, in range, not cloaked, nothing in the way, when it loses them it holds still, spin and swing are off",
     trackSpeed: "how fast it turns toward the player, degrees a second",
     trackRange: "how far away it can see the player, game units, its line won't always reach that far",
     trackReach: "how far it can turn each way from where it points, degrees, 180 turns all the way around",
     reflections: "how many times it bounces off the map and blocks, each bounce reaches up to 5000, it stops on the player, 0 doesn't bounce, 20 at most",
-    trackReset: "when it can't see the player, or they're outside its reach, it turns back to where it points at the same speed, off holds still",
-    motion: "a motion sensor: a faint white beam, when the player crosses it, it flashes white for a second, then hurts like a laser for about 10 seconds",
+    isTrackReset: "when it can't see the player, or they're outside its reach, it turns back to where it points at the same speed, off holds still",
+    isMotionQuery: "a motion sensor: a faint white beam, when the player crosses it, it flashes white for a second, then hurts like a laser for about 10 seconds",
     who: "what turns it on by being inside: the player, a block, a mob, or any of them",
     on: "",
-    small: "a few small mobs instead of one",
+    isSmall: "a few small mobs instead of one",
     veto: "bosses it won't be, pick one to cross it out or bring it back, a vetoed boss's turn goes to the next one in its tier",
     mobVeto: "mobs the level's mob spots won't spawn, pick one to cross it out or bring it back, the level's other mob types spawn instead",
     log: "a message in the in-game console each time it turns on, text or html like <b>bold</b>, <br> for a new line, or <span class='color-var'>, no other tags or attributes, empty logs nothing",
@@ -3679,24 +3762,24 @@ levelElements.typeTips = {
     button: { on: "when its links are on: while pressed (down), while not (up), or for good once pressed (stays down)" },
     keyhole: { on: "on while the key is in, or for good once it's been in", color: "the key of this color fits" },
     key: { color: "fits the keyhole of this color" },
-    zone: { on: "on while something's inside, or for good once something has been", circle: "a circle around x, y instead of a box, something is inside once its center is", radius: "game units, from x, y" },
+    zone: { on: "on while something's inside, or for good once something has been", isCircle: "a circle around x, y instead of a box, something is inside once its center is", radius: "game units, from x, y" },
     boost: { launchHeight: "about how high it throws the player, game units" },
     transport: { distance: "how far it slides from its start, game units" },
-    buzzsaw: { radius: "how big it is, game units", move: "path follows a draw path, map edge traces the map's boundary, horizontal walks back and forth until it hits a vertical wall or edge", path: "the path it travels along, draw makes a new one and links it, pick links a draw path you've made, it goes back and forth, or around and around if it's closed, it starts at the closest spot to x, y, null stays put", reverse: "starts moving the other way", speed: "game units a cycle, 0 stays put", spin: "how fast it turns, radians a cycle, negative turns it the other way", look: "how it's drawn, it hurts the same in every look" },
-    train: { width: "game units, its middle rides on the path", height: "game units", path: "the path it rides along, draw makes a new one and links it, pick links a draw path you've made, it goes back and forth, or around and around if it's closed, it starts at the closest spot to x, y, null stays put", speed: "game units a cycle, 0 stays put", smoothStop: "slows down to turn around at an upper end of its path, off it turns hard and jolts the player" },
+    buzzsaw: { radius: "how big it is, game units", move: "path follows a draw path, map edge traces the map's boundary, horizontal walks back and forth until it hits a vertical wall or edge", path: "the path it travels along, draw makes a new one and links it, pick links a draw path you've made, it goes back and forth, or around and around if it's closed, it starts at the closest spot to x, y, null stays put", isReverse: "starts moving the other way", speed: "game units a cycle, 0 stays put", spin: "how fast it turns, radians a cycle, negative turns it the other way", look: "how it's drawn, it hurts the same in every look" },
+    train: { width: "game units, its middle rides on the path", height: "game units", path: "the path it rides along, draw makes a new one and links it, pick links a draw path you've made, it goes back and forth, or around and around if it's closed, it starts at the closest spot to x, y, null stays put", speed: "game units a cycle, 0 stays put", isSmoothStop: "slows down to turn around at an upper end of its path, off it turns hard and jolts the player" },
     door: { distance: "how far up it slides to open, game units", speed: "how fast it opens and closes" },
     fizzler: { rayWidth: "how wide the line that deletes blocks is, game units, 25 is the usual" },
-    elevator: { travel: "how far up it goes, game units", force: "how hard it pushes up, more is faster", downSpeed: "about how fast it comes back down, game units each frame", smoothStop: "slows down to stop at the top, off it stops hard and flings the player up", onTouch: "only moves while the player stands on it" },
-    vanish: { vertical: "shrinks sideways instead of down" },
+    elevator: { travel: "how far up it goes, game units", force: "how hard it pushes up, more is faster", downSpeed: "about how fast it comes back down, game units each frame", isSmoothStop: "slows down to stop at the top, off it stops hard and flings the player up", isOnTouch: "only moves while the player stands on it" },
+    vanish: { isVertical: "shrinks sideways instead of down" },
     spinner: { spin: "how fast it's turning when the level starts, radians a frame", motor: "keeps it turning, negative turns the other way, its link turns the motor on and off", frictionAir: "slows its turning too, so a motor tops out sooner" },
-    wind: { vx: "push to the right a frame, negative pushes left", vy: "push down a frame, negative pushes up", float: "cancels gravity inside it" },
-    chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", attached: "pins the far end too, when false it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles, lowers automatically for longer chains so they stay stable" },
+    wind: { vx: "push to the right a frame, negative pushes left", vy: "push down a frame, negative pushes up", isFloat: "cancels gravity inside it" },
+    chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", isAttached: "pins the far end too, when false it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles, lowers automatically for longer chains so they stay stable" },
     slime: { rise: "how fast it fills, game units a frame, 0 is always full, linked it drains while off" },
     heat: { damage: "how much it hurts while burning, refinery and furnace use 0.0006", burn: "frames it burns, 60 is a second, 0 burns for good once it starts", cool: "frames it's cool before it glows again, the warning is the end of it", warning: "frames it glows red before it burns", start: "frames until it first burns, stagger zones with it so they take turns", linked: "burns while on: its link lets it glow and burn, off it cools, cools while on: it's cool while its link is on and for cool frames after, like refinery's buttons" },
-    toggle: { isOn: "how it starts", staysOn: "once it's on it can't be flipped back" },
+    toggle: { isOn: "how it starts", isStaysOn: "once it's on it can't be flipped back" },
     logic: { onTime: "frames it's on, 60 is a second", offTime: "frames it's off, 60 is a second", offset: "frames to shift it, so timers can take turns" },
     portal: { angle: "which way end A faces, degrees, 0 is right, 90 up", angle2: "which way end B faces, degrees", exit: "how things come out: keep their momentum, straight out, or launched" },
-    path: { closed: "joins the last point to the first and fills it" },
+    path: { isClosed: "joins the last point to the first and fills it" },
     text: { text: "letters, numbers, and . , ! ? : ' - + = / ( ) %", size: "how tall the letters are, 40 is the font's own size", align: "which side of x the text is on" },
     circle: { radius: "game units" },
     ellipse: { radiusX: "half its width before turning, game units", radiusY: "half its height before turning, game units" },
@@ -3709,7 +3792,7 @@ levelElements.typeTips = {
         stiffness: "1 is a rigid rod, small numbers are a soft spring",
         damping: "0 bounces freely, more settles down faster",
         length: "its resting length, game units",
-        visible: "draws a line for the constraint in game, off hides it while playing",
+        isVisible: "draws a line for the constraint in game, off hides it while playing",
     },
     powerUp: { name: "which power up", count: "how many" },
     debris: { count: "how many little blocks, about 15% are heal or ammo" },
@@ -3743,12 +3826,12 @@ levelElements.level = {
         levelElements.prop.color("blockColor"),
         levelElements.prop.number("gravity", { step: 0.1, min: 0.1 }), //times normal gravity, for the player, blocks, and power ups, mobs have their own
         levelElements.prop.select("fall", ["spawn", "sky"]), //falling off the bottom sends the player back to the spawn, or keeps them falling from the sky above it
-        levelElements.prop.bool("lineOfSight", { label: "line of sight", tip: "only what the player can see is drawn, like subway, it shows in quick test and full test, not while editing" }),
+        levelElements.prop.bool("isLineOfSight", { tip: "only what the player can see is drawn, like subway, it shows in quick test and full test, not while editing" }),
         levelElements.prop.number("constraintTextX", { isGrid: true }), //where the run's constraint shows, from the spawn, level.announceText()
         levelElements.prop.number("constraintTextY", { isGrid: true }),
         levelElements.prop.veto("mobVeto", levelElements.vetoTiers.mob, "mob", { isShown: data => data.elements.some(el => el.type === "mobSpot") }), //each mob spot shows it too
     ],
-    defaults: () => ({ zoom: 2000, background: "#dcdcde", mapColor: "#444", blockColor: "rgba(140,140,140,0.85)", gravity: 1, fall: "spawn", lineOfSight: false, constraintTextX: 0, constraintTextY: 75, mobVeto: [] }), //what written levels use most, and the level properties default button
+    defaults: () => ({ zoom: 2000, background: "#dcdcde", mapColor: "#444", blockColor: "rgba(140,140,140,0.85)", gravity: 1, fall: "spawn", isLineOfSight: false, constraintTextX: 0, constraintTextY: 75, mobVeto: [] }), //what written levels use most, and the level properties default button
 }
 
 //*********************************************************************
@@ -3801,7 +3884,7 @@ for (const name of Object.keys(levelElements.types)) {
     if (levelElements.linkSources.includes(name) || !type.props.some(prop => prop.key === "link")) continue
     const defaults = type.defaults
     type.defaults = () => ({ ...defaults(), delay: 0 })
-    const after = Math.max(...["link", "orLink", "runs", "on", "startsOn"].map(key => type.props.findIndex(prop => prop.key === key)))
+    const after = Math.max(...["link", "orLink", "runs", "on", "isStartsOn"].map(key => type.props.findIndex(prop => prop.key === key)))
     type.props.splice(after + 1, 0, levelElements.prop.number("delay", { step: 10, min: 0, isShown: el => !!(el.link || el.orLink) }))
 }
 

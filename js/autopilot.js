@@ -102,7 +102,9 @@ Object.assign(autopilot, { //autopilot starts as the stand in from js/autopilot-
         const footSensor = 7 * (player.scale || 1)
         for (const z of zones) {
             const b = z.bounds
-            if (b.radius !== undefined) {
+            if (b.containsPlayerCenter) {
+                if (!b.containsPlayerCenter(x, feet - 73 * (player.scale || 1))) continue
+            } else if (b.radius !== undefined) {
                 if ((x - b.x) ** 2 + (feet - 73 * (player.scale || 1) - b.y) ** 2 > b.radius ** 2) continue
             } else if (x + size.halfWidth + Math.max(0, vx) < b.min.x || x - size.halfWidth + Math.min(0, vx) > b.max.x ||
                 feet + footSensor + Math.max(0, vy) < b.min.y || feet - size.height + Math.min(0, vy) > b.max.y) continue
@@ -253,6 +255,10 @@ Object.assign(autopilot, { //autopilot starts as the stand in from js/autopilot-
             }
         },
         gravityZone(zone) {
+            if (zone.standAngle) { //it pulls another way, the autopilot only knows how to walk upright, but jumps near it bend the right way
+                autopilot.observeJumpZone(zone, "do", { kind: "effect", bounds: zone, ax: -Math.sin(zone.standAngle) * zone.gravity, ay: Math.cos(zone.standAngle) * zone.gravity - 1, keep: 1 })
+                return
+            }
             autopilot.observeJumpZone(zone, "do", { kind: "gravity", bounds: zone })
         },
         effectZone(zone, [bounds, { force = 0, angle = Math.PI / 2, drag = 0, who = "player body mob bullet powerUp" } = {}]) {

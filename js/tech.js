@@ -311,7 +311,7 @@ const tech = {
         if (powerUps.boost.endCycle > simulation.cycle) dmg *= 1 + powerUps.boost.damage
         if (m.coupling && (m.fieldMode === 0 || m.fieldMode === 5)) dmg *= 1 + m.coupling * (m.fieldMode === 0 ? 0.01 : 0.02)
         if (tech.isVerlet) dmg *= 3
-        if (tech.isScaleInvariance && player.scale > 1) dmg *= tech.isBijection ? 6 : 3
+        if (tech.isScaleInvariance && player.scale > m.skin.baseScale()) dmg *= tech.isBijection ? 6 : 3
         if (tech.isTechDebt) dmg *= tech.totalCount > 20 ? Math.pow(0.85, tech.totalCount - 20) : 4 - 0.15 * tech.totalCount
         if (tech.isAnthropicDamage && tech.isDeathAvoidedThisLevel) dmg *= 2.71828
         if (tech.isDupDamage) dmg *= 1 + Math.min(1, tech.duplicationChance())
@@ -416,15 +416,19 @@ const tech = {
             }
         }
     },
+    isPauseMenu() {
+        return simulation.paused && !simulation.isChoosing && !build.isExperimentSelection
+    },
     inputHTML: {
         tunableLaser(value) {
             const entry = tech.tech.find(item => item.name === "acousto-optic modulator");
-            if (!entry.count || !simulation.paused || simulation.isChoosing || (value !== "none" && !entry.modes.includes(value))) return;
+            if (!entry.count || !tech.isPauseMenu() || (value !== "none" && !entry.modes.includes(value))) return;
             entry.setMode(value);
             build.generatePauseRight();
             build.generatePauseLeft();
         },
         rifling(el) {
+            if (!tech.isPauseMenu()) return
             const val = Number(el.value);
             tech.rifling = val;
             tech.riflingSpread = val > 1 ? Math.pow(val, 1.4) : Math.pow(val, 3.5)
@@ -436,6 +440,7 @@ const tech = {
             if (label2) label2.innerHTML = tech.riflingSpread.toFixed(2); //Math.sqrt(val)
         },
         preserve(el) {
+            if (!tech.isPauseMenu()) return
             if (tech.preserveHeal > 0) {
                 tech.preserveHeal--
                 powerUps.spawn(m.pos.x + 100 * (Math.random() - 0.5), m.pos.y + 100 * (Math.random() - 0.5), "heal");
@@ -446,6 +451,7 @@ const tech = {
             }
         },
         reserve(el) {
+            if (!tech.isPauseMenu()) return
             if (tech.reserveAmmo > 0) {
                 tech.reserveAmmo--
                 powerUps.spawn(m.pos.x + 100 * (Math.random() - 0.5), m.pos.y + 100 * (Math.random() - 0.5), "ammo");
@@ -456,6 +462,7 @@ const tech = {
             }
         },
         inverse(el) {
+            if (!tech.isPauseMenu()) return
             const val = Number(el.value);
 
             tech.inverseFireRate = val;
@@ -477,6 +484,7 @@ const tech = {
             if (ammoLabel) ammoLabel.innerHTML = (1 / val).toFixed(2);
         },
         proportionality(el) {
+            if (!tech.isPauseMenu()) return
             const val = Number(el.value);
             tech.proportionality = val;
 
@@ -493,12 +501,14 @@ const tech = {
             }
         },
         fieldTheory(value) {
+            if (!tech.isPauseMenu()) return
             const energy = m.energy //save current energy
             m.setField(Number(value))
             m.energy = energy //return to current energy
             build.generatePauseLeft() //makes the left side of the pause menu refresh
         },
         shotgunShell(value) {
+            if (!tech.isPauseMenu()) return
             //remove current shotgun tech
             if (tech.isNeedles) tech.removeTech("needle gun", false)
             if (tech.isRivets) tech.removeTech("rivet gun", false)
@@ -517,6 +527,7 @@ const tech = {
             build.generatePauseLeft()
         },
         prototypes(value) {
+            if (!tech.isPauseMenu()) return
             //remove current bot upgrade tech
             if (tech.isNailBotUpgrade) tech.removeTech("nail-bot upgrade", false)
             if (tech.isFoamBotUpgrade) tech.removeTech("foam-bot upgrade", false)
@@ -540,25 +551,27 @@ const tech = {
             build.generatePauseRight()
         },
         nanoparticles(value) {
+            if (!tech.isPauseMenu()) return
             tech.nanoparticles = Number(value)
         },
         harpoonMode(value) { //alternator or railgun, the drop down on the harpoon in the pause menu
-            if (b.guns[9].modes().length < 2 || !simulation.paused || simulation.isChoosing) return
+            if (b.guns[9].modes().length < 2 || !tech.isPauseMenu()) return
             b.guns[9].setMode(value)
             build.generatePauseLeft()
         },
         zeitgeist(value) {
+            if (!tech.isPauseMenu()) return
             tech.zeitgeistRemoveName = value
         },
         nonDemolition(value) {
             const entry = tech.tech.find(item => item.name === "localization");
-            if (!entry.count || !simulation.paused || simulation.isChoosing || !["field", "gun", "tech"].includes(value)) return;
+            if (!entry.count || !tech.isPauseMenu() || !["field", "gun", "tech"].includes(value)) return;
             tech.nonDemolition = value
             build.generatePauseRight()
         },
         optimization(value) {
             const entry = tech.tech.find(item => item.name === "optimization");
-            if (!entry || !entry.count || !simulation.paused || simulation.isChoosing) return;
+            if (!entry || !entry.count || !tech.isPauseMenu()) return;
             const oldSkin = tech.tech.find(item => item.isSkin && item.count > 0)
             const newSkin = tech.tech.find(item => item.isSkin && !item.isJunk && item.name === value)
             if ((oldSkin && oldSkin === newSkin) || (!newSkin && value !== "none")) return;
@@ -680,7 +693,7 @@ const tech = {
         name: "shape-memory",
         descriptionFunction() {
             //<em style ='float: right;'>(currently ${m.ledgeCoyote === 0 ? "<strong>not</strong>" : ""} wall grabbing)</em>
-            return `generate <strong>40</strong> <strong class='energy' data-help='energy'>energy</strong> per second<br>while <strong>wall grabbing</strong> with <strong>nitinol</strong>`
+            return `generate <strong>60</strong> <strong class='energy' data-help='energy'>energy</strong> per second<br>while <strong>wall grabbing</strong> with <strong>nitinol</strong> or <strong>adhesion</strong>`
         },
         maxCount: 3,
         count: 0,
@@ -688,9 +701,9 @@ const tech = {
         frequencyDefault: 3,
         isSkinUpgrade: true,
         allowed() {
-            return tech.isNitinol
+            return tech.isNitinol || tech.isAdhesion
         },
-        requires: "nitinol",
+        requires: "nitinol or adhesion",
         effect() {
             tech.grabEnergyCount++
         },
@@ -702,7 +715,7 @@ const tech = {
         name: "pseudoelasticity",
         descriptionFunction() {
             //<br><em style ='float: right;'>(currently ${m.ledgeCoyote === 0 ? "<strong>not</strong>" : ""} wall grabbing)</em>
-            return `<strong>4x</strong> <span class='color-fire-rate' data-help='fire-rate'>fire rate</span> while <strong>wall grabbing</strong> with <strong>nitinol</strong>`
+            return `<strong>5x</strong> <span class='color-fire-rate' data-help='fire-rate'>fire rate</span> while <strong>wall grabbing</strong><br>with <strong>nitinol</strong> or <strong>adhesion</strong>`
         },
         maxCount: 1,
         count: 0,
@@ -710,9 +723,9 @@ const tech = {
         frequencyDefault: 3,
         isSkinUpgrade: true,
         allowed() {
-            return tech.isNitinol
+            return tech.isNitinol || tech.isAdhesion
         },
-        requires: "nitinol",
+        requires: "nitinol or adhesion",
         effect() {
             tech.isGrabFireRate = true
             b.setFireCD();
@@ -720,6 +733,58 @@ const tech = {
         remove() {
             tech.isGrabFireRate = false
             if (this.count) b.setFireCD();
+        }
+    },
+    {
+        name: "adhesion",
+        description: `press <strong>down</strong> to toggle <strong>wall walking</strong> <em style="float: right;">instant braking</em><br><strong>0.6x</strong> <strong>size</strong>, <strong>1.4x</strong> <strong class="color-speed" data-help="movement">movement</strong> <em style="float: right;">less knockback</em>`,
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        isSkin: true,
+        allowed(isReplacingSkin = false) {
+            return (isReplacingSkin || !m.isAltSkin) && !m.isShipMode
+        },
+        requires: "not skinned, ship mode",
+        effect() {
+            tech.isAdhesion = true
+            m.skin.adhesion()
+            m.skin.updateScale()
+        },
+        remove() {
+            tech.isAdhesion = false
+            if (this.count) {
+                tech.triboCharge = 0
+                simulation.removeEphemera("adhesion", true)
+                if (m.standSource?.name === "adhesion") m.standSource = null
+                m.isSticky = false
+                m.resetSkin();
+                m.skin.updateScale()
+            }
+        }
+    },
+    {
+        name: "triboelectric effect",
+        descriptionFunction() {
+            return `walking on <strong>walls</strong> and <strong>ceilings</strong> builds <strong>charge</strong><br><strong>jump</strong> to <strong class='color-d' data-help='damage'>damage</strong> nearby mobs<em style="float: right;">(${Math.floor(100 * (tech.triboCharge || 0))}%)</em>`
+        },
+        maxCount: 1,
+        count: 0,
+        frequency: 3,
+        frequencyDefault: 3,
+        isSkinUpgrade: true,
+        allowed() {
+            return tech.isAdhesion
+        },
+        requires: "adhesion",
+        effect() {
+            tech.isTriboelectric = true
+            tech.triboCharge = 0
+        },
+        remove() {
+            tech.isTriboelectric = false
+            tech.triboCharge = 0
         }
     },
     {
@@ -1195,7 +1260,7 @@ const tech = {
         name: "optimization",
         descriptionFunction() {
             let menu = ''
-            if (this.count > 0 && !this.isLost && !build.isExperimentSelection) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 const current = tech.tech.find(item => item.isSkin && item.count > 0)
                 const skins = tech.tech.filter(item => item.isSkin && !item.isJunk).map(item => item.name).sort((a, b) => a.localeCompare(b))
                 menu = `<select aria-label="skin" onclick="event.stopPropagation()" onchange="tech.inputHTML.optimization(this.value)" style="float: right;"><option value="none" ${current ? '' : 'selected'}>none</option>${skins.map(name => `<option value="${name}" ${current && current.name === name ? 'selected' : ''}>${name}</option>`).join('')}</select>`;
@@ -1214,6 +1279,28 @@ const tech = {
         requires: "skinned",
         effect() { },
         remove() { }
+    },
+    {
+        name: "square-cube law",
+        description: `permanently shrink to <strong>0.5x</strong> <strong>size</strong>`,
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        allowed() {
+            return !m.isShipMode
+        },
+        requires: "not ship mode",
+        effect() {
+            const previousBase = m.skin.baseScale()
+            tech.isSquareCube = true
+            m.skin.updateScale(previousBase)
+        },
+        remove() {
+            const previousBase = m.skin.baseScale()
+            tech.isSquareCube = false
+            if (this.count) m.skin.updateScale(previousBase)
+        }
     },
     {
         name: "ternary", //"divisor",
@@ -1602,7 +1689,7 @@ const tech = {
         effect() {
             if (typeof seedRng !== "undefined" || this.gun === undefined || b.guns[this.gun].ammoPack === Infinity) this.chooseGun()
 
-            simulation.inGameConsole(`${b.guns[this.gun].ammoPack} → ${2 * b.guns[this.gun].ammoPack} average <strong class='color-ammo'>ammo</strong> per ${powerUps.orb.ammo(1)} for <strong class='color-g'>${b.guns[this.gun].name}</strong>`)
+            simulation.inGameConsole(`${b.guns[this.gun].ammoPack} → ${2 * b.guns[this.gun].ammoPack} average <strong class='color-ammo'>ammo</strong> per power up for <strong class='color-g'>${b.guns[this.gun].name}</strong>`)
             this.onAmmoPackReset()
             // simulation.inGameConsole(`${(tech.interestRate * 100).toFixed(0)}<span class='color-symbol'>%</span> <span class='color-m'>interest</span> on <span class='color-h' data-help='health'>health</span> <span class='color-symbol'>=</span> ${h > 20 ? h + powerUps.orb.heal(1) : powerUps.orb.heal(h)}`)
 
@@ -1640,7 +1727,7 @@ const tech = {
             for (let i = 0; i < options.length; i++) {
                 const index = options[i]
                 const scale = (i < options.length / 2) ? 4 : 0.25
-                simulation.inGameConsole(`${(b.guns[index].ammoPack).toFixed(1)} <span ${scale < 1 ? 'style="color: #f00;"' : ''}>→</span> ${(b.guns[index].ammoPack * scale).toFixed(1)} average <strong class='color-ammo'>ammo</strong> per ${powerUps.orb.ammo(1)} for <strong class='color-g'>${b.guns[index].name}</strong>`, Infinity)
+                simulation.inGameConsole(`${(b.guns[index].ammoPack).toFixed(1)} <span ${scale < 1 ? 'style="color: #f00;"' : ''}>→</span> ${(b.guns[index].ammoPack * scale).toFixed(1)} average <strong class='color-ammo'>ammo</strong> per power up for <strong class='color-g'>${b.guns[index].name}</strong>`, Infinity)
                 b.guns[index].ammoPack *= scale
             }
         },
@@ -1705,7 +1792,7 @@ const tech = {
         name: "reserve",
         descriptionFunction() {
             let text = `when <span class="color-paused" data-help="pause">PAUSED</span> click<br>`
-            if (!this.isLost && !build.isExperimentSelection && this.count > 0) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 text += `to spawn <button class="" onclick="tech.inputHTML.reserve(this)" type="button"><strong class='color-ammo'>ammo</strong></button> <span id="reserveOrbs" style ="float: right;">${tech.reserveAmmo > 0 ? powerUps.orb.ammo(tech.reserveAmmo) : "<em>(empty)</em>"}</span>`
             } else {
                 text += `to spawn <span id="reserveOrbs">${powerUps.orb.ammo(16)}</span>`
@@ -1938,7 +2025,7 @@ const tech = {
     {
         name: "conchoidal",
         descriptionFunction() {
-            return `<strong>1.04x</strong> <strong class='color-d' data-help='damage'>damage</strong> after <strong>killing</strong> a mob<em style ="float: right;">(${(tech.conchoidalDamage).toFixed(2)}x)</em><br>this effect resets after <strong>colliding</strong> with a mob`
+            return `<strong>1.03x</strong> <strong class='color-d' data-help='damage'>damage</strong> after <strong>killing</strong> a mob<em style ="float: right;">(${(tech.conchoidalDamage).toFixed(2)}x)</em><br>this effect resets after <strong>colliding</strong> with a mob`
         },
         dmg: 1,
         maxCount: 1,
@@ -2134,7 +2221,7 @@ const tech = {
         name: "inverse",
         descriptionFunction() {
             let text = `when <span class="color-paused" data-help="pause">PAUSED</span> get a slider that balances<br>`
-            if (!this.isLost && !build.isExperimentSelection) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 text += `<input class="tech-slider" type="range" min="0.5" max="3" step="0.1" value="${tech.inverseFireRate}" oninput="tech.inputHTML.inverse(this)" onchange="build.generatePauseLeft()">`
             }
             text += `<em>(<span class="ammo-label">${(1 / tech.inverseFireRate).toFixed(2)}</span>x max <strong class='energy' data-help='energy'>energy</strong>)</em>
@@ -2175,7 +2262,7 @@ const tech = {
         // },
         descriptionFunction() {
             let text = `when <span class="color-paused" data-help="pause">PAUSED</span> get a slider that balances<br>`
-            if (!this.isLost && !build.isExperimentSelection) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 text += `<input class="tech-slider" type="range" name="proportionality" min="0.5" max="3" step="0.1" value="${tech.proportionality}" oninput="tech.inputHTML.proportionality(this)" onchange="build.generatePauseLeft()">`
             }
             text += `<em>(<span class="prop-damage">${tech.proportionality.toFixed(1)}</span>x <strong class='color-d' data-help='damage'>damage</strong>)</em>
@@ -3447,7 +3534,7 @@ const tech = {
         name: "prototypes",
         descriptionFunction() {
             let menu = ''
-            if (!this.isLost) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) { //swapping reorders tech.tech, which would change what an open choice gives
                 let mode = 9
                 if (tech.isFoamBotUpgrade) {
                     mode = 1
@@ -4456,7 +4543,7 @@ const tech = {
     {
         name: "stability",
         descriptionFunction() {
-            return `<strong>0.1x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong><br>while your ${tech.isEnergyHealth ? "<strong class='energy' data-help='energy'>energy</strong>" : "<strong class='color-h' data-help='health'>health</strong>"} is at max`
+            return `<strong>0.1x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong> while<br>your ${tech.isEnergyHealth ? "<strong class='energy' data-help='energy'>energy</strong>" : "<strong class='color-h' data-help='health'>health</strong>"} is greater than or equal to max`
         },
         maxCount: 1,
         count: 0,
@@ -4756,7 +4843,7 @@ const tech = {
         name: "preserve",
         descriptionFunction() {
             let text = `when <span class="color-paused" data-help="pause">PAUSED</span> click<br>`
-            if (!this.isLost && !build.isExperimentSelection && this.count > 0) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 text += `to spawn <button class="" onclick="tech.inputHTML.preserve(this)" type="button"><strong class='color-h' data-help='health'>heal</strong></button> <span id="preserveOrbs" style ="float: right;">${tech.preserveHeal > 0 ? powerUps.orb.heal(tech.preserveHeal) : "<em>(empty)</em>"}</span>`
             } else {
                 text += `to spawn <strong>${powerUps.orb.heal(11)}</strong>`
@@ -4983,7 +5070,7 @@ const tech = {
         name: "empty set",
         descriptionFunction() {
             const readout = this.count ? `<em style ="float: right;">(${Math.pow(1.15, tech.emptySetCount).toFixed(2)}x, +${3 * tech.emptySetCount}%)</em>` : ""
-            return `on entering a <strong>level</strong> with no ${powerUps.orb.coupling(1)} ${powerUps.orb.research(1)} ${powerUps.orb.qubit(1)}<br><strong>1.15x</strong> <strong class='color-d' data-help='damage'>damage</strong>, <strong>+3%</strong> <strong class='color-dup' data-help='duplicate'>duplication</strong>${readout}`
+            return `on entering a <strong>level</strong> with no ${powerUps.orb.coupling(1)} ${powerUps.orb.research(1)} ${powerUps.orb.qubit(1)} in inventory<br><strong>1.15x</strong> <strong class='color-d' data-help='damage'>damage</strong>, <strong>+3%</strong> <strong class='color-dup' data-help='duplicate'>duplication</strong>${readout}`
         },
         maxCount: 1,
         count: 0,
@@ -5189,7 +5276,7 @@ const tech = {
                 tech: `${powerUps.orb.tech()} ${powerUps.orb.research(1)}`,
             }
             let menu = "" //only show the orbs in the drop down after you have it, so tech choices and experiment mode stay 2 lines
-            if (this.count > 0 && !this.isLost && !build.isExperimentSelection) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 const mode = modes[tech.nonDemolition] ? tech.nonDemolition : "field"
                 //the options have orb pictures, so this is a details element instead of a select
                 menu = `<details class="non-demolition-menu" onclick="event.stopPropagation()"><summary>${modes[mode]}</summary>`
@@ -5461,8 +5548,7 @@ const tech = {
         name: "Unified Field Theory",
         descriptionFunction() {
             let menu = ''
-            // if (this.count > 0 && !build.isExperimentSelection) {
-            if (!this.isLost) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 const isSel = (val) => (val == m.fieldMode ? 'selected' : '');
                 menu = `
         <select name="field-theory" id="field-theory" onchange="tech.inputHTML.fieldTheory(this.value)" style="float: right;">
@@ -6216,7 +6302,7 @@ const tech = {
             const pick1 = this.list[Math.floor(this.list.length * Math.random())]
             this.list = this.list.filter(item => item !== pick1)
             tech.mergedList.push(pick1)
-            simulation.inGameConsole(`${powerUps.orb[pick1](1)} merged into ${powerUps.orb.Casimir(1)} <em>//from Lie group</em>`);
+            simulation.inGameConsole(`<strong>${pick1}</strong> merged into <strong class='energy'>Casimir</strong> <em>//from Lie group</em>`);
             // console.log(tech.mergedList, this.list, pick1)
         },
         remove() {
@@ -7228,8 +7314,7 @@ const tech = {
         descriptionFunction() {
 
             let menu = ''
-            // if (this.count > 0 && !build.isExperimentSelection) {
-            if (!this.isLost) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 menu = `<select name="field-theory" id="field-theory" onchange="tech.inputHTML.zeitgeist(this.value)" style="float: right;"><option value="null">none</option>`
                 for (let i = 0; i < tech.tech.length; i++) {
                     if (tech.tech[i].count && !tech.tech[i].isInstant) {
@@ -7995,7 +8080,7 @@ const tech = {
         name: "shotgun shell",
         descriptionFunction() {
             let menu = ''
-            if (!this.isLost) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) { //swapping reorders tech.tech, which would change what an open choice gives
                 let mode = 9
                 if (tech.isNeedles) {
                     mode = 0
@@ -8055,7 +8140,7 @@ const tech = {
         name: "rifling",
         descriptionFunction() {
             let text = `when <span class="color-paused" data-help="pause">PAUSED</span> get a slider that balances <strong>shotgun</strong><br>`
-            if (!this.isLost && !build.isExperimentSelection) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 text += `<input class="tech-slider" type="range" min="0.5" max="1.5" step="0.1" value="${tech.rifling.toFixed(1)}" oninput="tech.inputHTML.rifling(this)" onchange="build.generatePauseLeft()">`
             }
             text += `<em style ="float: left;">(<span class="rifling-label-1">${tech.rifling.toFixed(1)}</span>x bullets)</em>
@@ -8505,6 +8590,25 @@ const tech = {
                     if (b.guns[i].name === "super balls") b.guns[i].chooseFireMethod()
                 }
             }
+        }
+    },
+    {
+        name: "gravity well",
+        description: "<strong>super balls</strong> gravitate <strong>towards</strong> you<br><strong>2.6x</strong> gravity and <strong>2x</strong> duration",
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return tech.haveGunCheck("super balls") || tech.isSuperMine
+        },
+        requires: "super balls",
+        effect() {
+            tech.isSuperBallGravity = true
+        },
+        remove() {
+            tech.isSuperBallGravity = false
         }
     },
     {
@@ -10199,7 +10303,7 @@ const tech = {
         name: "nanoparticles",
         descriptionFunction() {
             let menu = ''
-            if (!this.isLost) {
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
                 const isSel = (val) => (val === tech.nanoparticles ? 'selected' : '');
                 menu = `
         <select name="nanoparticles" id="nanoparticles" onchange="tech.inputHTML.nanoparticles(this.value)" style="float: right;">
@@ -11090,7 +11194,7 @@ const tech = {
         name: "acousto-optic modulator",
         descriptionFunction() {
             let menu = '';
-            if (this.count && !this.isLost && !build.isExperimentSelection && simulation.paused && !simulation.isChoosing) {
+            if (this.count && !this.isLost && tech.isPauseMenu()) {
                 menu = `<select aria-label="laser wavelength" onclick="event.stopPropagation()" onchange="tech.inputHTML.tunableLaser(this.value)" style="float: right;"><option value="none" ${this.modes.some(name => tech.tech.find(item => item.name === name).count) ? '' : 'selected'}>None</option>${this.modes.map(name => `<option value="${name}" ${tech.tech.find(item => item.name === name).count ? 'selected' : ''} ${this.modeAllowed(name) ? '' : 'disabled'}>${name}</option>`).join('')}</select>`;
             }
             return `when <span class="color-paused" data-help="pause">PAUSED</span> select your <strong class='color-laser' data-help='laser'>laser</strong> <strong>wavelength</strong><br><span class="expend" data-help="expend">expend</span> ${powerUps.orb.research(2)}${menu}`;
@@ -11802,10 +11906,11 @@ const tech = {
                         this.blockJumpPhase = 1
                     } else if (this.blockJumpPhase === 1 && input.up && m.buttonCD_jump + 10 < m.cycle) { //2nd jump
                         this.blockJumpPhase = 2
-                        let horizontalVelocity = 8 * (- input.left + input.right)  //ive player and block horizontal momentum
+                        let horizontalVelocity = 8 * m.walkDirection()  //ive player and block horizontal momentum
 
                         const radius = 25 + Math.floor(15 * Math.random())
-                        body[body.length] = Matter.Bodies.polygon(m.pos.x, m.pos.y + 60 * player.scale + radius, 4, radius, {
+                        const feet = m.near(0, 60 * player.scale + radius)
+                        body[body.length] = Matter.Bodies.polygon(feet.x, feet.y, 4, radius, {
                             friction: 0.05,
                             frictionAir: 0.001,
                             collisionFilter: {
@@ -11828,8 +11933,8 @@ const tech = {
                         }
                         Matter.Body.setVertices(block, vertices)
                         // Matter.Body.setAngle(block, Math.PI / 4)
-                        Matter.Body.setVelocity(block, { x: 0.9 * player.velocity.x - horizontalVelocity, y: 10 });
-                        Matter.Body.applyForce(block, m.pos, { x: 0, y: m.jumpForce * 0.12 * Math.min(m.standingOn.mass, 5) });
+                        Matter.Body.setVelocity(block, m.toWorld(0.9 * m.side(player.velocity) - horizontalVelocity, 10));
+                        Matter.Body.applyForce(block, m.pos, m.toWorld(0, m.jumpForce * 0.12 * Math.min(m.standingOn.mass, 5)));
                         if (tech.isBlockRestitution) {
                             block.restitution = 0.999 //extra bouncy
                             block.friction = block.frictionStatic = block.frictionAir = 0.001
@@ -11838,8 +11943,8 @@ const tech = {
                         //jump
                         m.lastOnGroundCycle = m.cycle;
                         m.buttonCD_jump = m.cycle; //can't jump again until 20 cycles pass
-                        Matter.Body.setVelocity(player, { x: player.velocity.x + horizontalVelocity, y: -7.5 + 0.25 * player.velocity.y });
-                        player.force.y = -m.jumpForce; //player jump force
+                        m.setVelocity(m.side(player.velocity) + horizontalVelocity, -7.5 + 0.25 * m.down(player.velocity));
+                        m.setForce(m.side(player.force), -m.jumpForce); //player jump force
                         m.fieldUpgrades[4].endoThermic(0.6)
                     }
                 },
@@ -13531,7 +13636,7 @@ const tech = {
         name: "autopilot",
         descriptionFunction() {
             //its settings only in the pause menu, the choice menu keeps the short version
-            const menu = this.count && !build.isExperimentSelection && simulation.paused && !simulation.isChoosing ? autopilot.settingsHTML() : ''
+            const menu = this.count && tech.isPauseMenu() ? autopilot.settingsHTML() : ''
             return `<strong>n-gon</strong> plays for you${menu}`
         },
         maxCount: 1,
@@ -15243,7 +15348,7 @@ const tech = {
         requires: "",
         effect() {
             ctx.shadowColor = '#06f';
-            ctx.shadowBlur = 25;
+            ctx.shadowBlur = 25; // eslint-disable-line no-restricted-syntax -- intentional JUNK tech lag
         },
         remove() { }
     },
@@ -15506,8 +15611,11 @@ const tech = {
             jumpSensor.vertices[3].x += -22
             jumpSensor.vertices[1].x += 22
             jumpSensor.vertices[2].x += 22
+            tech.isWallJump = true
         },
-        remove() { }
+        remove() {
+            tech.isWallJump = false
+        }
     },
     {
         name: "Sleipnir",

@@ -33,9 +33,9 @@ const level = {
         if (levelEditor.isActive) { //every level start while the level editor is open is its level, see js/level-editor.js
             levelEditor.startLevel()
         } else if (level.levelsCleared === 0 && !level.isCommunityTraining) { //this code only runs on the first level, a community training level is set up like the training levels after walk
-            // if (false) {
-            if (true) {
-                level.load(simulation.isTraining ? level.levels[level.onLevel] : "initial") //normal starting level **************************************************
+            const isTestingSetup = false //false for normal runs and releases
+            if (!isTestingSetup) {
+                level.load(simulation.isTraining ? level.levels[level.onLevel] : "initial")
             } else { //testing setup
                 // simulation.enableConstructMode()  //used to build maps in testing mode
                 // simulation.setZoom(600) //zoom way in to see details
@@ -55,7 +55,7 @@ const level = {
                 m.setField(2)
                 // simulation.molecularMode = 4;
                 // m.energy = m.maxEnergy = 10
-                m.damageDone *= 30
+                // m.damageDone *= 30
 
                 m.maxHealth = m.health = 10
                 // m.displayHealth();
@@ -64,13 +64,18 @@ const level = {
 
                 // 0 nail gun  1 shotgun  2 super balls 3 wave 4 missiles 5 grenades  6 spores
                 // 7 drones  8 foam  9 harpoon  10 mine  11 laser 12 sword
-                b.giveGuns(1)
-                b.giveGuns(5)
-                b.guns[1].ammo = 1000000
-                b.guns[5].ammo = 1000000
+                b.giveGuns(0)
+                b.guns[0].ammo = 1000000
 
+                // tech.giveTech("gravity well")
                 // tech.giveTech("wave packet")
-                tech.giveTech("empty set")
+                // tech.giveTech("empty set")
+                // tech.giveTech("adhesion")
+                // tech.giveTech("triboelectric effect")
+                // tech.giveTech("square-cube law")
+                // tech.giveTech("shape-memory")
+                // tech.giveTech("pseudoelasticity")
+                // tech.giveTech("ray")
                 // tech.giveTech("optimal stopping")
                 // tech.giveTech("needle gun")
                 // tech.addJunkTechToPool(0.5)
@@ -89,15 +94,17 @@ const level = {
 
                 // spawn.starter(870, -60, 42)
 
-                // powerUps.spawn(-115, -433, "difficulty", false);
+                // powerUps.spawn(-115, -433, "instructions", false);
                 // requestAnimationFrame(() => { powerUps.spawnDelay("tech", 4); });
                 // spawn.randomGroup(1300, -200, Infinity);
                 // spawn.nodeGroup(1300, -200, 'starter');
-                // for (let i = 0; i < 1; i++) spawn.mantisBoss(1300 + 10 * i, -400)
+                // for (let i = 0; i < 1; i++) spawn.stentorBoss(1300 + 10 * i, -400)
                 // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
                 // for (let i = 0; i < 3; i++) spawn.zoomer3(1300 + 300 * i, -200)
 
-                // spawn.laserLayerBoss(2300, -500)
+                spawn.mirrorBoss2(1300, -500)
+                // spawn.mirrorBoss(1300, -500)
+                // spawn.zoomer(2300, -500)
                 // spawn.stingrayBoss(1300, -500)
                 // spawn.stingrayBoss3(1300, -500)
                 // level.constraint.find(c => c.description === "mobs regenerate").effect()
@@ -620,7 +627,7 @@ const level = {
                 const amount = Math.ceil(balance * percent / (100 * phaseDivisor))
                 powerUps.spawnDelay(type, amount, 4)
                 const label = type === "qubit" ? "qubits" : `<span class='color-${type === "research" ? "r" : "coupling"}'>${type}</span>`
-                simulation.inGameConsole(`${(percent / phaseDivisor).toFixed(0)}<span class='color-symbol'>%</span> <span class='color-m'>interest</span> on ${label} <span class='color-symbol'>=</span> ${amount > 20 ? amount + powerUps.orb[type](1) : powerUps.orb[type](amount)}`)
+                simulation.inGameConsole(`${(percent / phaseDivisor).toFixed(0)}<span class='color-symbol'>%</span> <span class='color-m'>interest</span> on ${label} <span class='color-symbol'>=</span> ${amount}`)
             }
         }
         if (tech.interestRateGuns && b.inventory.length) {
@@ -635,7 +642,7 @@ const level = {
                 //     actual code that determines ammo you get from ammo power ups        name.ammo += Math.ceil(2 * (Math.random() + Math.random()) * name.ammoPack * couplingExtraAmmo)
                 a *= rate / b.inventory.length / 2
                 a = Math.ceil(a)
-                simulation.inGameConsole(`${(rate * 100).toFixed(0)}<span class='color-symbol'>%</span> <span class='color-m'>interest</span> on <span class='color-ammo'>ammo</span> <span class='color-symbol'>=</span> ${powerUps.orb.ammo(1)}`)
+                simulation.inGameConsole(`${(rate * 100).toFixed(0)}<span class='color-symbol'>%</span> <span class='color-m'>interest</span> on <span class='color-ammo'>ammo</span> <span class='color-symbol'>=</span> ${a}`)
                 powerUps.spawnDelay("ammo", a, 4);
             }
         }
@@ -778,7 +785,7 @@ const level = {
         document.getElementById("choose-grid").classList.remove('choose-grid')
         document.getElementById("choose-grid").style.gridTemplateColumns = "auto"//"450px"
         let text = `<div class="constraint-module metallic-sparkle">${level.constraintDescription1}</div>`
-        text += `<div class="choose-grid-module" id = "choose-unPause" style="font-size: 1em;text-align: center;padding: 13px;border-radius:5px;">continue</div>`
+        text += `<div class="choose-grid-module" id = "choose-unPause" style="font-size: 1em;text-align: center;padding: 13px;">continue</div>`
 
         document.getElementById("choose-grid").innerHTML = text
         //show level info
@@ -4401,6 +4408,7 @@ const level = {
                 if (isNear(player)) { //the player's body and front leg, from the last time m.draw() ran
                     ctx.save()
                     ctx.translate(m.pos.x, m.pos.y)
+                    ctx.scale(player.scale, player.scale)
                     ctx.save()
                     ctx.scale(m.flipLegs, 1)
                     ctx.beginPath()
@@ -4413,7 +4421,7 @@ const level = {
                     ctx.restore()
                     ctx.rotate(m.angle)
                     ctx.beginPath()
-                    ctx.arc(0, 0, 30 * player.scale, 0, 2 * Math.PI)
+                    ctx.arc(0, 0, 30, 0, 2 * Math.PI)
                     ctx.fillStyle = m.bodyGradient
                     ctx.fill()
                     ctx.lineWidth = 2
@@ -4768,7 +4776,7 @@ const level = {
             }
         },
         wires(d, t) { //hanging from its top corners, height is how far they sag, if it doesn't move it keeps one path
-            const { count = 3, thickness = 2.5, spread = 7, droop = 0.2, sway = 3, tilt = 0, clamps = false } = d.options
+            const { count = 3, thickness = 2.5, spread = 7, droop = 0.2, sway = 3, tilt = 0, isClamps = false } = d.options
             const wires = Math.max(1, Math.min(12, Math.round(count)))
             const isStill = !sway || !d.speed
             const write = (path, time) => {
@@ -4778,7 +4786,7 @@ const level = {
                     path.moveTo(d.x, y)
                     path.quadraticCurveTo(d.x + d.width / 2 + swing * 3, y + tilt / 2 + 2 * d.height * Math.max(0, 1 - i * droop) + swing, d.x + d.width, y + tilt)
                 }
-                if (clamps) { //a bracket holding each end
+                if (isClamps) { //a bracket holding each end
                     const height = (wires - 1) * spread + 12
                     path.rect(d.x - 6, d.y - 6, 12, height)
                     path.rect(d.x + d.width - 6, d.y + tilt - 6, 12, height)
@@ -4882,20 +4890,25 @@ const level = {
                 if (who.isOutOfMap || (who.classType === "body" && !body.includes(who))) return
                 if (who.friction !== targetFriction) applyFriction() //Matter.Body.setStatic(who, true) resets friction to 1 when map joins the world
                 if (isStanding()) {
+                    const vx = m.side(player.velocity) //along whatever they're standing on, it could be a wall or ceiling in a gravity zone
+                    let push = m.side(player.force)
                     if (type === "slippery") {
                         const maxSpeed = (m.Fx / player.mass) * simulation.delta * simulation.delta / 0.11 //matches normal groundControl() top walking speed
-                        const isTurning = player.force.x * player.velocity.x < 0
-                        player.force.x *= isTurning ? 0.12 : 0.28 //hard to turn around on ice, low traction starting up too
-                        if (Math.abs(player.velocity.x) >= maxSpeed && player.force.x * player.velocity.x > 0) player.force.x = 0 //never accelerate faster than normal walk speed on ice
-                        const clampedVx = Math.max(-maxSpeed, Math.min(maxSpeed, player.velocity.x))
-                        m.moverX = clampedVx * 0.96 //cancels groundControl's 0.92 stop friction while keeping speed at or below normal max
-                        m.moverY = player.velocity.y * 0.96
-                        const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0)
-                        m.Vx = dir ? dir * Math.max(2, Math.abs(player.velocity.x) * 0.5) : 0 //legs plant while coasting, push in the held direction while steering
+                        const isTurning = push * vx < 0
+                        push *= isTurning ? 0.12 : 0.28 //hard to turn around on ice, low traction starting up too
+                        if (Math.abs(vx) >= maxSpeed && push * vx > 0) push = 0 //never accelerate faster than normal walk speed on ice
+                        m.setForce(push, m.down(player.force))
+                        const clampedVx = Math.max(-maxSpeed, Math.min(maxSpeed, vx))
+                        const slide = m.toWorld(clampedVx * 0.96, m.down(player.velocity) * 0.96) //cancels groundControl's 0.92 stop friction while keeping speed at or below normal max
+                        m.moverX = slide.x
+                        m.moverY = slide.y
+                        const dir = m.walkDirection()
+                        m.Vx = dir ? dir * Math.max(2, Math.abs(vx) * 0.5) : 0 //legs plant while coasting, push in the held direction while steering
                     } else if (type === "sticky") {
-                        player.force.x *= 0.55
-                        if (player.force.y < 0) player.force.y *= 0.85 //slightly heavier jump off sticky surfaces
-                        Matter.Body.setVelocity(player, { x: who.velocity.x + (player.velocity.x - who.velocity.x) * 0.78, y: player.velocity.y })
+                        const down = m.down(player.force)
+                        m.setForce(push * 0.55, down < 0 ? down * 0.85 : down) //slightly heavier jump off sticky surfaces
+                        const whoVx = m.side(who.velocity)
+                        m.setVelocity(whoVx + (vx - whoVx) * 0.78, m.down(player.velocity))
                     }
                 }
                 if (type === "sticky" && !m.isTimeDilated) { //Matter uses min(friction), so normal blocks (0.05) need explicit damping to stick
@@ -4951,7 +4964,7 @@ const level = {
                     //5 is normal player mass, so if player has more mass they are gonna go slower
                     player.force.x += this.velocity.x * 5 * (m.crouch ? 0.3 : 1) * (m.onGround ? 0.5 : 1)
                     player.force.y += this.velocity.y * 5 * (m.crouch ? 0.4 : 1)
-                    if (this.isFloat) player.force.y -= 1.05 * player.mass * simulation.g
+                    if (this.isFloat) m.addGravity(-1.05)
                     if (player.speed > 30) Matter.Body.setVelocity(player, Vector.mult(player.velocity, 0.97));
                 }
                 let hit = Matter.Query.ray(body, this.a, this.b, height)
@@ -6085,46 +6098,87 @@ const level = {
         who.classType = "map" //still collides like a block, but counts as part of the level like a door, so it doesn't do block damage when it rams mobs
         return who
     },
-    gravityZone(x, y, width, height, gravity = 0) { //gravity is times normal inside, 0 floats, negative falls up, it works on the player, blocks, and power ups, run do() in level.custom
+    pullOn(who) { //which way a block or power up falls this cycle, and how hard, in times normal gravity, see gravityZone()
+        if (who.zonePull && who.zonePull.cycle === m.cycle) return who.zonePull
+        if (who === player) return { wayX: -m.standSin, wayY: m.standCos, scale: 1, x: -m.standSin, y: m.standCos } //toward their feet
+        return { wayX: 0, wayY: 1, scale: 1, x: 0, y: 1 }
+    },
+    gravityZone(x, y, width, height, gravity = 0, angle = -Math.PI / 2, isPlayerRotate = true) { //gravity is times normal inside, 0 floats, negative falls up, it works on the player, blocks, and power ups, run do() in level.custom
+        //angle is the way things fall, radians counterclockwise like boost, -Math.PI / 2 is down, 0 is right
+        //any other way but down also turns the player to stand on what's that way, while their center is inside, so Math.PI / 2 walks on the ceiling with gravity 1
+        //isPlayerRotate false doesn't turn them, it only pulls them that way like a block
+        //where zones overlap their strengths add up, and the last turned one to run do() picks the way things fall
         const zone = { min: { x: x, y: y }, max: { x: x + width, y: y + height } }
-        const add = (who, scale) => { who.force.y += (gravity - 1) * who.mass * simulation.g * scale }
+        const snap = value => Math.abs(value) < 1e-12 ? 0 : value //exact for up, down, left, and right
+        const way = { x: snap(Math.cos(angle)), y: snap(-Math.sin(angle)) }
+        const standAngle = snap(Math.atan2(-way.x, way.y)) //how far the player turns, see m.standAngle
+        //Turning and pull use the same center check. Only one adjacent zone owns the shared edge.
+        const containsPlayerCenter = isPlayerRotate && standAngle !== 0 ?
+            (px, py) => px >= zone.min.x && px < zone.max.x && py >= zone.min.y && py < zone.max.y : null
+        const add = who => { //combine overlapping zones before the next physics step
+            const was = level.pullOn(who)
+            const { x: wayX, y: wayY } = standAngle === 0 ? { x: was.wayX, y: was.wayY } : way
+            const scale = gravity + (was.scale - 1)
+            who.zonePull = { cycle: m.cycle, wayX, wayY, scale, x: wayX * scale, y: wayY * scale }
+            if (who === player) {
+                //standGravity applies the whole pull after the player's direction has updated.
+                who.zonePull.isDirected = standAngle !== 0 || !!was.isDirected
+                return
+            }
+            who.force.x += (who.zonePull.x - was.x) * who.mass * simulation.g
+            who.force.y += (who.zonePull.y - was.y) * who.mass * simulation.g
+        }
         return {
             min: zone.min,
             max: zone.max,
             gravity,
+            standAngle,
+            isPlayerRotate,
+            containsPlayerCenter,
             isOn: true,
             do(isOn = true) { //isOn false turns it off, for a button or toggle
                 this.isOn = isOn
+                const inside = isOn && (containsPlayerCenter ? containsPlayerCenter(player.position.x, player.position.y) : Matter.Bounds.overlaps(player.bounds, zone))
+                if (!inside && m.standSource === this) m.standSource = null
                 if (!isOn) return
-                if (Matter.Bounds.overlaps(player.bounds, zone)) add(player, 1)
+                if (inside) {
+                    if (containsPlayerCenter) m.standOn(this)
+                    add(player)
+                }
                 if (!m.isTimeDilated) { //simulation.gravity() skips blocks and power ups while time is stopped
                     const blocks = Matter.Query.region(body, zone)
-                    for (let i = 0; i < blocks.length; i++) if (!blocks[i].isStatic) add(blocks[i], 1)
+                    for (let i = 0; i < blocks.length; i++) if (!blocks[i].isStatic) add(blocks[i])
                     const ups = Matter.Query.region(powerUp, zone)
-                    for (let i = 0; i < ups.length; i++) add(ups[i], 1)
+                    for (let i = 0; i < ups.length; i++) add(ups[i])
                 }
             },
             draw() {
                 ctx.fillStyle = gravity < 0 ? "rgba(255,90,0,0.06)" : "rgba(120,0,255,0.06)"
                 ctx.fillRect(x, y, width, height)
-                if (gravity === 1 || !this.isOn) return
+                if (gravity === 1 && standAngle === 0 || !this.isOn) return
                 //chevrons drifting the way things fall, faster with stronger gravity, none move at 0
-                const direction = gravity < 0 ? -1 : 1
+                const sign = gravity < 0 ? -1 : 1
+                const dx = sign * way.x, dy = sign * way.y
                 const speed = gravity === 0 ? 0 : 0.4 + 0.6 * Math.min(3, Math.abs(gravity))
                 const gap = 120
                 const offset = (simulation.cycle * speed) % gap
+                const centerX = x + width / 2, centerY = y + height / 2
+                const along = Math.abs(dx) * width / 2 + Math.abs(dy) * height / 2 //from the center to the edges, the way they drift
+                const across = Math.abs(dy) * width / 2 + Math.abs(dx) * height / 2
+                const flip = dy < 0 ? -1 : 1 //count columns from the left either way up
                 ctx.beginPath()
-                for (let cx = x + gap / 2; cx < x + width; cx += gap) {
-                    for (let row = -1; row < height / gap + 1; row++) {
-                        const cy = direction > 0 ? y + row * gap + offset : y + height - row * gap - offset
-                        if (cy < y + 10 || cy > y + height - 10) continue
+                for (let side = gap / 2 - across; side < across; side += gap) {
+                    for (let down = offset - along - gap; down < along; down += gap) {
+                        const cx = centerX + flip * side * dy + down * dx
+                        const cy = centerY - flip * side * dx + down * dy
+                        if (cx < x + 10 || cx > x + width - 10 || cy < y + 10 || cy > y + height - 10) continue
                         if (gravity === 0) { //floating, a small ring
                             ctx.moveTo(cx + 6, cy)
                             ctx.arc(cx, cy, 6, 0, 2 * Math.PI)
                         } else {
-                            ctx.moveTo(cx - 10, cy - 6 * direction)
-                            ctx.lineTo(cx, cy + 4 * direction)
-                            ctx.lineTo(cx + 10, cy - 6 * direction)
+                            ctx.moveTo(cx - 10 * dy - 6 * dx, cy + 10 * dx - 6 * dy)
+                            ctx.lineTo(cx + 4 * dx, cy + 4 * dy)
+                            ctx.lineTo(cx + 10 * dy - 6 * dx, cy - 10 * dx - 6 * dy)
                         }
                     }
                 }
@@ -6499,14 +6553,12 @@ const level = {
                             }
                         }
                         //float
-                        if (player.velocity.y > 5) player.force.y -= 0.95 * player.mass * simulation.g
-                        const slowY = (player.velocity.y > 0) ? Math.max(0.8, 1 - 0.002 * player.velocity.y * player.velocity.y) : Math.max(0.98, 1 - 0.001 * Math.abs(player.velocity.y)) //down : up
-                        Matter.Body.setVelocity(player, {
-                            x: Math.max(0.95, 1 - 0.036 * Math.abs(player.velocity.x)) * player.velocity.x,
-                            y: slowY * player.velocity.y
-                        });
+                        const vx = m.side(player.velocity), vy = m.down(player.velocity)
+                        if (vy > 5) m.addGravity(-0.95)
+                        const slowY = (vy > 0) ? Math.max(0.8, 1 - 0.002 * vy * vy) : Math.max(0.98, 1 - 0.001 * Math.abs(vy)) //down : up
+                        m.setVelocity(Math.max(0.95, 1 - 0.036 * Math.abs(vx)) * vx, slowY * vy)
                         //undo 1/2 of gravity
-                        player.force.y -= 0.5 * player.mass * simulation.g;
+                        m.addGravity(-0.5)
 
                     }
                     //float power ups
@@ -6560,7 +6612,7 @@ const level = {
                             m.takeDamage(10 * damage * spawn.dmgToPlayerByLevelsCleared())
                         }
                         //undo 1/2 of gravity if on the way up
-                        if (player.velocity.y < 0) player.force.y -= 0.5 * player.mass * simulation.g;
+                        if (m.down(player.velocity) < 0) m.addGravity(-0.5);
                     }
 
                     //float blocks
@@ -6640,7 +6692,7 @@ const level = {
         if (canHit(player) && Matter.Query.collides(platform, [jumpSensor]).length) {
             m.moverX = VxGoal
             if (isBelowGoal(player)) player.force.x += platform.pushForce * player.mass
-            m.Vx = player.velocity.x - VxGoal
+            m.Vx = m.side(player.velocity) - VxGoal * m.standCos
         }
         const carry = (who, forceScale, isSpin) => {
             if (who.isMover || who.isDarkMatter || !canHit(who)) return
@@ -6928,9 +6980,9 @@ const level = {
 
             // level.mirrorExperimental(-352, -650, 200, 250, "right", 1, 0.1, "#026", 0.5, 60);
             // level.mirrorExperimental(-150, -400, 1300, 550, "above", 0.3, 0, "#040", 0.6, 0);
-            level.mirrorPixel(-352, -650, 200, 250, "right", 1, 0.1, "#632", 8, 0.02);
-            level.mirror(-150, -900, 900, 250, "below", 1, 0.1, "#040");
-            level.mirror(750, 0, 3750, 800, "above", 1, 0.1, "#040");
+            // level.mirrorPixel(-352, -650, 200, 250, "right", 1, 0.1, "#632", 8, 0.02);
+            // level.mirror(-150, -900, 900, 250, "below", 1, 0.1, "#040");
+            // level.mirror(750, 0, 3750, 800, "above", 1, 0.1, "#040");
 
             // spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20);
             // level.mirrorDoors.exit.set(6700, -375);

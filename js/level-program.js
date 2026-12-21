@@ -140,7 +140,7 @@ Object.assign(levelData, {
             return [{ text: `if (${link.on}) {`, part, anchor: el.id }, ...levelData.indentLines(tag(list, part)), { text: "}", part, anchor: el.id }]
         }
         const delay = el.delay > 0 && (el.link || el.orLink) ? [{ text: `const ${name}Delay = level.delay(${levelElements.args(el.delay)}); //follows its link ${levelElements.args(el.delay)} cycles late`, part: "setup", anchor: el.id }] : []
-        const toggle = levelElements.isToggleLink(el) && (el.link || el.orLink) ? [{ text: `const ${name}Toggle = level.latch(${el.startsOn === false ? "false" : ""}); //toggles each time its link turns on`, part: "setup", anchor: el.id }] : []
+        const toggle = levelElements.isToggleLink(el) && (el.link || el.orLink) ? [{ text: `const ${name}Toggle = level.latch(${el.isStartsOn === false ? "false" : ""}); //toggles each time its link turns on`, part: "setup", anchor: el.id }] : []
         return { setup: [...delay, ...toggle, ...tag(lines.setup, "setup")], custom: gate(lines.custom, "custom"), top: gate(lines.top, "top") }
     },
     exportElement(el, name, context) { //one element's generated lines, including its control links
@@ -226,7 +226,7 @@ Object.assign(levelData, {
                     ...(hasCode || data.blockColor !== levelElements.level.defaults().blockColor ? [`color.block = ${JSON.stringify(data.blockColor)};`] : []),
                     ...(data.gravity !== 1 ? [`simulation.g = simulation.gDefault * ${levelElements.args(data.gravity)}`] : []),
                     ...(data.fall === "sky" ? [`level.fallMode = "start";`] : []),
-                    ...system(data.lineOfSight ? ["simulation.draw.drawMapPath = simulation.draw.drawMapSightLevel //line of sight"] : []), //local play gets it from applySettings(), which keeps it off while editing
+                    ...system(data.isLineOfSight ? ["simulation.draw.drawMapPath = simulation.draw.drawMapSightLevel //line of sight"] : []), //local play gets it from applySettings(), which keeps it off while editing
                     `simulation.fallHeight = ${levelData.fallHeight(data)}`,
                     ...system(levelData.codeHas(data, "announceText") ? [] : [`level.announceText(${levelElements.args(text.x, text.y)}, true)`, "level.announceMobTypes()"]),
                     ...system(levelData.addsResearch(data) ? ["powerUps.addResearchToLevel() //needs to run after mobs are spawned"] : []),

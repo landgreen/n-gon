@@ -567,7 +567,7 @@ Object.assign(levelData, {
         "spawn.mapRect": ([x, y, width, height], n) => n === 4 ? ["map", { x, y, width, height }] : null,
         "spawn.mapVertex": ([x, y, path], n) => n === 3 && typeof path === "string" ? ["map", { x, y, path }] : null,
         "spawn.bodyRect": ([x, y, width, height, chance = 1], n) => n === 4 || n === 5 ? ["block", { x, y, width, height, chance }] : null,
-        "level.setPosToSpawn": ([x, y], n) => n === 2 ? ["spawn", { x, y, bump: false }] : null,
+        "level.setPosToSpawn": ([x, y], n) => n === 2 ? ["spawn", { x, y, isBump: false }] : null,
         "spawn.randomLevelBoss": ([x, y], n) => n === 2 ? ["boss", { x, y }] : null,
         "spawn.secondaryBossChance": ([x, y], n) => n === 2 ? ["secondaryBoss", { x, y }] : null,
         "spawn.randomMob": ([x, y, chance = 1], n) => n === 2 || n === 3 ? ["mob", { x, y, chance }] : null,
@@ -576,7 +576,7 @@ Object.assign(levelData, {
         "spawn.debris": ([x, y, width, count = 6], n) => n === 3 || n === 4 ? ["debris", { x, y, width, count }] : null,
         "powerUps.spawnStartingPowerUps": ([x, y], n) => n === 2 ? ["startingPowerUps", { x, y }] : null,
         "powerUps.chooseRandomPowerUp": ([x, y], n) => n === 2 ? ["randomPowerUp", { x, y }] : null,
-        "level.chain": ([x, y, angle = 0, attached = true, len = 15, radius = 20, stiffness = 1, damping = 1], n) => n >= 2 && n <= 8 && typeof attached === "boolean" && [x, y, angle, len, radius, stiffness, damping].every(Number.isFinite) && len >= 2 && radius > 0 ? ["chain", { x, y, x2: x + 2 * radius * (Math.round(len) - 1) * Math.cos(angle), y2: y + 2 * radius * (Math.round(len) - 1) * Math.sin(angle), radius, attached, stiffness, damping }] : null,
+        "level.chain": ([x, y, angle = 0, attached = true, len = 15, radius = 20, stiffness = 1, damping = 1], n) => n >= 2 && n <= 8 && typeof attached === "boolean" && [x, y, angle, len, radius, stiffness, damping].every(Number.isFinite) && len >= 2 && radius > 0 ? ["chain", { x, y, x2: x + 2 * radius * (Math.round(len) - 1) * Math.cos(angle), y2: y + 2 * radius * (Math.round(len) - 1) * Math.sin(angle), radius, isAttached: attached, stiffness, damping }] : null,
         "powerUps.spawn": ([x, y, name], n) => n === 3 && levelElements.types.powerUp.names.includes(name) ? ["powerUp", { x, y, name }] : null,
     },
     fromSource(source) { //elements and code elements, in the order the level's code has them
@@ -615,7 +615,7 @@ Object.assign(levelData, {
             const text = code(i).replace(/;$/, "")
             const exit = text.match(/^level\.exit\.(x|y)\s*=\s*(-?[\d.]+)$/)
             if (exit) {
-                if (!exitEl) exitEl = element(i, "exit", { x: undefined, y: undefined, bump: false })
+                if (!exitEl) exitEl = element(i, "exit", { x: undefined, y: undefined, isBump: false })
                 exitEl[exit[1]] = Number(exit[2])
                 exitLines.push(i)
                 used.add(i)
@@ -623,12 +623,12 @@ Object.assign(levelData, {
             }
             const compact = text.replace(/\s+/g, "")
             if (compact === "spawn.mapRect(level.exit.x,level.exit.y+20,100,20)" && exitEl) { //the bumps the doors stand on
-                exitEl.bump = true
+                exitEl.isBump = true
                 used.add(i)
                 continue
             }
             if (compact === "spawn.mapRect(level.enter.x,level.enter.y+20,100,20)" && spawnEl) {
-                spawnEl.bump = true
+                spawnEl.isBump = true
                 used.add(i)
                 continue
             }
@@ -671,7 +671,7 @@ Object.assign(levelData, {
             const call = lines.findIndex((line, j) => j > last && isTop(j) && code(j).replace(/;$/, "") === "spawn.randomMobFromArray()")
             if (!match || call === -1) continue
             const rows = [...match[1].matchAll(/\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*(?:,\s*(true|false)\s*)?\]/g)]
-            for (const row of rows) element(i, "mobSpot", { x: Number(row[1]), y: Number(row[2]), small: row[3] === "true" })
+            for (const row of rows) element(i, "mobSpot", { x: Number(row[1]), y: Number(row[2]), isSmall: row[3] === "true" })
             for (let j = i; j <= last; j++) used.add(j)
             used.add(call)
             break

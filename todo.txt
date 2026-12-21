@@ -1,72 +1,53 @@
-tech: empty set - 1.15x damage and +3% duplication each level with no coupling,
-  research, or qubits
-tech: wave packet - shotgun and grenades scatter wave-bursting particles, unlock wave tech
+tech: gravity well - super balls gravitate towards you, 2.6x gravity and 2x duration
+tech: triboelectric effect - with adhesion, walking on walls and ceilings builds charge
+    jump to zap nearby mobs, more charge increases damage and range
+tech: adhesion - 0.6x size, 1.4x movement, press down to toggle wall walking
+    instant braking and reduced knockback while stuck to the map
+    crouches on its own to fit into low gaps while sticky
+tech: shape-memory, pseudoelasticity - buffed to 60 energy/s and 5x fire rate
+    also work on walls and ceilings with adhesion
+tech: square-cube law - permanently shrinks you to half size
+tech: conchoidal - damage per kill reduced from 1.04x to 1.03x
 level editor
-  load level lists are alphabetized
-  nest name can be a list of possible mobs, empty defaults to random
-  seed inspector uses the same popup as the title page's settings
-  trigger links, testState, and veto/pool dropdowns use inline code style in the inspector
-  inspector header mode switches use inline dropdowns, titles sit before { with // #id
-  boss spots live inside { } with editable [x, y] rows, jump links, and click-to-place()
-  vertices(), rotate(90), flip(), toTop()/toBottom(), constraints, and force() live in { }
-  history save version uses inline save("name") syntax
-  explorer lists entrance and exit flat and groups other items into 7 categories
-  add menu preset shapes are arranged by type, with related shapes stacked
-initial level: cancel shows on power up choices after 5 runs, passing level 3, or testing
-experiment mode: replaced the PAUSE search button with owned to show only what you have
+  gravity has an angle, the player walks on walls and ceilings inside it
+    drag its arrow to aim it, and it's hidden from players unless you check isVisible
+    uncheck isPlayerRotate to only pull the player that way, without turning them
+  explorer hide and lock use a shared header and quiet dot-matrix icon columns
+  true or false settings start with is, like isVisible, older levels load with the new names
+boss
+  mirrorBoss - a ball that reflects what is around it, its hits flip your screen left to right
+  mirrorBoss2 - when you shoot, your reflection shoots back with a mob version of your gun
+  stentorBoss - its suck shows as a faint green circle with shrinking rings
+  stentorBoss - no longer sheds small stentors, 1.1x suck, 0.9x damage taken
+  stentorBoss3 - 1.15x suck, 0.9x damage taken
 settings
-  settings global matches the menu in console and logs changes
-  uiHue and uiChroma sliders to customize the color of menus, title page, and level editor
-pause menu: controls menu to look up and rebind keys mid-game
+  title screen settings has a console box with the last three lines above it
+  default uiHue is 230, and uiReset() replaces resetUiColor()
+testing mode: mouse wheel zooms in and out
+  testing mode's list of keys is half as tall, with two columns and normal line spacing
 
 bug fixes
-  community levels: removed yingYang, tlinat, cantilever, and dojo
-  level editor: blocks keep their custom collisions after you pick them up or throw them
-  level editor: picking a dropdown or pressing enter in a field returns focus to the game
-  level editor: mob tier shows "default" and stays easy to click before you pick a tier
-  eigenstate: swapping while holding your other state no longer lets you stand on it
-  energy conservation: no more lag from too many energy sparkles, like with neutron bombs
-  experiment mode: search filters like guntech ignore capital letters
-  penrose process: no longer doubles energy while invulnerable
-  angled jumps
-    work from a standstill, just after leaving a ramp, and where two surfaces meet
-    pressing a direction just after jump still angles the jump
-    jumping sideways from a standstill on flat ground goes as far as a running jump
-  title page
-    community levels stay in front of the start, editor, and experiment buttons
-    the title page goes idle again after turning off performance mode
-    in a narrow window the block starts on the floor, not falling onto the logo
-    pressing fullscreen no longer leaves its key highlighted
-    seed inspector buttons fit in narrow windows
-    the browser tab goes back to "n-gon" instead of keeping the last level's name
-    the in-game console no longer stays over the menus after leaving the editor or training
-    the updates menu stops short of the start and editor buttons instead of going under them
-    esc cancels rebinding a key instead of binding it to escape
-  music: updated broken apple music links for undertale and deltarune
-  pause menu
-    the fullscreen hint updates when entering or leaving fullscreen
-    console commands keep sections open and preserve the tech search
-    long seeds wrap so you can still see the mouse position
-    tech count and mass stay right-aligned in simulation variables
-    sorting tech no longer changes the options in an open tech draft
-    open sections and the tech search stay put when ejecting tech
-    changing settings with the keyboard keeps focus on the button
-    the two columns stack when the window is too narrow for them to fit side by side
-    holding down the pause key no longer keeps pausing and unpausing
-  settings
-    performance mode keeps your setting through training and the tutorial
-    checkpoint buttons use standard tooltips instead of popovers that cover them
-    typing a checkpoint code no longer sends keys to the game
-    checkpoint exports keep the right level name even if the run advances
+  running or jumping into a wall no longer sometimes lets you jump off its side (sorry)
+  losing nitinol during a wall grab no longer leaves pseudoelasticity's fire rate on
+  rewind trails and history effects line up with your head when your size changes
 
 
 
 *********************************************************** TODO *****************************************************
 
 
+
+
+tech: name? - instantly teleport to the ground after releasing jump
+    teleport goes through mobs, collides with blocks and map
+    issues and conflicts?
+    seems too weak
+
+
 UI update?
     training and progression level pool interface is kinda ugly
-
+    move controls menu into the settings menu
+        click a function pops open a nested object with the keys
 
 add some of the new community maps to the base game
     and remove some of the lowest ranked community maps

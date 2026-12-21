@@ -8,6 +8,8 @@ const consoleMirror = {
     isShownByLoop: false, //the main loop catches its own errors, because browsers hide error details from window error events when the game runs from file://
     isLogging: false, //stops a console.log inside the in-game console from looping forever
     titleLogs: [], //the title screen covers the in-game console, so these wait until the first level starts
+    splashLogs: [], //recent lines shown above the splash screen settings console
+    splashMaxLines: 3,
     escape(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     },
@@ -20,9 +22,37 @@ const consoleMirror = {
     errorHTML(error, frames = consoleMirror.frames(error.stack)) { //the error message, then the file and line number of each function in the call stack
         return consoleMirror.escape(error) + frames.slice(0, 8).map(line => `<br>&nbsp;&nbsp;${consoleMirror.escape(consoleMirror.shortFile(line))}`).join("")
     },
+    renderSplashLog() {
+        const el = document.getElementById("splash-console-log")
+        if (!el) return
+        el.innerHTML = consoleMirror.splashLogs.slice(-consoleMirror.splashMaxLines).join("<br>")
+        if (el.parentElement) el.parentElement.scrollTop = el.parentElement.scrollHeight
+    },
+    pushSplashLog(html) {
+        if (html === "" || html === null || html === undefined) return
+        const lines = String(html).split(/<br\s*\/?>/i).filter(Boolean)
+        if (!lines.length) return
+        //if one entry has more than splashMaxLines lines (like an error stack), keep its top lines so the message isn't pushed off
+        consoleMirror.splashLogs.push(...lines.slice(0, consoleMirror.splashMaxLines))
+        if (consoleMirror.splashLogs.length > consoleMirror.splashMaxLines) {
+            consoleMirror.splashLogs.splice(0, consoleMirror.splashLogs.length - consoleMirror.splashMaxLines)
+        }
+        consoleMirror.renderSplashLog()
+    },
+    syncSplashFromTextLog() {
+        const log = document.getElementById("text-log")
+        if (log && log.innerHTML) {
+            const lines = log.innerHTML.split(/<br\s*\/?>/i).filter(Boolean)
+            if (lines.length) consoleMirror.splashLogs = lines.slice(-consoleMirror.splashMaxLines)
+        }
+        consoleMirror.renderSplashLog()
+        const el = document.getElementById("splash-console-input")
+        if (el && pauseConsole.history.length) el.placeholder = ""
+    },
     print(html, time) {
         if (simulation.onTitlePage) {
-            if (consoleMirror.titleLogs.length < 10) consoleMirror.titleLogs.push(html)
+            if (!pauseConsole.isRunning && consoleMirror.titleLogs.length < 10) consoleMirror.titleLogs.push(html)
+            consoleMirror.pushSplashLog(html)
             return
         }
         //skip a message that's still the last line, like an error that happens every frame
@@ -76,8 +106,12 @@ const consoleMirror = {
             consoleMirror.isLogging = false
         }
     },
-    logSetting(html) { //logs a setting change to the in-game console only (skipped on the splash screen and when run from pauseConsole)
-        if (simulation.onTitlePage || pauseConsole.isRunning) return
+    logSetting(html) { //logs a setting change to the in-game console or splash settings console (skipped when run from pauseConsole)
+        if (pauseConsole.isRunning) return
+        if (simulation.onTitlePage) {
+            consoleMirror.pushSplashLog(html)
+            return
+        }
         const log = document.getElementById("text-log")
         if (simulation.paused && log && simulation.lastLogTime <= m.cycle && log.innerHTML && !localSettings.isHideHUD) {
             simulation.lastLogTime = m.cycle + 1
@@ -111,21 +145,21 @@ const pauseConsole = {
     historyIndex: 0,
     draft: "", //what's typed so far, kept when the pause menu is rebuilt
     html: `<div id="pause-console"><span class='color-symbol'>&gt;</span><input type="text" id="pause-console-input" spellcheck="false" autocomplete="off" placeholder="console"></div>`,
-    setup() { //called after the pause menu is rebuilt
-        const el = document.getElementById("pause-console-input")
+    setup(id = "pause-console-input") { //called after the pause menu is rebuilt, and once at startup for the splash settings console
+        const el = document.getElementById(id)
         if (!el) return
         el.value = pauseConsole.draft
         if (pauseConsole.history.length) el.placeholder = "" //only hint at what the box is for until it's been used
         el.addEventListener("input", () => { pauseConsole.draft = el.value })
         //let key releases reach the game so controls held before focusing here can clear
         el.addEventListener("keydown", event => {
-            if (el.offsetParent === null) { //the pause menu closed without removing focus (firefox), so give the keys back to the game
+            if (el.offsetParent === null) { //the menu closed without removing focus (firefox), so give the keys back to the game
                 el.blur()
                 return
             }
             event.stopPropagation() //typing shouldn't move, unpause, or switch guns
             if (event.key === "Enter" && !event.isComposing) {
-                pauseConsole.run(el.value)
+                pauseConsole.run(el.value, el)
             } else if (event.key === "Escape") {
                 el.blur()
             } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
@@ -136,31 +170,46 @@ const pauseConsole = {
             }
         })
     },
-    run(code) {
+    run(code, sourceEl = null) {
         if (!code.trim()) return
-        //pausing hides the in-game console, so the next message would replace it, keep adding to the log shown in the pause menu instead
+        const isSplash = !!simulation.onTitlePage
         const log = document.getElementById("text-log")
-        if (simulation.lastLogTime <= m.cycle && log.innerHTML && !localSettings.isHideHUD) {
-            simulation.lastLogTime = m.cycle + 1
-            log.style.display = "inline"
+        if (!isSplash) {
+            //pausing hides the in-game console, so the next message would replace it, keep adding to the log shown in the pause menu instead
+            if (simulation.lastLogTime <= m.cycle && log.innerHTML && !localSettings.isHideHUD) {
+                simulation.lastLogTime = m.cycle + 1
+                log.style.display = "inline"
+            }
+            tech.setCheating()
         }
-        tech.setCheating()
         pauseConsole.history.push(code)
         pauseConsole.historyIndex = pauseConsole.history.length
         pauseConsole.draft = ""
-        simulation.inGameConsole(`<span class='color-symbol'>&gt;</span> ${consoleMirror.escape(code)}`)
+        if (sourceEl) {
+            sourceEl.value = ""
+            sourceEl.placeholder = ""
+        }
+        const write = html => isSplash ? consoleMirror.pushSplashLog(html) : simulation.inGameConsole(html)
+        write(`<span class='color-symbol'>&gt;</span> ${consoleMirror.escape(code)}`)
         pauseConsole.isRunning = true
         try {
             const result = window.eval(code) //indirect eval runs in the global scope, so tech, m, b, spawn, and powerUps all work
-            if (result !== undefined) simulation.inGameConsole(`<span class='color-symbol'>&lt;</span> ${consoleMirror.formatValue(result)}`)
+            if (result !== undefined) write(`<span class='color-symbol'>&lt;</span> ${consoleMirror.formatValue(result)}`)
         } catch (error) {
             const frames = consoleMirror.frames(error && error.stack)
             const end = frames.findIndex(line => line.includes("console-mirror.js") && !line.includes("eval")) //hide the call stack of this console, it's the same every time
-            simulation.inGameConsole(`<strong style='color:red;'>ERROR:</strong> ${error && error.stack ? consoleMirror.errorHTML(error, end === -1 ? frames : frames.slice(0, end)) : consoleMirror.formatValue(error)}`)
+            write(`<strong style='color:red;'>ERROR:</strong> ${error && error.stack ? consoleMirror.errorHTML(error, end === -1 ? frames : frames.slice(0, end)) : consoleMirror.formatValue(error)}`)
         } finally {
             pauseConsole.isRunning = false
         }
-        if (document.getElementById("pause-grid-left").style.display !== "none") { //rebuild the pause menu to show new tech, guns, and the console output
+        if (isSplash) {
+            const el = sourceEl || document.getElementById("splash-console-input")
+            if (el) {
+                el.value = ""
+                el.placeholder = ""
+                if (simulation.onTitlePage && !simulation.isStartingGame && el.offsetParent !== null) el.focus()
+            }
+        } else if (document.getElementById("pause-grid-left").style.display !== "none") { //rebuild the pause menu to show new tech, guns, and the console output
             build.pauseGrid()
             requestAnimationFrame(() => { //after pauseGrid restores which details are open
                 const details = document.getElementById("console-log-details")

@@ -10,7 +10,7 @@ Object.assign(autopilot, {
     size() { //the standing player, from the middle of their feet
         const scale = player.scale || 1
         //Down also changes size with scale invariance. Plan for standing clearance at small size.
-        return { halfWidth: 25 * scale, height: 132 * scale, crouchHeight: (tech.isScaleInvariance && scale < 1 ? 132 : 96) * scale, foot: 14 * scale }
+        return { halfWidth: 25 * scale, height: 132 * scale, crouchHeight: (tech.isScaleInvariance && scale < m.skin.baseScale() ? 132 : 96) * scale, foot: 14 * scale }
     },
     physics() { //what one cycle does to the player's velocity, like Matter's Body.update
         const dt2 = simulation.delta * simulation.delta

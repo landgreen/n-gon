@@ -110,8 +110,8 @@ function playerOnGroundCheck(event) {
                 //sets a hard land where player stays in a crouch for a bit and can't jump
                 //crouch is forced in groundControl below
 
-                const momentum = player.velocity.y * player.mass //player mass is 5 so this triggers at 26 down velocity, unless the player is holding something
-                if (momentum > m.hardLanding && !(input.up && Math.abs(player.velocity.x) > 7.5)) { //&& !input.up
+                const momentum = m.down(player.velocity) * player.mass //player mass is 5 so this triggers at 26 down velocity, unless the player is holding something
+                if (momentum > m.hardLanding && !(input.up && Math.abs(m.side(player.velocity)) > 7.5)) { //&& !input.up
                     m.doCrouch();
                     m.yOff = m.yOffWhen.jump;
                     m.hardLandCD = m.cycle + m.hardLandCDScale * Math.min(momentum / 6.5 - 6, 40)
@@ -119,7 +119,7 @@ function playerOnGroundCheck(event) {
                     if (tech.isFallWave && tech.isFallingDamage && momentum < 150) {
                         simulation.ephemera.push({
                             count: Math.floor(0.13 * m.hardLandCDScale * (momentum / 6.5 - 6)), //cycles before it self removes
-                            where: { x: m.pos.x, y: m.pos.y + 140 },
+                            where: m.near(0, 140 * player.scale),
                             do() {
                                 this.count--
                                 if (this.count < 0) simulation.removeEphemera(this)
@@ -138,7 +138,7 @@ function playerOnGroundCheck(event) {
                     if (tech.isFallWave) {
                         simulation.ephemera.push({
                             count: Math.floor(0.13 * m.hardLandCDScale * (momentum / 6.5 - 6)), //cycles before it self removes
-                            where: { x: m.pos.x, y: m.pos.y + 140 },
+                            where: m.near(0, 140 * player.scale),
                             do() {
                                 this.count--
                                 if (this.count < 0) simulation.removeEphemera(this)
@@ -153,10 +153,17 @@ function playerOnGroundCheck(event) {
     }
 
 
+    const isWall = who => { //taller than the player's center, the side of a low step still counts as ground
+        const center = m.down(player.position)
+        return who.vertices.some(v => m.down(v) < center)
+    }
+
+    if (m.isTurning()) return //nothing is below their feet until they line up with gravity
     for (let i = 0, j = event.pairs.length; i != j; ++i) {
         const { bodyA, bodyB } = event.pairs[i]
         const support = bodyA === jumpSensor ? bodyB : bodyB === jumpSensor ? bodyA : null
         if (!support || (support.alive === true && !(m.immuneCycle > m.cycle))) continue
+        if (Math.abs(m.down(event.pairs[i].collision.normal)) < 0.3 && !tech.isWallJump && isWall(support)) continue //moving fast or small, the jump sensor can reach the side of a wall, that isn't ground
         m.standingOn = support
         m.supports.push(support)
         enter()
@@ -434,7 +441,8 @@ function stopTunneling(who, fromX, fromY) {
     const dx = who.position.x - fromX
     const dy = who.position.y - fromY
     const stepSquared = dx * dx + dy * dy
-    if (!Number.isFinite(stepSquared) || stepSquared < 400) return
+    const minStep = 20 * Math.min(1, who.scale) //a smaller player gets past a wall's middle in a shorter step
+    if (!Number.isFinite(stepSquared) || stepSquared < minStep * minStep) return
     for (let i = 0; i < level.surfacePortals.length; i++) { //going into a surface portal passes through the map on purpose
         const pending = level.surfacePortals[i].pending
         for (let j = 0; j < pending.length; j++) if (pending[j].who === who) return

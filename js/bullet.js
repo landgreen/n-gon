@@ -188,6 +188,8 @@ const b = {
     },
     gravity: 0.0006, //most other bodies have   gravity = 0.001
     activeGun: null, //current gun in use by player
+    lastShotCycle: -1, //mirrorBoss2 reflects the previous cycle's shot, even after switching guns
+    lastShotGun: null,
     inventoryGun: 0,
     inventory: [], //list of what guns player has  // 0 starts with basic gun
     setFireMethod() {
@@ -238,10 +240,7 @@ const b = {
                     }
                     if (m.holdingTarget) m.drop();
                 }
-                Matter.Body.setVelocity(player, {
-                    x: 0,
-                    y: -55 * player.mass * simulation.g //undo gravity before it is added
-                });
+                m.setVelocity(0, -55 * player.mass * simulation.g) //undo gravity before it is added
                 player.force.x = 0
                 player.force.y = 0
             }
@@ -276,7 +275,7 @@ const b = {
     },
     fireWithAmmo() { //triggers after firing when you have ammo
         m.lastFireFieldCycle = m.cycle //automatic guns fire without the fire key
-        b.guns[b.activeGun].fire();
+        b.fireGun(b.guns[b.activeGun])
         b.spendAmmo()
         simulation.updateGunHUD();
         if (tech.isSecondShot && b.inventory.length > 1) {
@@ -301,6 +300,11 @@ const b = {
 
             m.fireCDcycle = CD
         }
+    },
+    fireGun(gun) { //manual and automatic shots both count for mirrorBoss2
+        if (gun.fire() === false) return //the gun was still cooling down
+        b.lastShotCycle = m.cycle
+        b.lastShotGun = gun.name
     },
     //outlier tech: every 5 seconds, after your gun fires, bullets near you get bigger, with the same density so they have more mass
     //the ephemera watches m.fireCDcycle and nearby bullets; projectiles own any child-size inheritance
@@ -676,13 +680,16 @@ const b = {
             }
         }
     },
+    isBulletDo: false, //true while bullets, bots, and mines run their code, so mirrorBoss2 only reflects lasers the player aims
     bulletDo() {
+        b.isBulletDo = true
         for (let i = 0, len = bullet.length; i < len; i++) {
             bullet[i].do();
         }
         for (let i = 0; i < body.length; i++) {
             if (body[i] && body[i].bulletType && body[i].do) body[i].do();
         }
+        b.isBulletDo = false
     },
     fireProps(cd, speed, dir, me) {
         m.fireCDcycle = m.cycle + Math.floor(cd * b.fireCDscale); // cool down
@@ -701,7 +708,7 @@ const b = {
         b.fireCDscale = tech.fireRate * tech.slowFire * tech.researchHaste * tech.slowFireDamage * tech.fastTimeFire / tech.inverseFireRate
         if (level.isSlowFireRate) b.fireCDscale *= (simulation.difficultyOptions.isStrongerConstraints) ? 3 : 2
         if (m.fieldMode === 6) b.fireCDscale *= 0.8
-        if (tech.isGrabFireRate && m.ledgeCoyote !== 0) b.fireCDscale *= 0.25
+        if (tech.isGrabFireRate && (m.ledgeCoyote !== 0 || m.isStuckToWall)) b.fireCDscale *= 0.2
         if (tech.isFireRateForGuns) b.fireCDscale *= 1 / (1 + 0.3 * Math.max(0, b.inventory.length)) //CDscale = 1 / (1 + (0.3 * count)); // Math.pow(0.76923, Math.max(0, b.inventory.length - 1))
         if (tech.isFireMoveLock) b.fireCDscale *= 0.33
         if (tech.isFluorescence && tech.fluorescenceFireEnd > m.cycle) b.fireCDscale *= 0.25
@@ -1009,7 +1016,11 @@ const b = {
                     Vector.dot(Vector.normalise(Vector.sub(best.who.position, path[last])), Vector.normalise(Vector.sub(path[last], path[last - 1]))) > 0.999 - 0.5 / best.who.radius
                     ? explosionRadius * 2 : explosionRadius;
             };
+            const reflectLaser = () => {
+                if (best.who?.reflectLaser && !b.isBulletDo) best.who.reflectLaser(path[path.length - 2], best, 20) //longer than a normal laser, since a pulse is only one cycle
+            }
             const impactRadii = [impactRadius()];
+            reflectLaser()
             // Trace the complete path before explosions can destroy or move surfaces.
             for (let i = 0; i < (tech.isWideLaser ? 0 : Math.max(0, tech.laserReflections - 2)); i++) {
                 const last = path.length - 1;
@@ -1021,6 +1032,7 @@ const b = {
                 path.push(best.who ? { x: best.x, y: best.y } : end);
                 if (!best.who) break;
                 impactRadii.push(impactRadius());
+                reflectLaser()
             }
             for (let i = 0; i < impactRadii.length; i++) {
                 const where = path[i + 1];
@@ -2286,11 +2298,11 @@ const b = {
                                     if (input.down) { //down
                                         this.isLocked = true //let go of down and the rope stays as long as you let it out
                                         dist = 0
-                                        player.force.y += 6.6 * player.mass * simulation.g; //adjust this to control fall rate while hooked and pressing down
+                                        m.addGravity(6.6); //adjust this to control fall rate while hooked and pressing down
                                     } else if (input.up) {
                                         this.isLocked = false //back to reeling in
                                         this.isSlowPull = false
-                                        player.force.y -= player.mass * simulation.g; //float up while hooked and pressing up
+                                        m.addGravity(-1); //float up while hooked and pressing up
                                     }
                                     if (m.energy < this.drain) this.isSlowPull = true
                                     if (this.isLocked && !input.down) {
@@ -4419,6 +4431,7 @@ const b = {
         };
         const laserHitMob = function () {
             if (best.who.alive) {
+                if (best.who.reflectLaser && !b.isBulletDo) best.who.reflectLaser(path[path.length - 2], best, 1)
                 best.who.locatePlayer();
                 if (best.who.damageReduction) {
                     if ( //iridescence
@@ -6165,21 +6178,38 @@ const b = {
             velocity = Vector.mult(velocity, 1.4)
             gravity *= 4
         }
+        if (tech.isSuperBallGravity) gravity *= 2.6
+        const durationScale = tech.isSuperBallGravity ? 2 : 1
         let dir = m.angle
         const me = bullet.length;
         bullet[me] = Bodies.polygon(where.x, where.y, 12, radius, b.fireAttributes(dir, false));
         Composite.add(engine.world, bullet[me]); //add bullet to world
         Matter.Body.setVelocity(bullet[me], velocity);
         Matter.Body.setDensity(bullet[me], 0.0007 + 0.0007 * tech.isSlime + 0.0007 * tech.isBulletTeleport);
-        bullet[me].endCycle = simulation.cycle + Math.floor(270 + 90 * Math.random());
+        bullet[me].endCycle = simulation.cycle + Math.floor((270 + 90 * Math.random()) * durationScale);
         bullet[me].minDmgSpeed = 0;
         bullet[me].restitution = 1;
         bullet[me].frictionAir = 0;
         bullet[me].friction = 0;
         bullet[me].frictionStatic = 0;
+        const applyGravity = tech.isSuperBallGravity
+            ? function () {
+                const dx = m.pos.x - this.position.x
+                const dy = m.pos.y - this.position.y
+                const dist = Math.hypot(dx, dy)
+                if (dist > 1) {
+                    const scale = this.mass * gravity / dist
+                    this.force.x += dx * scale
+                    this.force.y += dy * scale
+                }
+            }
+            : function () {
+                this.force.y += this.mass * gravity
+            }
         if (tech.isSlime) {
+            bullet[me].applyGravity = applyGravity
             bullet[me].collidePlayerDo = function () {
-                this.force.y += this.mass * gravity;;
+                this.applyGravity();
                 if (Matter.Query.collides(this, [player]).length && this.endCycle !== 0) {
                     this.endCycle = 0
                     Matter.Body.setVelocity(this, { x: 0, y: 0 })
@@ -6203,13 +6233,14 @@ const b = {
             bullet[me].do = function () {
                 this.cycle++
                 if (this.cycle > 2) this.do = this.collidePlayerDo
-                this.force.y += this.mass * gravity;
+                this.applyGravity();
             };
         } else if (tech.isBulletTeleport) {
+            bullet[me].applyGravity = applyGravity
             bullet[me].portFrequency = 25 + Math.floor(10 * Math.random())
             bullet[me].nextPortCycle = simulation.cycle + bullet[me].portFrequency
             bullet[me].do = function () {
-                this.force.y += this.mass * gravity;
+                this.applyGravity();
                 if (this.nextPortCycle < simulation.cycle) { //teleport around if you have tech.isBulletTeleport
                     this.nextPortCycle = simulation.cycle + this.portFrequency
                     const range = 33 * Math.sqrt(radius) * Math.random()
@@ -6218,9 +6249,7 @@ const b = {
                 }
             };
         } else {
-            bullet[me].do = function () {
-                this.force.y += this.mass * gravity;
-            };
+            bullet[me].do = applyGravity;
         }
         if (tech.isBallCleave) { //fatigue: blocks a ball hits make more balls and split into 2 pieces, pieces shatter
             bullet[me].cleaveCheck = function () {
@@ -6273,7 +6302,7 @@ const b = {
                 } else if (tech.isSuperBounce && !tech.isFoamBall) { //foam already used up the ball
                     const cycle = () => {
                         Matter.Body.setDensity(this, (0.0007 + 0.0007 * tech.isSlime + 0.0007 * tech.isBulletTeleport) * 1.33);//33% more density and damage
-                        this.endCycle = simulation.cycle + Math.floor(300 + 90 * Math.random()); //reset to full duration of time
+                        this.endCycle = simulation.cycle + Math.floor((300 + 90 * Math.random()) * durationScale); //reset to full duration of time
                         Matter.Body.setVelocity(this, Vector.mult(Vector.normalise(this.velocity), 60)); //reset to high velocity
                         let count = 5
                         const wait = () => {
@@ -8032,7 +8061,7 @@ const b = {
                     }
                 }
                 let history = m.history[(simulation.cycle - this.followDelay) % 600]
-                Matter.Body.setPosition(this, { x: history.position.x, y: history.position.y - history.yOff + 24.2859 }) //bullets move with player
+                Matter.Body.setPosition(this, m.historyPos(history)) //bullets move with player
             }
         })
         Composite.add(engine.world, bullet[me]); //add bullet to world
@@ -8934,8 +8963,8 @@ const b = {
                         });
                     }
                 } else {
-                    player.force.x -= 0.06 * Math.cos(m.angle) * Math.min(1, 3 / (0.1 + Math.abs(player.velocity.x)))
-                    player.force.y -= 0.006 * Math.sin(m.angle) //reduce knock back in vertical direction to stop super jumps
+                    const aim = m.lookAngle()
+                    m.addForce(-0.06 * Math.cos(aim) * Math.min(1, 3 / (0.1 + Math.abs(m.side(player.velocity)))), -0.006 * Math.sin(aim)) //reduce knock back in the player's vertical direction to stop super jumps
                 }
             },
             fireNormal() {
@@ -9033,8 +9062,8 @@ const b = {
                     }
                 } else {
                     const KNOCK = 0.01
-                    player.force.x -= KNOCK * Math.cos(m.angle)
-                    player.force.y -= KNOCK * Math.sin(m.angle) * 0.5 //reduce knock back in vertical direction to stop super jumps
+                    const aim = m.lookAngle()
+                    m.addForce(-KNOCK * Math.cos(aim), -KNOCK * Math.sin(aim) * 0.5) //reduce knock back in the player's vertical direction to stop super jumps
                 }
             },
             fireRecoilRivets() {
@@ -9128,10 +9157,8 @@ const b = {
                         });
                     }
                 } else {
-                    player.force.x -= 0.2 * Math.cos(m.angle) * Math.min(1, 3 / (0.1 + Math.abs(player.velocity.x)))
-                    // player.force.x -= 0.06 * Math.cos(m.angle) * Math.min(1, 3 / (0.1 + Math.abs(player.velocity.x)))
-
-                    player.force.y -= 0.02 * Math.sin(m.angle) //reduce knock back in vertical direction to stop super jumps
+                    const aim = m.lookAngle()
+                    m.addForce(-0.2 * Math.cos(aim) * Math.min(1, 3 / (0.1 + Math.abs(m.side(player.velocity)))), -0.02 * Math.sin(aim)) //reduce knock back in the player's vertical direction to stop super jumps
                 }
             },
             fireInstantFireRate() {
@@ -9189,13 +9216,14 @@ const b = {
                         //Higgs mechanism, no recoil (repeater shots fire after b.fireFloat has already locked the player)
                     } else if (tech.isShotgunReversed) {
                         player.force.x += 1.5 * knock * Math.cos(m.angle)
-                        player.force.y += 1.5 * knock * Math.sin(m.angle) - 3 * player.mass * simulation.g
+                        player.force.y += 1.5 * knock * Math.sin(m.angle)
+                        m.addGravity(-3)
                     } else if (tech.isShotgunRecoil) {
                         player.force.x -= 2 * knock * Math.cos(m.angle)
                         player.force.y -= 2 * knock * Math.sin(m.angle)
                     } else {
-                        player.force.x -= knock * Math.cos(m.angle)
-                        player.force.y -= knock * Math.sin(m.angle) * 0.5 //reduce knock back in vertical direction to stop super jumps
+                        const aim = m.lookAngle()
+                        m.addForce(-knock * Math.cos(aim), -knock * Math.sin(aim) * 0.5) //reduce knock back in the player's vertical direction to stop super jumps
                     }
                 }
                 const spray = (num = 16) => {
@@ -9700,7 +9728,7 @@ const b = {
                 if (input.fire || m.isHolding) {
                     m.fireCDcycle = Math.max(m.fireCDcycle, m.cycle + 1) //don't shorten a longer cooldown, like from salvo
                 } else if (this.waveFireCD < m.cycle) {
-                    this.fire();
+                    b.fireGun(this)
                 }
             },
             do360Longitudinal() {
@@ -9708,7 +9736,7 @@ const b = {
             },
             CDcount: 0,
             fire360Longitudinal() {
-                if (this.waveFireCD >= m.cycle) return //pressing fire calls this directly, so clicking can't beat the fire rate
+                if (this.waveFireCD >= m.cycle) return false
                 const timeSlow = m.isTimeDilated ? 2 : 1
                 const s = Math.floor(timeSlow * (m.crouch ? 10 : 15) * b.fireCDscale)
                 if (tech.amplitudeCount) {
@@ -9731,7 +9759,7 @@ const b = {
                 this.autoFire();
             },
             fireLongitudinal() {
-                if (this.waveFireCD >= m.cycle) return //pressing fire calls this directly, so clicking can't beat the fire rate
+                if (this.waveFireCD >= m.cycle) return false
                 const timeSlow = m.isTimeDilated ? 2 : 1
                 this.waveFireCD = m.cycle + Math.floor(timeSlow * (m.crouch ? 10 : 15) * b.fireCDscale); // cool down
 
@@ -10303,26 +10331,16 @@ const b = {
             charge: 0,
             isDischarge: false,
             knockBack: 0.0005, //set in tech: cavitation
-            applyKnock(velocity) {
-                if (m.onGround) {
-                    if (m.crouch) {
-                        player.force.x -= 0.1 * this.knockBack * velocity.x
-                        //no vertical force in crouched
-                    } else {
-                        player.force.x -= 0.4 * this.knockBack * velocity.x
-                        if (velocity.y > 0) {
-                            player.force.y -= 4.3 * this.knockBack * velocity.y
-                        } else {
-                            player.force.y -= this.knockBack * velocity.y
-                        }
-                    }
+            applyKnock(velocity) { //in the player's own directions, firing at their feet lifts them more
+                const side = -this.knockBack * m.side(velocity)
+                const down = -this.knockBack * m.down(velocity)
+                const lift = down < 0 ? 4.3 * down : down
+                if (!m.onGround) {
+                    m.addForce(0.7 * side, lift)
+                } else if (m.crouch) {
+                    m.addForce(0.1 * side, 0) //no vertical force in crouched
                 } else {
-                    player.force.x -= 0.7 * this.knockBack * velocity.x
-                    if (velocity.y > 0) {
-                        player.force.y -= 4.3 * this.knockBack * velocity.y
-                    } else {
-                        player.force.y -= this.knockBack * velocity.y
-                    }
+                    m.addForce(0.4 * side, lift)
                 }
 
             },
@@ -10341,10 +10359,8 @@ const b = {
                 const radius = (tech.isLaminarFoam ? 9 : 5 + 8 * Math.random()) + (tech.isAmmoFoamSize && this.ammo < 300) * 12
                 const SPEED = speedFromRadius(radius) * (tech.isLaminarFoam ? 2 : 1)
                 const dir = m.angle + (tech.isLaminarFoam ? 0 : 0.15 * (Math.random() - 0.5))
-                const velocity = {
-                    x: 0.7 * player.velocity.x + SPEED * Math.cos(dir),
-                    y: 0.5 * player.velocity.y + SPEED * Math.sin(dir)
-                }
+                const carry = m.toWorld(0.7 * m.side(player.velocity), 0.5 * m.down(player.velocity))
+                const velocity = { x: carry.x + SPEED * Math.cos(dir), y: carry.y + SPEED * Math.sin(dir) }
                 const r = 30 * player.scale
                 const position = { x: m.pos.x + r * Math.cos(m.angle), y: m.pos.y + r * Math.sin(m.angle) }
                 const foam = b.foam(position, Vector.rotate(velocity, spread), radius)
@@ -10606,10 +10622,7 @@ const b = {
                         this.charge = 0;
                     } else { //charging
                         if (tech.isFireMoveLock) {
-                            Matter.Body.setVelocity(player, {
-                                x: 0,
-                                y: -55 * player.mass * simulation.g //undo gravity before it is added
-                            });
+                            m.setVelocity(0, -55 * player.mass * simulation.g) //undo gravity before it is added
                             player.force.x = 0
                             player.force.y = 0
                         }
@@ -10952,9 +10965,9 @@ const b = {
                                 ctx.beginPath();
                                 for (let i = 0; i < len; i++) {
                                     const history = m.history[(simulation.cycle - i * spacing) % 600]
-                                    const off = history.yOff - 24.2859
-                                    ctx.moveTo(history.position.x, history.position.y - off);
-                                    ctx.ellipse(history.position.x, history.position.y - off, mag, mag * 0.65, history.angle, 0, 2 * Math.PI)
+                                    const where = m.historyPos(history)
+                                    ctx.moveTo(where.x, where.y);
+                                    ctx.ellipse(where.x, where.y, mag, mag * 0.65, history.angle, 0, 2 * Math.PI)
                                 }
                                 ctx.fillStyle = `rgba(255,0,0,${0.09 * Math.sqrt(this.charge)})`;
                                 ctx.fill();
@@ -10964,11 +10977,7 @@ const b = {
                                         m.fireCDcycle = m.cycle + Math.floor(35 * b.fireCDscale); // cool down
                                         for (let i = 0; i < len; i++) {
                                             const history = m.history[(simulation.cycle - i * spacing) % 600]
-                                            const off = history.yOff - 24.2859
-                                            b.pulse(1.65 * this.charge * this.lensDamage, history.angle, {
-                                                x: history.position.x,
-                                                y: history.position.y - off
-                                            })
+                                            b.pulse(1.65 * this.charge * this.lensDamage, history.angle, m.historyPos(history))
                                         }
                                     }
                                     this.charge = 0;
@@ -11148,14 +11157,15 @@ const b = {
 
                 for (let i = 1, len = 1 + tech.historyLaser; i < len; i++) {
                     const history = m.history[(simulation.cycle - i * spacing) % 600]
-                    const off = history.yOff - 24.2859 + 2 * i
+                    const where = m.historyPos(history)
+                    where.y -= 2 * i
                     // ctx.globalAlpha = 0.13
                     b.laser({
-                        x: history.position.x + r * Math.cos(history.angle),
-                        y: history.position.y + r * Math.sin(history.angle) - off
+                        x: where.x + r * Math.cos(history.angle),
+                        y: where.y + r * Math.sin(history.angle)
                     }, {
-                        x: history.position.x + 3000 * Math.cos(history.angle),
-                        y: history.position.y + 3000 * Math.sin(history.angle) - off
+                        x: where.x + 3000 * Math.cos(history.angle),
+                        y: where.y + 3000 * Math.sin(history.angle)
                     }, 0.7 * dmg, tech.laserReflections, true);
                 }
                 // ctx.globalAlpha = 1

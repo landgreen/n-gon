@@ -391,7 +391,7 @@ Object.assign(autopilot, {
         autopilot.isHolding = false
         autopilot.pending = null
         if (autopilot.driveCarry(go)) return
-        if (tech.isScaleInvariance && player.scale > 1 && (autopilot.cur < 0 || autopilot.cur !== autopilot.goal)) {
+        if (tech.isScaleInvariance && player.scale > m.skin.baseScale() && (autopilot.cur < 0 || autopilot.cur !== autopilot.goal)) {
             const edge = autopilot.next?.[autopilot.cur]
             const to = edge && nodes[edge.to]
             const nearCrouch = to?.isCrouch && Math.abs(to.x - x) < 1.5 * autopilot.cell

@@ -55,8 +55,8 @@ const levelAnalysis = {
         const spawn = of("spawn")[0]
         const exit = of("exit")[0]
         const ground = of("map").slice()
-        if (spawn && spawn.bump) ground.push({ type: "map", x: spawn.x - 50, y: spawn.y + 40, width: 100, height: 20 }) //the bumps the doors stand on
-        if (exit && exit.bump) ground.push({ type: "map", x: exit.x, y: exit.y + 20, width: 100, height: 20 })
+        if (spawn && spawn.isBump) ground.push({ type: "map", x: spawn.x - 50, y: spawn.y + 40, width: 100, height: 20 }) //the bumps the doors stand on
+        if (exit && exit.isBump) ground.push({ type: "map", x: exit.x, y: exit.y + 20, width: 100, height: 20 })
         const code = levelData.codeText(data) //code elements and the level code
         return { data, of, spawn, exit, ground, code, inCode: text => code.includes(text), norms: levelAnalysis.norms, live: options.isLive ? levelAnalysis.live(data) : null, hidden: options.hidden || [] }
     },
@@ -292,9 +292,11 @@ const levelAnalysis = {
             spot(el.x, el.y, { height, distance: Math.max(normal.distance * Math.sqrt(height / normal.height), across) })
         }
         const lifts = [] //zones that carry the player to their top: wind pushing up harder than gravity, and gravity zones at 0 or less
-        for (const el of context.of("wind")) if (el.float || -el.vy > 0.0024 * gravity) lifts.push(el)
+        for (const el of context.of("wind")) if (el.isFloat || -el.vy > 0.0024 * gravity) lifts.push(el)
         for (const el of context.of("gravityZone")) {
-            if (el.gravity <= 0) lifts.push(el)
+            const isTurned = levelElements.wrapTurn(el.angle ?? -90) !== 270
+            const isUp = el.gravity * Math.sin((el.angle ?? -90) * Math.PI / 180) > -0.01 //pulls up or straight sideways, so nothing holds them down
+            if (el.gravity <= 0 || (isTurned && (el.isPlayerRotate !== false || isUp))) lifts.push(el) //one that turns the player lets them walk up a wall, or they fall up
             else if (el.gravity < 1) { //lighter inside, jumps from spots in it go higher
                 const scale = 1 / el.gravity
                 for (const s of spots) {

@@ -29,8 +29,8 @@ const spawn = {
     tier5Color: "rgba(255,40,120,1)", //fill for every T5 mob and healthBar5
     bossTier: [
         [],//T0
-        ["snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "hydraBoss", "centipedeBoss", "roundwormBoss", "tubeWormBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss"],//T1
-        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2"],//T2
+        ["snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "hydraBoss", "centipedeBoss", "roundwormBoss", "tubeWormBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss", "mirrorBoss"],//T1
+        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2"],//T2
         ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3", "stingrayBoss3"],//T3
         ["stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4", "roundwormBoss4", "jellyBoss4", "penroseBoss4", "zoomerBoss4"] //T4
         //finalBoss is T5
@@ -46,8 +46,8 @@ const spawn = {
         // "snakeSpitBoss", "laserBombingBoss", "blockBoss", "revolutionBoss", "slashBoss", "shieldingBoss",
         // "timeSkipBoss", "dragonFlyBoss", "beetleBoss", "sneakBoss", "mantisBoss", "laserLayerBoss",
         // "snakeBoss", "conductorBoss", 
-        "snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss",
-        "powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2",
+        "snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss", "mirrorBoss",
+        "powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2",
         "powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "stentorBoss3", "stingrayBoss3",
         // "stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4"
     ],
@@ -1089,7 +1089,7 @@ const spawn = {
                     // for (let i = 0, len = mob.length; i < len; ++i) {
                     //     mob[i].force.y -= 0.7 * simulation.g * mob[i].mass
                     // }
-                    player.force.y -= simulation.g * player.mass //g = 0.0024
+                    m.addGravity(-1)
                     Matter.Body.setVelocity(player, Vector.mult(player.velocity, 0.985)); //friction
                     //graphics
                     ctx.fillStyle = `rgba(0, 0, 0, ${0.03 + 0.03 * Math.random()})`;
@@ -6447,6 +6447,454 @@ const spawn = {
             this.harmZone(this.zapDelay);
         };
     },
+    mirrorBoss(x, y, radius = 169) {
+        spawn.mirrorBossSetup(x, y, radius, { tier: 1, damageReduction: 0.14, hitScale: 1.2, color: "#c3ccd6", isKaleidoscope: true, stageViews: [1, 1.75, 2.8, 4.2, 6.3] })
+    },
+    mirrorBoss2(x, y, radius = 169) { //your reflection shoots at you when you shoot
+        spawn.mirrorBossSetup(x, y, radius, { tier: 2, damageReduction: 0.14, hitScale: 0.55, color: "#d6c3c8", isShooter: true, stageViews: [3.5, 4.5, 6, 7, 9] })
+    },
+    mirrorBossSetup(x, y, radius, o) { //shared by mirrorBoss and mirrorBoss2, a charging ball filled with a reflection of the space next to it, on the player's side, starting zoomed out 5x until damaged, then zooming out (and splitting/warping) at 1/5th health thresholds
+        mobs.spawn(x, y, 0, radius, o.color);
+        const me = mob[mob.length - 1];
+        me.tier = o.tier
+        me.isBoss = true;
+        me.stroke = "transparent"; //no outline, it would give the boss away
+        Matter.Body.setDensity(me, 0.0035); //extra dense //normal is 0.001 //makes effective life much larger
+        me.damageReduction = o.damageReduction
+        const damageScale = me.damageScale
+        me.damageScale = function () { return o.hitScale * damageScale.call(this) } //it's heavy enough that its hits are at the max in collideMob(), so hitScale sets the damage
+        me.accelMag = (0.00018 + 0.00018 * Math.sqrt(simulation.accelScale)) * spawn.fasterBoss(1.2);
+        me.frictionAir = 0.01;
+        me.frictionStatic = 0;
+        me.friction = 0;
+        me.memory = 240;
+        me.onDeath = function () {
+            powerUps.spawnBossPowerUp(this.position.x, this.position.y)
+            simulation.resetScreenMirror()
+        };
+        me.onHit = function () { //flips the screen until the next hit, or until the boss or player dies or the level ends
+            simulation.mirrorScreen()
+        };
+        const stageSlices = [1, 2, 4, 6, 8]
+        const stageViews = o.stageViews //once damaged, zooming out at each 1/5th health breakpoint
+        const idleView = 5 //starts zoomed out before taking damage so players don't stumble into it unseen
+        let hasTakenDamage = false
+        let phaseStage = 0
+        const checkPhase = dmg => { //75-cycle invulnerability at each 1/5th health threshold; called from onDamage too so huge hits can't skip phases or one-shot
+            if (me.health < 1) hasTakenDamage = true
+            if (dmg === Infinity || !me.alive || simulation.cycle < me.statusImmuneUntilCycle) return
+            const stage = Math.min(4, Math.floor((1 - Math.max(0, me.health)) * 5))
+            if (stage > phaseStage) {
+                phaseStage++
+                me.health = 1 - phaseStage / 5
+                mobs.statusInvincible(me, 75)
+            }
+        }
+        me.onDamage = checkPhase
+        me.do = function () { //no health bar, it would give the boss away
+            checkPhase()
+            this.seePlayerByHistory(60);
+            this.checkStatus();
+            this.attraction();
+            if (o.isShooter) this.reflectShot()
+        };
+        me.nextShot = 0
+        me.shotDelay = 24 * spawn.fasterBoss(0.6)
+        me.reflectShot = function () { //when the player shoots, so does their reflection, if it's inside the boss
+            if (
+                b.lastShotCycle !== m.cycle - 1 || //guns fire after mobs, so this is a shot from the last cycle
+                this.nextShot > simulation.cycle || !isOnScreen || !this.seePlayer.recall || this.isStunned || this.isSlowed
+            ) return
+            const where = reflectedHead()
+            if (Vector.magnitude(Vector.sub(where, this.position)) > radius) return
+            const shot = shots[b.lastShotGun]
+            if (!shot) return //the laser bounces off the boss instead, see reflectLaser()
+            this.nextShot = simulation.cycle + Math.round(this.shotDelay * shot.delay)
+            shot.shoot(where.x, where.y, Math.atan2(m.pos.y - where.y, m.pos.x - where.x))
+        }
+        const reflectedHead = () => { //where the player's head shows in the reflection
+            const spot = reflectedSpot()
+            return { x: me.position.x - (m.pos.x - spot.x) / view, y: me.position.y + (m.pos.y - spot.y) / view }
+        }
+        const flipper = () => { //each attack flips the screen at most once, the boss flips it back when it dies, so attacks that outlast it don't flip it
+            let isUsed = false
+            return () => {
+                if (!isUsed && me.alive && mob.includes(me)) simulation.mirrorScreen()
+                isUsed = true
+            }
+        }
+        const ifHarmed = (act, flip) => { //runs some of an attack's code, and flips the screen if that hurt the player
+            const last = m.lastHarmCycle
+            m.lastHarmCycle = -1
+            act()
+            if (m.lastHarmCycle === -1) {
+                m.lastHarmCycle = last
+            } else {
+                flip()
+            }
+        }
+        const launch = (angle, speed) => { //sends off the mob bullet that was just spawned, starting shrunk when the reflection it comes from is zoomed out
+            const shot = mob[mob.length - 1]
+            shot.tier = o.tier
+            shot.collisionFilter.mask &= ~cat.mob //it starts inside the boss
+            Matter.Body.setVelocity(shot, { x: speed * Math.cos(angle), y: speed * Math.sin(angle) })
+            const normalRadius = shot.radius
+            const normalMass = shot.mass
+            const startSize = Math.min(1, 1 / view) //never bigger than normal size
+            let size = 1
+            const setSize = goal => {
+                if (goal === size) return
+                Matter.Body.scale(shot, goal / size, goal / size)
+                Matter.Body.setMass(shot, normalMass) //keep mass so contact damage and bullet health don't change with size
+                size = goal
+                shot.radius = normalRadius * size
+            }
+            if (startSize < 1) {
+                setSize(startSize)
+                let age = 0
+                const act = shot.do
+                shot.do = function () {
+                    if (age < 60) { //eases to its normal size over 1 second, quickly at first
+                        age++
+                        setSize(age < 60 ? 1 + (startSize - 1) * (1 - age / 60) ** 2 : 1)
+                    }
+                    act.call(this)
+                }
+            }
+            const flip = flipper()
+            const { onHit, onDeath } = shot
+            shot.onHit = function () {
+                setSize(1)
+                onHit.call(this)
+                flip()
+            }
+            shot.onDeath = function () { //some explode
+                ifHarmed(() => onDeath.call(this), flip)
+            }
+            mob.splice(mob.indexOf(me), 0, mob.pop()) //mobs are drawn last to first, so this draws the shot on top of the boss as it flies out
+        }
+        const attack = (cycles, act) => { //an attack with no body, like a sword
+            const flip = flipper()
+            let count = 0
+            simulation.ephemera.push({
+                name: "mirrorBoss attack",
+                do() {
+                    if (count >= cycles || !me.alive || !mob.includes(me)) {
+                        simulation.removeEphemera(this)
+                        return
+                    }
+                    if (m.isTimeDilated) return //time is stopped for mobs too
+                    count++
+                    m.damageSource = me //for the death summary
+                    ifHarmed(() => act(count), flip)
+                    m.damageSource = null
+                },
+            })
+        }
+        const spread = width => width * (Math.random() - 0.5)
+        const aimUp = (angle, speed) => Math.atan2(Math.sin(angle) - me.distanceToPlayer() * 0.14 / speed ** 2, Math.cos(angle)) //makes up for how far a shooter's bullet falls on the way
+        const basic = { //a fast shooter bullet
+            delay: 1,
+            shoot(x, y, angle) {
+                spawn.bullet(x, y, o.tier, 10)
+                launch(aimUp(angle, 22), 22)
+            }
+        }
+        const shots = { //what the reflection shoots for each of the player's guns, mostly attacks from other mobs, a bigger delay means it shoots less often
+            "nail gun": basic,
+            "shotgun": { //a spray of little shooter bullets
+                delay: 1.5,
+                shoot(x, y, angle) {
+                    for (let i = 0; i < 8; i++) {
+                        spawn.bullet(x, y, o.tier, 5)
+                        launch(aimUp(angle, 16) + spread(0.6), 13 + 6 * Math.random())
+                    }
+                }
+            },
+            "super balls": { //a pitcher's ball
+                delay: 0.5,
+                shoot(x, y, angle) {
+                    spawn.ball(x, y, 8)
+                    mob[mob.length - 1].drawOutline = true
+                    launch(angle + spread(0.3), 11)
+                }
+            },
+            "wave": { //an expanding arc through walls, each wave hits once
+                delay: 6.25,
+                shoot(x, y, angle) {
+                    const halfArc = 0.24
+                    let hit = false
+                    attack(120, count => {
+                        const r = 12 * count
+                        ctx.beginPath()
+                        ctx.arc(x, y, r, angle - halfArc, angle + halfArc)
+                        ctx.lineWidth = 6
+                        ctx.strokeStyle = "#f33"
+                        ctx.stroke()
+                        if (hit || m.immuneCycle >= m.cycle) return
+                        for (const part of [playerHead, playerBody]) {
+                            const dx = part.position.x - x, dy = part.position.y - y
+                            if (Math.abs(Math.hypot(dx, dy) - r) > 3 + 25 * player.scale) continue
+                            if (Math.abs(m.wrapAngle(Math.atan2(dy, dx) - angle)) > halfArc) continue
+                            hit = true
+                            m.immuneCycle = m.cycle + m.collisionImmuneCycles
+                            m.takeDamage(0.04 * damageScale.call(me))
+                            break
+                        }
+                    })
+                }
+            },
+            "missiles": { //sniper bullets, they explode
+                delay: 1.25,
+                shoot(x, y, angle) {
+                    spawn.sniperBullet(x, y, 8)
+                    launch(angle, 24)
+                }
+            },
+            "grenades": { //a mortar's grenade, with the same timing
+                delay: 1.5,
+                shoot(x, y, angle) {
+                    const speed = 12
+                    spawn.grenade(x, y, o.tier, Math.max(40, Math.min(Math.hypot(m.pos.x - x, m.pos.y - y) / speed, 240)))
+                    launch(angle, speed)
+                }
+            },
+            "spores": { //a burst of launcher seekers
+                delay: 2.5,
+                shoot(x, y, angle) {
+                    for (let i = 0; i < 4; i++) {
+                        spawn.seeker(x, y, o.tier, 7)
+                        launch(angle + spread(3), 5 + 5 * Math.random())
+                    }
+                }
+            },
+            "drones": { //seekers one at a time
+                delay: 1.5,
+                shoot(x, y, angle) {
+                    spawn.seeker(x, y, o.tier, 8)
+                    launch(angle + spread(1), 10)
+                }
+            },
+            "foam": basic,
+            "harpoon": { //a slasher's sword, but it stabs straight out, slowly enough to dodge, then snaps back
+                delay: 3,
+                shoot(x, y, angle) {
+                    const reach = 550
+                    const out = 60 //cycles to reach full length
+                    const back = 10
+                    const sword = { swordRadius: 0, swordDamage: 0.06 * damageScale.call(me) }
+                    const offset = Vector.sub({ x, y }, me.position) //stays on the same part of the boss, following the reflection would track the player's jumps
+                    attack(out + back, count => {
+                        sword.swordRadius = reach * Math.min(count / out, (out + back - count) / back)
+                        me.laserSword.call(sword, Vector.add(me.position, offset), angle)
+                    })
+                }
+            },
+            "mine": { //hoppers
+                delay: 3,
+                shoot(x, y, angle) {
+                    spawn.hopBullet(x, y, o.tier)
+                    launch(angle, 12)
+                }
+            },
+        }
+        const beams = [] //mob lasers bouncing off the boss
+        if (o.isShooter) me.reflectLaser = function (from, hit, cycles) { //called when the player's laser hits it, a mob laser follows the player's laser as it bounces off
+            if (!m.isTimeDilated) beams.push({ cycles, where: { x: hit.x, y: hit.y }, direction: bounce(from, hit) })
+        }
+        const bounce = (from, hit) => { //direction a laser leaves a surface
+            const normal = Vector.perp(Vector.normalise(Vector.sub(hit.v1, hit.v2)))
+            const incoming = Vector.normalise(Vector.sub(hit, from))
+            return Vector.sub(incoming, Vector.mult(normal, 2 * Vector.dot(incoming, normal)))
+        }
+        const runBeams = () => {
+            if (!beams.length || m.isTimeDilated) return
+            let target = null //where a beam hits the player, several beams at once do the same damage as one
+            ctx.beginPath()
+            for (let i = beams.length - 1; i > -1; i--) {
+                let { where, direction } = beams[i]
+                ctx.moveTo(where.x, where.y)
+                for (let j = 0; j < 3; j++) { //after it leaves the boss it bounces 2 more times, off the map, blocks, or the boss again
+                    const look = Vector.add(where, Vector.mult(direction, 8000))
+                    const best = vertexCollision(where, look, m.isCloak ? [map, body, [me]] : [map, body, [me], [playerBody, playerHead]], 0.0001) //skips the surface it's leaving
+                    const end = best.who ? best : look
+                    ctx.lineTo(end.x, end.y)
+                    if (best.who === playerBody || best.who === playerHead) target = best
+                    if (!best.who || target === best) break //the player blocks it
+                    direction = bounce(where, best)
+                    where = { x: best.x, y: best.y }
+                }
+                beams[i].cycles--
+                if (beams[i].cycles < 1) beams.splice(i, 1)
+            }
+            ctx.strokeStyle = "rgba(255,0,0,0.15)" //a glow, so it stands out from the player's laser under it
+            ctx.lineWidth = 16
+            ctx.stroke()
+            ctx.strokeStyle = "#f00"
+            ctx.lineWidth = 4
+            ctx.setLineDash([50 + 120 * Math.random(), 50 * Math.random()])
+            ctx.stroke()
+            ctx.setLineDash([])
+            if (target && m.immuneCycle < m.cycle) {
+                const dmg = 0.003 * damageScale.call(me) //every cycle, the same rate as laser mobs
+                m.damageSource = me //for the death summary
+                m.takeDamage(dmg)
+                m.damageSource = null
+                ctx.fillStyle = "#f00"
+                ctx.beginPath()
+                ctx.arc(target.x, target.y, dmg * 3000, 0, 2 * Math.PI)
+                ctx.fill()
+            }
+        }
+
+        //the reflection is copied at the end of each frame, after the player, map, and bullets are drawn, and used as the fill on the next frame
+        //so status effects and stuck bullets still draw on top, unlike level.mirror() which covers everything
+        const half = Math.ceil(radius) + 2 //a bit past the edge of the boss
+        const buffer = document.createElement("canvas"); //1 pixel per world unit, centered on the boss
+        buffer.width = buffer.height = 2 * half
+        const bufferCtx = buffer.getContext("2d")
+        const source = document.createElement("canvas") //holds the single reflection before kaleidoscope tiling or ring warping
+        source.width = source.height = 2 * half
+        const sourceCtx = source.getContext("2d")
+        const sliceCount = () => o.isKaleidoscope ? stageSlices[phaseStage] : 1 //Tier 1 splits into even mirrored kaleidoscope wedges: 1, 2, 4, 6, 8
+        const viewGoal = () => hasTakenDamage ? stageViews[phaseStage] : idleView
+        let view = viewGoal()
+        let angle = Math.atan2(m.pos.y - y, m.pos.x - x) //direction to the spot it reflects
+        const spotOffset = { x: radius * (1 + view) * Math.cos(angle), y: radius * (1 + view) * Math.sin(angle) }
+        let wedgeAngle = Math.atan2(m.pos.y - (y + spotOffset.y), -(m.pos.x - (x + spotOffset.x))) //center angle of the sampled kaleidoscope wedge in source space
+        let isOnScreen = false
+        const reflectedSpot = () => ({ x: me.position.x + spotOffset.x, y: me.position.y + spotOffset.y })
+        let reflection = null
+        const patternMatrix = new DOMMatrix()
+        Object.defineProperty(me, "fill", {
+            configurable: true,
+            enumerable: true,
+            get() {
+                if (!reflection || !this.alive) return o.color //nothing to reflect until the first frame it's near the screen
+                patternMatrix.e = this.position.x - half //patterns are placed in world space, so keep it on the boss
+                patternMatrix.f = this.position.y - half
+                reflection.setTransform(patternMatrix)
+                return reflection
+            },
+            set(value) {
+                o.color = value
+            },
+        })
+        const size = 2 * half
+        simulation.ephemera.unshift({ //ephemera runs backwards, so this copies the canvas after ordinary effects
+            name: "mirrorBoss",
+            do() {
+                if (!me.alive || !mob.includes(me)) {
+                    simulation.removeEphemera(this)
+                    return
+                }
+                runBeams()
+                //it reflects a spot right next to the boss, always upright and swapped left to right like a wall mirror
+                //the spot slides around the boss toward the player, where the camera is, slowly for small changes like jumps and faster when the player is behind it
+                const { x, y } = me.position
+                const slices = sliceCount()
+                const goal = Math.atan2(m.pos.y - y, m.pos.x - x)
+                const turn = Math.atan2(Math.sin(goal - angle), Math.cos(goal - angle)) //the short way around
+                angle += Math.max(-0.06, Math.min(0.06, turn * (0.01 + 0.03 * Math.abs(turn))))
+                view += 0.1 * (viewGoal() - view) //eases to the new zoom after a hit
+                if (slices > 1) { //once shattered, look between the boss and player so the player stays near the rim of the reflection
+                    const dx = m.pos.x - x, dy = m.pos.y - y
+                    const dist = Math.hypot(dx, dy)
+                    const goalDist = Math.max(0, dist - 0.68 * radius * view)
+                    const scale = dist > 0 ? goalDist / dist : 0
+                    spotOffset.x += 0.18 * (dx * scale - spotOffset.x)
+                    spotOffset.y += 0.18 * (dy * scale - spotOffset.y)
+                } else {
+                    spotOffset.x = radius * (1 + view) * Math.cos(angle)
+                    spotOffset.y = radius * (1 + view) * Math.sin(angle)
+                }
+                const spot = reflectedSpot()
+                const relX = -(m.pos.x - spot.x), relY = m.pos.y - spot.y
+                const targetWedge = Math.hypot(relX, relY) > 1 ? Math.atan2(relY, relX) : Math.atan2(m.pos.y - y, -(m.pos.x - x))
+                if (slices > 1) {
+                    const wedgeTurn = Math.atan2(Math.sin(targetWedge - wedgeAngle), Math.cos(targetWedge - wedgeAngle))
+                    wedgeAngle += 0.2 * wedgeTurn
+                } else {
+                    wedgeAngle = targetWedge
+                }
+                if (simulation.isTimeSkipping) return
+                const camera = ctx.getTransform()
+                const onCanvas = camera.transformPoint({ x, y })
+                const reach = 2 * radius * Math.max(Math.hypot(camera.a, camera.b), Math.hypot(camera.c, camera.d)) //starts a bit off screen, so it's already reflecting when it comes into view
+                isOnScreen = onCanvas.x > -reach && onCanvas.y > -reach && onCanvas.x < canvas.width + reach && onCanvas.y < canvas.height + reach
+                if (!isOnScreen) return
+                const useRings = !o.isKaleidoscope //also in performance mode, the copy is small and quick, and without it the boss is just a plain ball
+                const bg = document.body.style.backgroundColor || "#ddd" //the canvas is see-through where nothing is drawn
+                const drawCtx = useRings || slices > 1 ? sourceCtx : bufferCtx
+                drawCtx.setTransform(1, 0, 0, 1, 0, 0)
+                drawCtx.fillStyle = bg
+                drawCtx.fillRect(0, 0, size, size)
+                if (camera.b === 0 && camera.c === 0 && camera.a !== 0 && camera.d !== 0) { //crop to the reflected world box instead of sampling the whole canvas
+                    const span = half * view
+                    const cx0 = camera.a * (spot.x + span) + camera.e, cx1 = camera.a * (spot.x - span) + camera.e
+                    const cy0 = camera.d * (spot.y - span) + camera.f, cy1 = camera.d * (spot.y + span) + camera.f
+                    const left = Math.min(cx0, cx1), right = Math.max(cx0, cx1), canvasW = right - left
+                    const top = Math.min(cy0, cy1), bottom = Math.max(cy0, cy1), canvasH = bottom - top
+                    const sx = Math.max(0, left), sw = Math.min(canvas.width, right) - sx
+                    const sy = Math.max(0, top), sh = Math.min(canvas.height, bottom) - sy
+                    if (sw > 0 && sh > 0) {
+                        const flipX = cx0 > cx1 ? -1 : 1, flipY = cy0 > cy1 ? -1 : 1
+                        drawCtx.setTransform(flipX, 0, 0, flipY, flipX < 0 ? size : 0, flipY < 0 ? size : 0)
+                        drawCtx.drawImage(canvas, sx, sy, sw, sh, (sx - left) / canvasW * size, (sy - top) / canvasH * size, sw / canvasW * size, sh / canvasH * size)
+                    }
+                } else {
+                    const scale = 1 / view
+                    const flip = new DOMMatrix([-scale, 0, 0, scale, half + scale * spot.x, half - scale * spot.y])
+                    drawCtx.setTransform(flip.multiply(camera.inverse())) //canvas pixels to world space, then flipped and zoomed onto the boss
+                    drawCtx.drawImage(canvas, 0, 0)
+                }
+                if (slices > 1) { //Tier 1: tile the reflection into alternating mirrored wedges centered on the player
+                    const step = 2 * Math.PI / slices
+                    const base = wedgeAngle - step / 2
+                    const overlap = 0.004
+                    bufferCtx.setTransform(1, 0, 0, 1, 0, 0)
+                    bufferCtx.fillStyle = bg
+                    bufferCtx.fillRect(0, 0, size, size)
+                    for (let i = 0; i < slices; i++) {
+                        bufferCtx.save()
+                        bufferCtx.beginPath()
+                        bufferCtx.moveTo(half, half)
+                        bufferCtx.arc(half, half, half * 1.5, base + i * step - overlap, base + (i + 1) * step + overlap)
+                        bufferCtx.closePath()
+                        bufferCtx.clip()
+                        bufferCtx.translate(half, half)
+                        if (i % 2 === 0) {
+                            bufferCtx.rotate(i * step)
+                        } else {
+                            bufferCtx.rotate(base + (i + 1) * step)
+                            bufferCtx.scale(1, -1)
+                            bufferCtx.rotate(-base)
+                        }
+                        bufferCtx.drawImage(source, -half, -half)
+                        bufferCtx.restore()
+                    }
+                } else if (useRings) { //Tier 2: concentric-ring spherical warp, outer rings compress more of the source, center stays magnified
+                    const rings = 8
+                    const warp = 0.7
+                    bufferCtx.setTransform(1, 0, 0, 1, 0, 0)
+                    bufferCtx.drawImage(source, 0, 0) //outermost ring (t = 1, s = 1) fills the whole buffer with no clip needed
+                    for (let k = rings - 1; k >= 1; k--) {
+                        const t = k / rings
+                        const s = 1 + warp * (1 - t * t)
+                        const drawSize = size * s
+                        const offset = (size - drawSize) / 2
+                        bufferCtx.save()
+                        bufferCtx.beginPath()
+                        bufferCtx.arc(half, half, half * t, 0, 2 * Math.PI)
+                        bufferCtx.clip()
+                        bufferCtx.drawImage(source, offset, offset, drawSize, drawSize)
+                        bufferCtx.restore()
+                    }
+                }
+                reflection = ctx.createPattern(buffer, "no-repeat")
+            },
+        })
+    },
     historyBoss(x, y, radius = 30) {
         mobs.spawn(x, y, 0, radius, "transparent");
         let me = mob[mob.length - 1];
@@ -6550,7 +6998,7 @@ const spawn = {
             if (!this.isStunned && !this.isSlowed) {
                 if (this.followDelay > this.delayLimit) this.followDelay -= 0.15 * spawn.fasterBoss(1.2); //how fast it catches up to you
                 let history = m.history[(simulation.cycle - Math.floor(this.followDelay)) % 600]
-                Matter.Body.setPosition(this, { x: history.position.x, y: history.position.y - history.yOff + 24.2859 }) //bullets move with player
+                Matter.Body.setPosition(this, m.historyPos(history)) //bullets move with player
             }
         }
         me.do = function () {
@@ -13925,13 +14373,13 @@ const spawn = {
         };
     },
 
-    stentorBoss3(x, y) { //greener, splits into 8 phases with 3 fragments each, a bigger current, and moves faster
+    stentorBoss3(x, y) { //greener, splits into 8 phases with 3 fragments each, a bigger and stronger current, and moves faster
         spawn.stentorBoss(x, y, 60, {
             tier: 3, rgb: "30, 160, 135", dark: "5, 85, 65", stripe: "0, 72, 58", contractedRgb: "20, 118, 95",
-            damageReduction: 0.17, phases: 8, fragments: 3, vortexRange: 1260, speed: 1.3, stalkMax: 720, contractCycles: 45
+            damageReduction: 0.153, phases: 8, fragments: 3, vortexRange: 1260, suck: 1.15, speed: 1.3, stalkMax: 720, contractCycles: 45
         })
     },
-    stentorBoss(x, y, radius = 50, options = {}) { //a trumpet shaped ciliate that holds onto a surface with its foot, its cilia swirl you toward its mouth, it snaps shut when hit or touched then lunges back out, and each phase it lets go and swims to a new spot, leaving a fragment that regrows
+    stentorBoss(x, y, radius = 50, options = {}) { //a trumpet shaped ciliate that holds onto a surface with its foot, its cilia swirl you toward its mouth, it snaps shut when hit or touched then lunges back out, and each phase it lets go and swims to a new spot, tier 3 also leaves fragments that regrow
         const o = {
             tier: 1,
             rgb: "30, 145, 170", //blue-green
@@ -13939,10 +14387,11 @@ const spawn = {
             stripe: "0, 65, 80",
             contractedRgb: "20, 105, 125",
             density: 0.003,
-            damageReduction: 0.1,
+            damageReduction: 0.09,
             phases: 4, //lets go and swims somewhere new every 1/phases of health
-            fragments: 2, //shed each phase
+            fragments: 0, //small stentors shed each phase
             vortexRange: 840,
+            suck: 1.1, //scales the current's pull
             speed: 1, //scales swimming, feeding, and lunging, but not the contraction
             stalkMax: 620,
             contractCycles: 75, //how long it stays contracted
@@ -13976,8 +14425,6 @@ const spawn = {
         me.mouth = { x: 0, y: -1 } //direction the oral disk faces
         me.armor = 0.35 //damage taken while contracted into a ball
         const vortexRange = o.vortexRange
-        const food = [] //particles swirling into the mouth
-        for (let i = 0; i < 24; i++) food.push({ r: vortexRange * Math.random(), a: 2 * Math.PI * Math.random() })
 
         me.setArmor = function () {
             this.damageReduction = this.isPhaseInvulnerable ? 0 : this.startingDamageReduction * (this.state === "contract" ? this.armor : 1)
@@ -14144,14 +14591,13 @@ const spawn = {
             const look = target ? Vector.normalise(Vector.add(stalkDir, Vector.normalise(Vector.sub(target, this.position)))) : stalkDir
             this.turnMouth(look, 0.08)
         }
-        me.vortex = function () { //the cilia's feeding current pulls the player and blocks into the mouth
-            const mouth = { x: this.position.x + this.radius * this.mouth.x, y: this.position.y + this.radius * this.mouth.y }
+        me.vortex = function () { //the cilia's feeding current pulls the player and blocks toward the center of its body
             const pull = (who, accel, antiGravity, swirl) => {
-                const sub = Vector.sub(mouth, who.position)
+                const sub = Vector.sub(this.position, who.position)
                 const dist = Vector.magnitude(sub)
                 if (dist > vortexRange || dist < 1 || Vector.dot(sub, this.mouth) > 0.3 * dist) return //only in front of the mouth
-                const close = dist < 0.8 * vortexRange ? 3 - 2.5 * dist / vortexRange : 1 //up to 3x stronger, ramping up from 4/5 of the range in to the mouth
-                const f = close * (1 - dist / vortexRange) * accel * who.mass / dist
+                const close = dist < 0.8 * vortexRange ? 3 - 2.5 * dist / vortexRange : 1 //up to 3x stronger, ramping up from 4/5 of the range in to the center
+                const f = close * (1 - dist / vortexRange) * o.suck * accel * who.mass / dist
                 who.force.x += (sub.x - swirl * sub.y) * f //in and around
                 who.force.y += (sub.y + swirl * sub.x) * f - antiGravity * (1 - dist / vortexRange) * simulation.g * who.mass
             }
@@ -14159,25 +14605,30 @@ const spawn = {
             for (let i = 0, len = body.length; i < len; i++) {
                 if (!body[i].isStatic && !body[i].isNotHoldable) pull(body[i], 0.00088, 0.7, 0.5)
             }
-            //swirling food particles
+        }
+        const coneHalf = Math.acos(-0.3) //matches Vector.dot(sub, this.mouth) <= 0.3 * dist (~215 degrees)
+        me.drawRings = function () { //a faint cone over the current's range, with arc rings that shrink from its edge into the center of the body
+            const x = this.position.x
+            const y = this.position.y
             const mouthAngle = Math.atan2(this.mouth.y, this.mouth.x)
+            const startAngle = mouthAngle - coneHalf
+            const endAngle = mouthAngle + coneHalf
             ctx.beginPath()
-            for (let i = 0; i < food.length; i++) {
-                const p = food[i]
-                p.r -= 2 + 900 / (p.r + 60)
-                p.a += 3 / (p.r + 40)
-                if (p.r < 0.3 * this.radius) {
-                    p.r = vortexRange * (0.5 + 0.5 * Math.random())
-                    p.a = mouthAngle + 2.6 * (Math.random() - 0.5)
-                }
-                const x = mouth.x + p.r * Math.cos(p.a)
-                const y = mouth.y + p.r * Math.sin(p.a)
-                const size = 2.5 + 2.5 * p.r / vortexRange //shrinks as it nears the mouth
-                ctx.moveTo(x + size, y)
-                ctx.arc(x, y, size, 0, 2 * Math.PI)
-            }
-            ctx.fillStyle = `rgba(${o.dark}, 0.75)`
+            ctx.moveTo(x, y)
+            ctx.arc(x, y, vortexRange, startAngle, endAngle)
+            ctx.closePath()
+            ctx.fillStyle = "rgba(0, 120, 160, 0.04)"
             ctx.fill()
+            const rings = 3
+            const period = 150 //cycles for a ring to reach the center
+            ctx.lineWidth = 3
+            for (let i = 0; i < rings; i++) {
+                const t = (this.stateCycle / period + (i + 0.5) / rings) % 1 //every ring is already partway in when feeding starts
+                ctx.beginPath()
+                ctx.arc(x, y, vortexRange * (1 - Math.pow(t, 1.5)), startAngle, endAngle) //speeds up as it nears the center
+                ctx.strokeStyle = `rgba(0, 120, 75, ${0.35 * Math.min(1, 5 * t)})`
+                ctx.stroke()
+            }
         }
         const steps = 14
         me.stalkSamples = Array.from({ length: steps + 1 }, (_, i) => ({
@@ -14240,24 +14691,17 @@ const spawn = {
             //pigment stripes
             ctx.beginPath()
             for (const s of [-0.55, 0, 0.55]) {
-                for (let i = 2; i < samples.length; i++) {
+                for (let i = 0; i < samples.length; i++) {
                     const point = samples[i]
                     const x = point.x + s * point.offsetX
                     const y = point.y + s * point.offsetY
-                    if (i === 2) ctx.moveTo(x, y)
+                    if (i === 0) ctx.moveTo(x, y)
                     else ctx.lineTo(x, y)
                 }
             }
             ctx.lineWidth = 1.5
             ctx.strokeStyle = `rgba(${o.stripe}, 0.35)`
             ctx.stroke()
-            //holdfast
-            if (this.anchor) {
-                ctx.beginPath()
-                ctx.arc(B.x, B.y, 9, 0, 2 * Math.PI)
-                ctx.fillStyle = `rgba(${o.dark}, 0.7)`
-                ctx.fill()
-            }
             //head
             ctx.beginPath()
             ctx.arc(H.x, H.y, this.radius, 0, 2 * Math.PI)
@@ -14301,6 +14745,7 @@ const spawn = {
             } else {
                 this.swim()
             }
+            if (this.state === "feed" && !this.isStunned) this.drawRings() //behind the body
             this.drawCell()
             this.stalkDrag()
             if (this.state === "feed" && !this.isStunned) this.vortex()
@@ -15517,7 +15962,7 @@ const spawnNonMobHelpers = new Set([ //geometry, constraint, scaling, and intern
     "afterDelay", "springLegs", "fixInPlace", "removeBlock", "iceZone", "spawnChance", "allowedPickList", "nextAllowedBoss",
     "higherTierMobPick", "winRun", "blockBossSetup", "connectSoftGrid", "softBossGrid", "softSegmentAwareness", "wormSetup",
     "softSegmentDeath", "setupZoomer", "spiderLegSync", "tendrilSetup", "hydraSetup", "snakeSetup", "zoomerBossSetup",
-    "rigidShell", "stingrayBossSetup", "zoomBulletTier", "shieldCycleSetup", "constrainAllMobCombos", "constrain2AdjacentMobs",
+    "rigidShell", "stingrayBossSetup", "mirrorBossSetup", "zoomBulletTier", "shieldCycleSetup", "constrainAllMobCombos", "constrain2AdjacentMobs",
     "constraintPB", "constraintBB", "wireHead", "wireKnee", "wireKneeLeft", "wireFoot", "wireFootLeft", "boost", "blockDoor",
     "debris", "bodyRect", "bodyVertex", "mapRect", "mapVertex", "bodyRectCornerVector", "bodyRectCorner", "mapRectNow",
     "mapVertexNow", "spawnBuilding", "spawnStairs",

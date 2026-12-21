@@ -422,6 +422,12 @@ const simulation = {
     isTextLogOpen: true,
     consoleLength: 0,
     inGameConsole(text, time = 240, isTrainingText = false) {
+        if (simulation.onTitlePage) {
+            if (simulation.isTextLogOpen && !build.isExperimentSelection && typeof consoleMirror !== "undefined") {
+                consoleMirror.pushSplashLog(text)
+            }
+            return
+        }
         if ((!localSettings.isHideHUD || isTrainingText) && simulation.isTextLogOpen && !build.isExperimentSelection) {
             if (simulation.lastLogTime > m.cycle && simulation.consoleLength < 30) { //if there is an older message
                 document.getElementById("text-log").innerHTML = document.getElementById("text-log").innerHTML + '<br>' + text;
@@ -504,6 +510,23 @@ const simulation = {
                 }
             },
         })
+    },
+    isScreenMirrored: false, //the whole canvas is shown flipped left to right, see mirrorScreen()
+    mirrorScreen() { //flips the screen left to right until resetScreenMirror(), or back to normal if it's already flipped, used by mirrorBoss
+        if (simulation.isScreenMirrored) {
+            simulation.resetScreenMirror()
+            return
+        }
+        if (!m.alive) return //a hit that killed the player
+        simulation.isScreenMirrored = true
+        simulation.mouse.x = canvas.width - simulation.mouse.x //so the cursor stays where it was on the player's screen, mouseMove flips it from now on
+        canvas.style.transform = "scaleX(-1)" //css, so it works with any camera, like on levels that flip vertically
+    },
+    resetScreenMirror() { //back to normal, also when the mirrorBoss dies, the player dies, the level ends, or the run is quit
+        if (!simulation.isScreenMirrored) return
+        simulation.isScreenMirrored = false
+        simulation.mouse.x = canvas.width - simulation.mouse.x
+        canvas.style.transform = ""
     },
     isInvertedVertical: false,
     flipCameraVertical(frames = 1, passFunction = () => { }) {
@@ -638,8 +661,7 @@ const simulation = {
     },
     setupCamera() { //makes the camera not scroll after changing locations
         // only works if velocity is zero
-        m.pos.x = player.position.x;
-        m.pos.y = playerBody.position.y - m.yOff;
+        m.setPos()
         const scale = 0.8;
         m.transSmoothX = canvas.width2 - m.pos.x - (simulation.mouse.x - canvas.width2) * scale;
         m.transSmoothY = canvas.height2 - m.pos.y - (simulation.mouse.y - canvas.height2) * scale;
@@ -774,7 +796,7 @@ const simulation = {
             addGravity(powerUp, simulation.g);
             addGravity(body, simulation.g);
         }
-        player.force.y += player.mass * simulation.g;
+        m.standGravity();
     },
     startingHealth: 0.25,
     firstRun: true,
@@ -786,18 +808,25 @@ const simulation = {
             const prevSeed = String(Math.initialSeed ?? "").trim();
             seedRng.previousSeed = prevSeed;
         }
+        if (simulation.testing) {
+            simulation.testing = false;
+            simulation.loop = simulation.normalLoop;
+            if (simulation.isConstructionMode) document.getElementById("construct").style.display = "none";
+        }
         simulation.isTraining = false
         seedRng.setSelectedSeed("");
         seedRng.setNextSeed(seedRng.generateSeed());
         document.title = "n-gon"; //the browser tab, a run names it after the level
         document.getElementById("text-log").style.display = "none"; //the in-game console only fades during a run, it would sit over the title page's menus
         simulation.lastLogTime = 0;
+        if (typeof consoleMirror !== "undefined") consoleMirror.syncSplashFromTextLog();
 
         canvas.style.filter = "brightness(1)"
         simulation.clearTimeouts();
         if (typeof lore !== "undefined") lore.stopTrainingSpeech?.();
         titlePage.queueStart() //the title page player drops in after a couple seconds, see js/title.js
         simulation.onTitlePage = true;
+        simulation.resetScreenMirror()
         detectDisplayFps()
         document.getElementById("splash").onclick = function () {
             simulation.startGame();
@@ -1280,6 +1309,7 @@ const simulation = {
         level.isProcedural = false;
         level.fallMode = "";
         simulation.unFlipCameraVertical()
+        simulation.resetScreenMirror()
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         simulation.lastLogTime = 0; //clear previous messages
         spawn.allowShields = true;
@@ -1290,6 +1320,7 @@ const simulation = {
         tech.deathSpawnsFromBoss = 0;
         simulation.fallHeight = 3000;
         simulation.g = simulation.gDefault //a level can change gravity, see levelData.applySettings()
+        m.resetStand()
         simulation.resetLook()
         m.fireCDcycle = 0
         m.drop();
@@ -2658,18 +2689,6 @@ const simulation = {
                 simulation.constructMouseDownPosition.y = simulation.mouseInGame.y
             }
         });
-
-        document.body.addEventListener("wheel", (e) => {
-            if (simulation.paused || simulation.isChoosing || build.isExperimentSelection || simulation.onTitlePage) return //only zoom during active gameplay, not while scrolling menus
-            if (e.deltaY > 0) {
-                simulation.setZoom(simulation.zoomScale / 0.9)
-            } else {
-                simulation.setZoom(simulation.zoomScale * 0.9)
-            }
-        });
-
-
-
 
         //undo last element added after you press z
         document.body.addEventListener("keydown", (event) => { // e.keyCode   z=90  m=77 b=66  shift = 16  c = 67

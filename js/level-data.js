@@ -21,11 +21,15 @@ const levelData = {
             ],
         })
     },
+    clearHash(data) { //renaming a level preserves its clear
+        return String(Math.hash(JSON.stringify({ ...data, name: "" })))
+    },
     normalize(data) { //fills in anything missing, so the rest of the code can trust the data
         if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("expected level data")
         data.format = levelData.format
         data.name = String(data.name || "untitled")
         const defaults = levelElements.level.defaults()
+        levelElements.renameKeys(data, defaults)
         for (const key of Object.keys(defaults)) {
             if (data[key] === undefined || data[key] === null || data[key] === "") data[key] = defaults[key]
         }
@@ -192,7 +196,7 @@ const levelData = {
 
     bezierToPath(el) { //an older save's bezier, one curved line from x, y to x2, y2 bent by cx1, cy1 and cx2, cy2, as a path with two curved vertices
         const center = { x: (el.x + el.x2) / 2, y: (el.y + el.y2) / 2 }
-        const path = { x: center.x, y: center.y, vertices: [[el.x - center.x, el.y - center.y], [el.x2 - center.x, el.y2 - center.y]], handles: [[el.cx1 - el.x, el.cy1 - el.y], [el.x2 - el.cx2, el.y2 - el.cy2]], closed: false, fill: "none" }
+        const path = { x: center.x, y: center.y, vertices: [[el.x - center.x, el.y - center.y], [el.x2 - center.x, el.y2 - center.y]], handles: [[el.cx1 - el.x, el.cy1 - el.y], [el.x2 - el.cx2, el.y2 - el.cy2]], isClosed: false, fill: "none" }
         for (const key of ["x2", "y2", "cx1", "cy1", "cx2", "cy2", "edited"]) delete el[key] //its edited code was written for a bezier
         Object.assign(el, path, { type: "path" })
     },
@@ -541,7 +545,7 @@ const levelData = {
         color.block = data.blockColor
         simulation.g = simulation.gDefault * data.gravity
         level.fallMode = data.fall === "sky" ? "start" : ""
-        const isSight = data.lineOfSight && (!levelEditor.isActive || levelEditor.isTesting || levelEditor.isFullTest) //while editing it would hide the level, so only quick test and full test show it
+        const isSight = data.isLineOfSight && (!levelEditor.isActive || levelEditor.isTesting || levelEditor.isFullTest) //while editing it would hide the level, so only quick test and full test show it
         if (isSight && simulation.draw.drawMapPath !== simulation.draw.drawMapSightLevel) {
             simulation.draw.drawMapPath = simulation.draw.drawMapSightLevel
             simulation.draw.lineOfSightPrecalculation() //circleLoS would also catch up by itself, see simulation.sight.updateMapGrid()
@@ -583,8 +587,8 @@ const levelData = {
         if (state === null) return null
         if (levelElements.isToggleLink(el)) {
             const runtime = levelData.runtimes.get(el.id)
-            if (!runtime) return el.startsOn !== false
-            if (!runtime.latch) runtime.latch = level.latch(el.startsOn !== false)
+            if (!runtime) return el.isStartsOn !== false
+            if (!runtime.latch) runtime.latch = level.latch(el.isStartsOn !== false)
             return runtime.latch.state(state)
         }
         return el.runs === "off" || el.runs === "while off" ? !state : state
@@ -914,16 +918,29 @@ const levelData = {
                     if (key && key.startsWith(levelData.store.prefix) && !names.includes(key.slice(levelData.store.prefix.length))) names.push(key.slice(levelData.store.prefix.length))
                 }
             } catch (error) { }
+            let clears, updatedClears = false
             for (const name of names) {
                 const data = levelData.store.read(levelData.store.prefix + name)
                 if (data && levelData.isValidName(name)) {
                     try {
-                        levelData.store.levels[name] = levelData.normalize({ ...data, name })
+                        //Check the saved layout before normalize renames boolean keys in its elements.
+                        let clear
+                        if (data.lineOfSight !== undefined) {
+                            clears ??= levelData.store.read("levelEditorClears") || {}
+                            if (clears[name] && clears[name].hash === levelData.clearHash(data)) clear = clears[name]
+                        }
+                        const normalized = levelData.normalize({ ...data, name })
+                        levelData.store.levels[name] = normalized
+                        if (clear) {
+                            clear.hash = levelData.clearHash(normalized)
+                            updatedClears = true
+                        }
                     } catch (error) {
                         console.warn(`couldn't read local level ${name}:`, error) //leave the original storage untouched for recovery
                     }
                 }
             }
+            if (updatedClears) levelData.store.write("levelEditorClears", clears)
             levelData.store.recent = index.recent in levelData.store.levels ? index.recent : ""
             levelData.store.sync()
         },
