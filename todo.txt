@@ -1,35 +1,7 @@
-tech: gravity well - super balls gravitate towards you, 2.6x gravity and 2x duration
-tech: triboelectric effect - with adhesion, walking on walls and ceilings builds charge
-    jump to zap nearby mobs, more charge increases damage and range
-tech: adhesion - 0.6x size, 1.4x movement, press down to toggle wall walking
-    instant braking and reduced knockback while stuck to the map
-    crouches on its own to fit into low gaps while sticky
-tech: shape-memory, pseudoelasticity - buffed to 60 energy/s and 5x fire rate
-    also work on walls and ceilings with adhesion
-tech: square-cube law - permanently shrinks you to half size
-tech: conchoidal - damage per kill reduced from 1.04x to 1.03x
-level editor
-  gravity has an angle, the player walks on walls and ceilings inside it
-    drag its arrow to aim it, and it's hidden from players unless you check isVisible
-    uncheck isPlayerRotate to only pull the player that way, without turning them
-  explorer hide and lock use a shared header and quiet dot-matrix icon columns
-  true or false settings start with is, like isVisible, older levels load with the new names
-boss
-  mirrorBoss - a ball that reflects what is around it, its hits flip your screen left to right
-  mirrorBoss2 - when you shoot, your reflection shoots back with a mob version of your gun
-  stentorBoss - its suck shows as a faint green circle with shrinking rings
-  stentorBoss - no longer sheds small stentors, 1.1x suck, 0.9x damage taken
-  stentorBoss3 - 1.15x suck, 0.9x damage taken
-settings
-  title screen settings has a console box with the last three lines above it
-  default uiHue is 230, and uiReset() replaces resetUiColor()
-testing mode: mouse wheel zooms in and out
-  testing mode's list of keys is half as tall, with two columns and normal line spacing
+tech: adhesion - 0.6x dmg taken, can stick to more things
 
-bug fixes
-  running or jumping into a wall no longer sometimes lets you jump off its side (sorry)
-  losing nitinol during a wall grab no longer leaves pseudoelasticity's fire rate on
-  rewind trails and history effects line up with your head when your size changes
+
+
 
 
 

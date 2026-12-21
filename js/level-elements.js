@@ -1014,9 +1014,11 @@ levelElements.define("spinner", { //block pinned at its center, a rect, or with 
     isSnappable: true,
     tip: "block pinned at its center, it turns when pushed, or on its own with motor, linked its motor only runs while on, frictionAir slows it, vertices makes it any shape",
     group: "element",
+    handlesLink: true, //off it still draws its dot
+    writesLink: true, //its code() uses context.link
     isVertexEditable: true, //like a block, the vertices button, its sides, and typed vertices
     hasSides: true,
-    defaults: () => ({ x: 0, y: -300, width: 400, height: 25, angle: 0, density: 0.001, frictionAir: 0.001, spin: 0, motor: 0 }),
+    defaults: () => ({ x: 0, y: -300, width: 400, height: 25, angle: 0, density: 0.001, frictionAir: 0.001, spin: 0, motor: 0, isDrawDot: true }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("angle", { step: 15 }), //how it starts, degrees, 90 is a quarter turn counterclockwise
@@ -1024,6 +1026,7 @@ levelElements.define("spinner", { //block pinned at its center, a rect, or with 
         levelElements.prop.number("frictionAir", { step: 0.005, min: 0 }), //Matter's air friction slows turning too, so a motor tops out sooner
         levelElements.prop.number("spin", { step: 0.01 }), //starting angular velocity
         levelElements.prop.number("motor", { step: 0.0005 }), //keeps it turning, like level.rotor
+        levelElements.prop.bool("isDrawDot"), //central pin dot in customTopLayer
     ],
     rotate(el, degrees, center) { //its pivot goes around center, its shape stays and its angle turns
         const from = levelElements.pivot(el)
@@ -1052,12 +1055,21 @@ levelElements.define("spinner", { //block pinned at its center, a rect, or with 
     build(el) {
         const rest = [el.density, levelElements.radians(el.angle), el.frictionAir, el.spin, el.motor]
         const rotor = el.vertices ? level.rotorVertex(el.x, el.y, levelElements.pathText(el), ...rest) : level.rotor(el.x, el.y, el.width, el.height, ...rest)
-        return { custom() { if (el.motor) rotor.rotate() } }
+        return {
+            ...(el.motor ? { custom() { if (levelData.linkOn(el) !== false) rotor.rotate() } } : {}),
+            ...(el.isDrawDot ? { top() { rotor.drawDot() } } : {}),
+        }
     },
-    code(el, name) {
+    code(el, name, context) {
+        const link = context && context.link(el)
         const shape = el.vertices ? `level.rotorVertex(${levelElements.args(el.x, el.y, levelElements.pathText(el), el.density)}` : `level.rotor(${levelElements.args(el.x, el.y, el.width, el.height, el.density)}`
         const rotor = `${shape}, ${levelElements.angleCode(el.angle)}, ${levelElements.args(el.frictionAir, el.spin, el.motor)});`
-        return el.motor ? { setup: [`const ${name} = ${rotor}`], custom: [`${name}.rotate();`] } : { setup: [rotor] }
+        const needsName = !!(el.motor || el.isDrawDot)
+        return {
+            setup: [needsName ? `const ${name} = ${rotor}` : rotor],
+            ...(el.motor ? { custom: [link ? `if (${link.on}) ${name}.rotate();` : `${name}.rotate();`] } : {}),
+            ...(el.isDrawDot ? { top: [`${name}.drawDot();`] } : {}),
+        }
     },
 })
 
@@ -3771,7 +3783,7 @@ levelElements.typeTips = {
     fizzler: { rayWidth: "how wide the line that deletes blocks is, game units, 25 is the usual" },
     elevator: { travel: "how far up it goes, game units", force: "how hard it pushes up, more is faster", downSpeed: "about how fast it comes back down, game units each frame", isSmoothStop: "slows down to stop at the top, off it stops hard and flings the player up", isOnTouch: "only moves while the player stands on it" },
     vanish: { isVertical: "shrinks sideways instead of down" },
-    spinner: { spin: "how fast it's turning when the level starts, radians a frame", motor: "keeps it turning, negative turns the other way, its link turns the motor on and off", frictionAir: "slows its turning too, so a motor tops out sooner" },
+    spinner: { spin: "how fast it's turning when the level starts, radians a frame", motor: "keeps it turning, negative turns the other way, its link turns the motor on and off", frictionAir: "slows its turning too, so a motor tops out sooner", isDrawDot: "draws a dark dot at the center pin so it's clear it spins" },
     wind: { vx: "push to the right a frame, negative pushes left", vy: "push down a frame, negative pushes up", isFloat: "cancels gravity inside it" },
     chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", isAttached: "pins the far end too, when false it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles, lowers automatically for longer chains so they stay stable" },
     slime: { rise: "how fast it fills, game units a frame, 0 is always full, linked it drains while off" },

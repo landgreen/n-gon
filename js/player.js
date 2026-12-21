@@ -326,7 +326,7 @@ const m = {
         const from = { x: player.position.x, y: player.position.y }, fromAngle = player.angle
         let turn = m.wrapAngle(m.standAngle - fromAngle)
         if (Math.PI - Math.abs(turn) < 0.01) turn = m.turnDirection * Math.PI
-        const terrain = m.playerMap()
+        const terrain = m.standSource?.terrain ? m.standSource.terrain() : m.playerMap()
         const depth = Math.max(6, m.mapDepth(terrain)) //normal play stays below 6
         Matter.Body.setAngle(player, Math.abs(turn) <= m.turnSpeed ? m.standAngle : fromAngle + Math.sign(turn) * m.turnSpeed)
         for (let i = 0; i < 4 && m.mapDepth(terrain) > depth; i++) m.pushOutOf(terrain) //a tall player turning in a tight spot needs to scoot over
@@ -421,7 +421,8 @@ const m = {
     hardLandCDScale: 1,
     checkHeadClear() {
         if (m.standSource?.isLowAhead) return false //tech: adhesion crouches before they reach a low ceiling
-        if (Matter.Query.collides(headSensor, m.playerMap()).length > 0) {
+        const terrain = m.standSource?.terrain ? m.standSource.terrain() : m.playerMap()
+        if (Matter.Query.collides(headSensor, terrain).length > 0) {
             return false
         } else {
             return true
@@ -546,7 +547,7 @@ const m = {
         m.jumpLeanUntil = dir ? 0 : m.cycle + m.jumpLeanCycles
         //apply a fraction of the jump force to the body the player is jumping off of
         // 0.2 * Math.max(0, Math.min(3 * (m.cycle - m.lastOnGroundCycle), Math.min(120, m.lastOnGroundCycle + m.coyoteCycles - m.cycle)))
-        if (m.cycle - m.lastOnGroundCycle < 6) {
+        if (m.cycle - m.lastOnGroundCycle < 6 && !player.stickyBlock?.(m.standingOn?.parent)) {
             const reaction = 0.12 * Math.min(m.standingOn.mass, 5)
             const scale = jumpForce ? m.jumpForce / jumpForce : 1
             Matter.Body.applyForce(m.standingOn, m.pos, m.toWorld(-jumpX * scale * reaction, -jumpY * scale * reaction));
@@ -567,8 +568,9 @@ const m = {
             m.carriedBy = null
             return
         }
-        const footX = jumpSensor.position.x - who.position.x //the spot under the player's feet, on a spinning or swinging block it moves differently than the block's center
-        const footY = jumpSensor.position.y - who.position.y
+        const anchor = m.standSource?.name === "adhesion" ? player : jumpSensor //adhesion rotates with the block, so its center rides the spin
+        const footX = anchor.position.x - who.position.x //the spot under the player's feet, on a spinning or swinging block it moves differently than the block's center
+        const footY = anchor.position.y - who.position.y
         m.moverX = carry * (who.velocity.x - who.angularVelocity * footY)
         m.moverY = carry * (who.velocity.y + who.angularVelocity * footX)
         m.carryX = m.moverSide()
@@ -1735,6 +1737,8 @@ const m = {
         m.squirrelJump = 1;
         m.ledgeCoyote = 0 //nothing is grabbing a wall now, before setFireCD() checks for it
         m.isStuckToWall = false
+        if (player) player.stickyBlock = null
+        m.skin.uninstallStickyResolver?.()
         m.velocitySmooth = { x: 0, y: 0 }
         requestAnimationFrame(() => { m.setMovement() })
         m.color = {
@@ -2341,9 +2345,19 @@ const m = {
             simulation.ephemera.push(m.skin.makeSticky())
         },
         makeSticky() { //runs every cycle, also while time skips, it turns the player with m.standOn() like a gravity zone does
+            this.installStickyResolver()
+            const zero = { x: 0, y: 0 }
+            const isBlock = who => { //blocks and platforms (mass >= player mass) adhesion can walk over without pushing them
+                if (!who || !m.isSticky || !m.alive || m.isShipMode) return false
+                if (typeof autopilot !== "undefined" && autopilot.isOn && !input.movementKeys.size) return false
+                if (who.mob || who.isSensor || who === m.holdingTarget || !(who.collisionFilter.category & (cat.body | cat.map))) return false
+                if (who.mass < m.defaultMass || who.speed >= 12 || Math.abs(who.angularVelocity) >= 0.15) return false
+                return Matter.Detector.canCollide(playerBody.collisionFilter, who.collisionFilter)
+            }
+            if (player) player.stickyBlock = isBlock
             return {
                 name: "adhesion",
-                who: null, //the map piece the player is stuck to
+                who: null, //the map piece, block, or platform the player is stuck to
                 standAngle: 0, //its surface's angle, read by m.standGravity()
                 isCrawling: false, //was already on a surface last cycle
                 foot: 72.57, //from the player's center to the bottom of their feet
@@ -2353,9 +2367,30 @@ const m = {
                 offAngle: 0,
                 pullCycles: 0, //how long they've been pulled off the surface
                 isJumpHeld: false, //still holding the jump that got them up here
-                near: [], //map pieces they could touch
+                near: [], //map pieces, blocks, and platforms they could touch
                 facing: 1, //the last way they walked
                 isLowAhead: false, //only a crouched player fits ahead, read by m.checkHeadClear()
+                anchorBody: null, //moving or spinning block the player is planted on while standing still
+                anchorX: 0, //player.position in anchorBody local coordinates
+                anchorY: 0,
+                anchorScale: 1,
+                isBlock,
+                terrain() { //map plus walkable blocks and platforms, used by m.turnBody() and m.checkHeadClear()
+                    const list = m.playerMap()
+                    if (!m.isSticky || !m.alive || m.isShipMode) return list
+                    let extra = null
+                    const add = items => {
+                        for (let i = 0; i < items.length; i++) {
+                            if (isBlock(items[i])) {
+                                if (!extra) extra = list.slice()
+                                extra.push(items[i])
+                            }
+                        }
+                    }
+                    if (body.length) add(body)
+                    if (typeof composite !== "undefined" && composite.length) add(composite)
+                    return extra || list
+                },
                 do() {
                     if (input.down && !this.isDownHeld && !input.field) m.isSticky = !m.isSticky //once per press, some fields use down too
                     this.isDownHeld = input.down
@@ -2364,6 +2399,7 @@ const m = {
                     const jumped = this.jumpCycle !== m.buttonCD_jump
                     if (jumped && m.buttonCD_jump === m.cycle && tech.triboCharge && m.alive) this.discharge()
                     if (!m.isSticky || !m.alive || m.isShipMode || isAutopilot) return this.letGo()
+                    if (player && player.stickyBlock !== isBlock) player.stickyBlock = isBlock
                     if (jumped) {
                         this.jumpCycle = m.buttonCD_jump
                         return this.dropOff()
@@ -2376,18 +2412,20 @@ const m = {
                     const isPulled = pull > 1.5 * player.mass * simulation.g
                     if (this.who !== null) {
                         this.pullCycles = isPulled ? this.pullCycles + 1 : 0
-                        const side = m.side(player.velocity), up = -m.down(player.velocity)
-                        if (this.pullCycles > 2 || (up > 10 && up > 0.5 * Math.abs(side))) return this.dropOff()
+                        const surface = this.surfaceVelocity(this.who)
+                        const side = m.side(player.velocity), baseSide = m.moverSide() + m.side(surface), baseDown = m.down(surface)
+                        const relSide = side - baseSide, up = baseDown - m.down(player.velocity)
+                        if (this.pullCycles > 2 || (up > 10 && up > 0.5 * Math.abs(relSide))) return this.dropOff()
                         if (!m.isTurning() && !(input.field && m.fieldMode === 10)) { //let the grappling hook reel them in
                             const dir = m.walkDirection()
                             if (tech.isTriboelectric && m.isStuckToWall && dir && tech.triboCharge < 1 && this.chargeCycle !== m.cycle) {
                                 this.chargeCycle = m.cycle
-                                tech.triboCharge = Math.min(1, tech.triboCharge + Math.abs(side - m.moverSide()) / 900)
+                                tech.triboCharge = Math.min(1, tech.triboCharge + Math.abs(relSide) / 900)
                             }
                             let speed = side
-                            if (!dir) speed = m.moverSide() //stop immediately relative to the surface
-                            else if (dir * side < 0) speed *= 0.25 //absorb kicks against movement or away from the surface
-                            if (speed !== side || up > 0) m.setVelocity(speed, up > 0 ? -0.25 * up : -up)
+                            if (!dir) speed = baseSide //stop immediately relative to the surface
+                            else if (dir * relSide < 0) speed = baseSide + 0.25 * relSide //absorb kicks against movement or away from the surface
+                            if (speed !== side || up > 0) m.setVelocity(speed, up > 0 ? baseDown - 0.25 * up : m.down(player.velocity))
                             if (this.pullCycles === 1) m.addForce(0, 0.75 * pull) //soften recoil, let a sustained pull take over
                         }
                     }
@@ -2410,14 +2448,60 @@ const m = {
                         m.addEnergy(0.01 * level.isReducedRegen * tech.grabEnergyCount)
                         if (!(simulation.cycle % 12)) simulation.energyGenGraphic()
                     }
-                    //hold on around outside corners, gravity is too weak to bend a fast player around one
-                    const gap = spot.distance - this.foot * player.scale
-                    if (this.isCrawling && !isPulled && !m.isTurning() && Math.abs(turn) <= m.turnSpeed && (this.standAngle !== m.standAngle || (gap > 1 && !m.onGround))) {
-                        const side = m.side(player.velocity)
-                        const down = gap > 1 ? Math.max(m.down(player.velocity), Math.min(10, 0.3 * gap)) : Math.max(0, m.down(player.velocity))
-                        const cos = Math.cos(this.standAngle), sin = Math.sin(this.standAngle)
-                        Matter.Body.setVelocity(player, { x: side * cos - down * sin, y: down * cos + side * sin })
+                    //keep planted on the exact spot of a moving or spinning block when standing still
+                    const parent = this.who?.parent
+                    if (parent && (parent.isSpinner || parent.isRotor) && !parent.isStatic && !m.isTimeDilated) { //real downward gravity torque (conservative, so spinners swing like a seesaw/pendulum instead of gaining free energy from rotated adhesion gravity)
+                        const gPull = typeof level !== "undefined" && level.pullOn ? level.pullOn(parent) : { x: 0, y: 1 }
+                        const weight = player.mass * simulation.g
+                        parent.torque += (player.position.x - parent.position.x) * gPull.y * weight - (player.position.y - parent.position.y) * gPull.x * weight
                     }
+                    const dir = m.walkDirection()
+                    if (parent && !parent.isStatic && !dir && spot.isFlat && !isPulled && !m.isTurning() && Math.abs(turn) <= m.turnSpeed && !(input.field && m.fieldMode === 10)) {
+                        const bc = Math.cos(parent.angle), bs = Math.sin(parent.angle)
+                        if (this.anchorBody === parent && this.anchorScale === player.scale) {
+                            const targetX = parent.position.x + this.anchorX * bc - this.anchorY * bs
+                            const targetY = parent.position.y + this.anchorX * bs + this.anchorY * bc
+                            const from = { x: player.position.x, y: player.position.y }
+                            const terrain = m.playerMap()
+                            const depth = Math.max(6, m.mapDepth(terrain))
+                            Matter.Body.setPosition(player, { x: targetX, y: targetY })
+                            if (m.mapDepth(terrain) > depth || Matter.Query.segmentAny(terrain, from, player.position)) {
+                                Matter.Body.setPosition(player, from)
+                                const dx = from.x - parent.position.x, dy = from.y - parent.position.y
+                                this.anchorX = dx * bc + dy * bs
+                                this.anchorY = -dx * bs + dy * bc
+                            }
+                        } else {
+                            this.anchorBody = parent
+                            this.anchorScale = player.scale
+                            const dx = player.position.x - parent.position.x, dy = player.position.y - parent.position.y
+                            this.anchorX = dx * bc + dy * bs
+                            this.anchorY = -dx * bs + dy * bc
+                        }
+                        Matter.Body.setVelocity(player, this.surfaceVelocity(this.who))
+                    } else {
+                        this.anchorBody = null
+                        //hold on around outside corners, gravity is too weak to bend a fast player around one
+                        const gap = spot.distance - this.foot * player.scale
+                        if (this.isCrawling && !isPulled && !m.isTurning() && Math.abs(turn) <= m.turnSpeed && (this.standAngle !== m.standAngle || (gap > 1 && !m.onGround))) {
+                            const surface = this.surfaceVelocity(this.who)
+                            const relSide = dir ? m.side(player.velocity) - m.moverSide() - m.side(surface) : 0
+                            const relDown = m.down(player.velocity) - m.down(surface)
+                            const cos = Math.cos(this.standAngle), sin = Math.sin(this.standAngle)
+                            const side = surface.x * cos + surface.y * sin + m.moverX * cos + m.moverY * sin + relSide
+                            const baseDown = surface.y * cos - surface.x * sin
+                            const down = baseDown + (gap > 1 ? Math.max(relDown, Math.min(10, 0.3 * gap)) : Math.max(0, relDown))
+                            Matter.Body.setVelocity(player, { x: side * cos - down * sin, y: down * cos + side * sin })
+                        }
+                    }
+                },
+                surfaceVelocity(who) { //one-cycle rigid-body displacement of a moving or spinning block at the player's center, or zero on static map
+                    const parent = who?.parent
+                    if (!parent || parent.isStatic) return zero
+                    const rx = player.position.x - parent.position.x
+                    const ry = player.position.y - parent.position.y
+                    const cos = Math.cos(parent.angularVelocity), sin = Math.sin(parent.angularVelocity)
+                    return { x: parent.velocity.x + rx * cos - ry * sin - rx, y: parent.velocity.y + rx * sin + ry * cos - ry }
                 },
                 discharge() {
                     const charge = tech.triboCharge
@@ -2485,6 +2569,7 @@ const m = {
                     this.setGrab(false)
                     this.isLowAhead = false
                     this.who = null
+                    this.anchorBody = null
                     this.pullCycles = 0
                     this.isCrawling = this.isJumpHeld = false
                     if (m.standSource === this) m.standSource = null //m.standGravity() stands them back up
@@ -2494,12 +2579,23 @@ const m = {
                     this.offAngle = m.standAngle
                     this.letGo()
                 },
-                findSurface() { //the map surface to stand on, { who, angle, distance, isFlat }, or null
+                findSurface() { //the map, block, or platform surface to stand on, { who, angle, distance, isFlat }, or null
                     const center = player.position
                     const reach = (this.foot + 25) * player.scale
                     const isStuck = this.who !== null
-                    this.near = Matter.Query.region(m.playerMap(), { min: { x: center.x - reach, y: center.y - reach }, max: { x: center.x + reach, y: center.y + reach } })
+                    const bounds = { min: { x: center.x - reach, y: center.y - reach }, max: { x: center.x + reach, y: center.y + reach } }
+                    this.near = Matter.Query.region(m.playerMap(), bounds)
                         .filter(piece => !piece.isSensor && Matter.Detector.canCollide(playerBody.collisionFilter, piece.collisionFilter))
+                    if (body.length) {
+                        for (const piece of Matter.Query.region(body, bounds)) {
+                            if (isBlock(piece)) this.near.push(piece)
+                        }
+                    }
+                    if (typeof composite !== "undefined" && composite.length) {
+                        for (const piece of Matter.Query.region(composite, bounds)) {
+                            if (isBlock(piece)) this.near.push(piece)
+                        }
+                    }
                     const spots = []
                     for (const piece of this.near) {
                         for (let i = piece.parts.length > 1 ? 1 : 0; i < piece.parts.length; i++) {
@@ -2553,6 +2649,84 @@ const m = {
                     return { who, angle: Math.atan2(x, -y), distance: Math.sqrt(best), isFlat }
                 },
             }
+        },
+        installStickyResolver() { //one-way player-block collision while adhesion is active so walking on blocks or spinners never shoves or tips them
+            if (Matter.Resolver.stickyOriginals) return
+            const origPrePos = Matter.Resolver.preSolvePosition
+            const origPos = Matter.Resolver.solvePosition
+            const origPreVel = Matter.Resolver.preSolveVelocity
+            const origVel = Matter.Resolver.solveVelocity
+            Matter.Resolver.stickyOriginals = { origPrePos, origPos, origPreVel, origVel }
+            const stickyPairs = [], otherPairs = [], savedBlocks = []
+            const stickyBlockFor = pair => {
+                if (!pair.isActive || pair.isSensor) return null
+                const a = pair.collision.parentA, b = pair.collision.parentB
+                if (a.stickyBlock && !b.isStatic && a.stickyBlock(b)) return b
+                if (b.stickyBlock && !a.isStatic && b.stickyBlock(a)) return a
+                return null
+            }
+            const solveWithSticky = function (orig, pairs, timeScale, freezeMass) {
+                stickyPairs.length = 0
+                for (let i = 0; i < pairs.length; i++) {
+                    if (stickyBlockFor(pairs[i])) stickyPairs.push(pairs[i])
+                }
+                if (!stickyPairs.length) return orig.call(this, pairs, timeScale)
+                otherPairs.length = 0
+                for (let i = 0; i < pairs.length; i++) {
+                    if (!stickyBlockFor(pairs[i])) otherPairs.push(pairs[i])
+                }
+                if (otherPairs.length) orig.call(this, otherPairs, timeScale)
+                savedBlocks.length = 0
+                for (let i = 0; i < stickyPairs.length; i++) {
+                    const block = stickyBlockFor(stickyPairs[i])
+                    if (block && !savedBlocks.some(entry => entry.block === block)) {
+                        savedBlocks.push({ block, isStatic: block.isStatic, invMass: block.inverseMass, invInertia: block.inverseInertia })
+                        block.isStatic = true
+                        if (freezeMass) {
+                            block.inverseMass = 0
+                            block.inverseInertia = 0
+                        }
+                    }
+                }
+                try {
+                    orig.call(this, stickyPairs, timeScale)
+                } finally {
+                    for (let i = 0; i < savedBlocks.length; i++) {
+                        const entry = savedBlocks[i]
+                        entry.block.isStatic = entry.isStatic
+                        if (freezeMass) {
+                            entry.block.inverseMass = entry.invMass
+                            entry.block.inverseInertia = entry.invInertia
+                        }
+                    }
+                    stickyPairs.length = otherPairs.length = savedBlocks.length = 0
+                }
+            }
+            Matter.Resolver.preSolvePosition = function (pairs) {
+                origPrePos.call(this, pairs)
+                for (let i = 0; i < pairs.length; i++) {
+                    const block = stickyBlockFor(pairs[i])
+                    if (block) block.totalContacts = Math.max(0, block.totalContacts - pairs[i].activeContacts.length)
+                }
+            }
+            Matter.Resolver.solvePosition = function (pairs, timeScale) {
+                return solveWithSticky.call(this, origPos, pairs, timeScale, false)
+            }
+            Matter.Resolver.preSolveVelocity = function (pairs) {
+                return solveWithSticky.call(this, origPreVel, pairs, undefined, true)
+            }
+            Matter.Resolver.solveVelocity = function (pairs, timeScale) {
+                return solveWithSticky.call(this, origVel, pairs, timeScale, true)
+            }
+        },
+        uninstallStickyResolver() { //restore Matter.Resolver when adhesion is removed so non-adhesion runs have zero resolver overhead
+            const orig = Matter.Resolver.stickyOriginals
+            if (!orig) return
+            Matter.Resolver.preSolvePosition = orig.origPrePos
+            Matter.Resolver.solvePosition = orig.origPos
+            Matter.Resolver.preSolveVelocity = orig.origPreVel
+            Matter.Resolver.solveVelocity = orig.origVel
+            delete Matter.Resolver.stickyOriginals
         },
         isPolarDefense: false,
         updatePolarDefense() {

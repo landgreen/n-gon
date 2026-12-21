@@ -737,7 +737,7 @@ const tech = {
     },
     {
         name: "adhesion",
-        description: `press <strong>down</strong> to toggle <strong>wall walking</strong> <em style="float: right;">instant braking</em><br><strong>0.6x</strong> <strong>size</strong>, <strong>1.4x</strong> <strong class="color-speed" data-help="movement">movement</strong> <em style="float: right;">less knockback</em>`,
+        description: `press <strong>down</strong> to toggle <strong>wall walking</strong><br><strong>0.6x</strong> <strong>size</strong>, <strong>0.6x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong>, <strong>1.4x</strong> <strong class="color-speed" data-help="movement">movement</strong>`,
         maxCount: 1,
         count: 0,
         frequency: 1,
@@ -749,6 +749,7 @@ const tech = {
         requires: "not skinned, ship mode",
         effect() {
             tech.isAdhesion = true
+            m.damageReduction *= 0.6
             m.skin.adhesion()
             m.skin.updateScale()
         },
@@ -756,6 +757,7 @@ const tech = {
             tech.isAdhesion = false
             if (this.count) {
                 tech.triboCharge = 0
+                m.damageReduction /= 0.6
                 simulation.removeEphemera("adhesion", true)
                 if (m.standSource?.name === "adhesion") m.standSource = null
                 m.isSticky = false

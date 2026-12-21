@@ -70,7 +70,7 @@ const level = {
                 // tech.giveTech("gravity well")
                 // tech.giveTech("wave packet")
                 // tech.giveTech("empty set")
-                // tech.giveTech("adhesion")
+                tech.giveTech("adhesion")
                 // tech.giveTech("triboelectric effect")
                 // tech.giveTech("square-cube law")
                 // tech.giveTech("shape-memory")
@@ -2790,6 +2790,7 @@ const level = {
         x += width / 2
         y += height / 2
         const who = body[body.length] = Bodies.rectangle(x, y, width, height, {
+            isSpinner: true,
             collisionFilter: {
                 category: cat.body,
                 mask: cat.player | cat.body | cat.bullet | cat.powerUp | cat.mob | cat.mobBullet
@@ -2871,6 +2872,12 @@ const level = {
             } else {
                 Matter.Body.setAngularVelocity(this, 0);
             }
+        }
+        who.drawDot = function () {
+            ctx.fillStyle = "#233"
+            ctx.beginPath();
+            ctx.arc(this.center.x, this.center.y, 9, 0, 2 * Math.PI);
+            ctx.fill();
         }
         Composite.add(engine.world, who); //add to world
         who.classType = "map" //counts as part of the level, so its wobble doesn't do block damage to mobs
@@ -6999,6 +7006,7 @@ const level = {
             const mover = level.mover(2800, -300, 1000, 25); //x,y,width.height,VxGoal,force
 
             const train = level.transport(2900, -500, 500, 25, 8); //x,y,width.height,VxGoal,force
+            const spinner = level.spinner(5730 - 250, -700 - 20, 500, 40, 0.003, 0, 0, 0.01); //centered at (5730, -700)
             // spawn.bodyRect(500, -500, 50, 50);
             const button = level.button(2535, -200)
             // spawn.bodyRect(250, -450, 50, 50); //block on button
@@ -7035,6 +7043,10 @@ const level = {
                 mover.draw();
                 button.query();
                 button.draw();
+                ctx.fillStyle = "#233"
+                ctx.beginPath();
+                ctx.arc(spinner.pointA.x, spinner.pointA.y, 9, 0, 2 * Math.PI);
+                ctx.fill();
                 ctx.fillStyle = "rgba(0,0,0,0.1)"
                 ctx.fillRect(-150, -650, 900, 250)
 
