@@ -11,7 +11,6 @@ const titlePage = {
     isOn: false,
     startTimer: null,
     frameRequest: null, //the next animation frame, null while the loop sleeps
-    then: 0,
     lastActiveTime: 0, //the loop sleeps after nothing moves or is pressed for a while, and wakes on input
     zoom: 1,
     viewSize: 1094, //map units across the window's shorter side, the title art is 800 across, at this size the top of the keys is only a jump high from on top of the block
@@ -158,14 +157,11 @@ const titlePage = {
     //*********************************************************************
     // the loop
     //*********************************************************************
-    loop() {
+    loop(now) {
         titlePage.frameRequest = null
         if (!titlePage.isOn) return
-        const now = Date.now()
-        const elapsed = now - titlePage.then
-        const interval = 1000 / simulation.fpsCapDefault //the same frame cap as the game loop
-        if (elapsed > interval) {
-            titlePage.then = now - (elapsed % interval)
+        const steps = simulation.stepsDue(now) //the same clock as the game loop
+        for (let i = 0; i < steps; i++) {
             try {
                 titlePage.step()
             } catch (error) { //leave the title page working without the player
@@ -178,14 +174,13 @@ const titlePage = {
                 return
             }
             if (!titlePage.isIdle()) titlePage.lastActiveTime = now
-            if (now - titlePage.lastActiveTime > 2000) return //sleep, the last frame stays on the canvas
         }
+        if (steps && now - titlePage.lastActiveTime > 2000) return //sleep, the last frame stays on the canvas
         titlePage.frameRequest = requestAnimationFrame(titlePage.loop)
     },
     wake() {
-        titlePage.lastActiveTime = Date.now()
+        titlePage.lastActiveTime = performance.now()
         if (titlePage.isOn && titlePage.frameRequest === null) {
-            titlePage.then = 0
             titlePage.frameRequest = requestAnimationFrame(titlePage.loop)
         }
     },

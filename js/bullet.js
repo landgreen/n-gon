@@ -1245,7 +1245,7 @@ const b = {
                     this.bouncesLeft--
                     if (tech.isWavePacket) {
                         const size = (0.8 * this.explodeRad) / 300
-                        b.grenadeWave(this.position, 1.5 * size, 1.4 * size)
+                        b.grenadeWave(this.position, 2.25 * size, 2.1 * size)
                     } else {
                         b.explosion(this.position, 0.8 * this.explodeRad) //no fireworks, fragments, or other grenade end effects
                     }
@@ -1842,7 +1842,7 @@ const b = {
                 beforeDmg(who) {
                     if (tech.isShieldPierce && who.isShielded) { //disable shields
                         who.isShielded = false
-                        requestAnimationFrame(() => { who.isShielded = true });
+                        simulation.nextStep(() => { who.isShielded = true });
                     }
                     if (m.fieldCDcycle < m.cycle + 30) m.fieldCDcycle = m.cycle + 30  //extra long cooldown on hitting mobs
                     if (tech.hookNails) {
@@ -2438,7 +2438,7 @@ const b = {
             beforeDmg(who) {
                 if (tech.isShieldPierce && who.isShielded) { //disable shields
                     who.isShielded = false
-                    requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
                         who.isShielded = true
                     });
                 }
@@ -2662,7 +2662,7 @@ const b = {
                             const momentum = Vector.mult(Vector.sub(this.velocity, player.velocity), (m.crouch ? 0.00015 : 0.0003)) //recoil on jerking line
                             player.force.x += momentum.x
                             player.force.y += momentum.y
-                            requestAnimationFrame(() => { //delay this for 1 cycle to get the proper hit graphics
+                            simulation.nextStep(() => { //delay this for 1 cycle to get the proper hit graphics
                                 this.collisionFilter.category = 0
                                 this.collisionFilter.mask = 0
                             });
@@ -6307,7 +6307,7 @@ const b = {
                         let count = 5
                         const wait = () => {
                             count--
-                            if (count > 0) requestAnimationFrame(wait);
+                            if (count > 0) simulation.nextStep(wait);
                             simulation.drawList.push({ //add dmg to draw queue
                                 x: this.position.x,
                                 y: this.position.y,
@@ -6316,7 +6316,7 @@ const b = {
                                 time: 8
                             });
                         }
-                        requestAnimationFrame(wait);
+                        simulation.nextStep(wait);
                         simulation.drawList.push({ //add dmg to draw queue
                             x: this.position.x,
                             y: this.position.y,
@@ -6325,7 +6325,7 @@ const b = {
                             time: 8
                         });
                     }
-                    requestAnimationFrame(cycle);
+                    simulation.nextStep(cycle);
                 }
             }
             if (tech.isRicochet) {
@@ -6347,7 +6347,7 @@ const b = {
                 if (targets.length) {
                     const index = Math.floor(Math.random() * targets.length)
                     const unit = Vector.normalise(Vector.sub(targets[index], this.position))
-                    requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
                         Matter.Body.setVelocity(this, Vector.mult(unit, 40 + 20 * tech.isSuperBounce));
                         //+1 is about 1.7x for small balls, the large super ball scales with mass for about 1.8x at ricochet speed
                         this.dmg += tech.isOneSuperBall ? 4.8 * this.mass : 1

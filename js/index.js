@@ -237,24 +237,6 @@ const settings = (() => {
             simulation.draw.updateLineOfSightSetting()
             logAssignment("isLineOfSight", next)
         },
-        get fpsCap() {
-            return localSettings.fpsCapDefault === "max" ? null : Number(localSettings.fpsCapDefault)
-        },
-        set fpsCap(value) {
-            let cap
-            if (value === null || value === undefined || value === false || value === Infinity || value === 0 || value === "max" || value === "none" || value === "") {
-                cap = "max"
-            } else {
-                const num = Number(value)
-                if (!Number.isFinite(num) || num <= 0) {
-                    console.warn("settings.fpsCap must be a positive number or null")
-                    return
-                }
-                cap = String(num)
-            }
-            build.setFpsCap(cap)
-            logAssignment("fpsCap", cap === "max" ? null : Number(cap))
-        },
         get isRoundedCorners() {
             return !!localSettings.isRoundedCorners
         },
@@ -426,27 +408,6 @@ const build = {
     settingToggleHTML(id, name, tip, isOn, onclick) { //the pause menu's version of a title page setting, like isDamageNumbers: true
         return `<div class="le-prop"><span class="color-var" title="${tip}">${name}</span><span class="color-symbol">:</span> <button type="button" id="pause-${id}" class="le-code-bool${isOn ? " is-on" : ""}" onclick="${onclick}; if (event.detail) this.blur()" aria-pressed="${!!isOn}" title="click to toggle">${isOn ? "true" : "false"}</button><span class="color-symbol">,</span></div>`
     },
-    fpsOptions: [["max", "null"], ["72", "72"], ["60", "60"], ["45", "45"], ["30", "30"]], //same as the title screen settings
-    setFpsCap(value) { //limit frames per second, from the title screen settings or the pause menu
-        hasExplicitFpsPreference = true
-        localSettings.fpsPreferenceIsExplicit = true
-        const isAtDefault = simulation.fpsCap === simulation.fpsCapDefault //don't cut short the slow down after taking damage
-        simulation.fpsCapDefault = value === 'max' ? 999999999 : Number(value)
-        if (isAtDefault) {
-            simulation.fpsCap = simulation.fpsCapDefault
-            simulation.fpsInterval = 1000 / simulation.fpsCap;
-        }
-        localSettings.fpsCapDefault = value
-        if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
-        build.showFpsCap()
-    },
-    showFpsCap() { //highlights localSettings.fpsCapDefault in the title page's and pause menu's fpsCap lists
-        for (const button of document.querySelectorAll("#fps-select [data-fps], #pause-fps-select [data-fps]")) {
-            const isOn = button.dataset.fps === String(localSettings.fpsCapDefault)
-            button.classList.toggle("is-on", isOn)
-            button.setAttribute("aria-pressed", String(isOn))
-        }
-    },
     pauseGrid() {
         seedRng.closeInspector()
         if (document.body.classList.contains("pause-open")) { //refresh without closing sections or clearing the search
@@ -567,10 +528,6 @@ const build = {
                 ${build.settingToggleHTML("show-num", "isDamageNumbers", "show in game combat text", localSettings.showDmgNumbers, "settings.isDamageNumbers = !settings.isDamageNumbers")}
                 ${build.settingToggleHTML("hide-hud", "isPerformanceMode", "hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks", localSettings.isHideHUD, "settings.isPerformanceMode = !settings.isPerformanceMode")}
                 ${build.settingToggleHTML("line-of-sight", "isLineOfSight", "walls block your view on every level, like on subway (low performance)", localSettings.isLineOfSight, "settings.isLineOfSight = !settings.isLineOfSight")}
-                <div class="le-prop"><span class="color-var" title="limit frames per second — use this to slow the game down">fpsCap</span><span class="color-symbol">: [</span><span id="pause-fps-select" class="settings-fps-list" role="group" aria-label="limit frames per second">${build.fpsOptions.map(([value, text]) => {
-                    const isOn = String(localSettings.fpsCapDefault) === value
-                    return `<button type="button" class="le-code-opt${isOn ? " is-on" : ""}" data-fps="${value}" onclick="settings.fpsCap = ${text}; if (event.detail) this.blur()" aria-pressed="${isOn}"${value === "max" ? ' title="no fps cap"' : ""}>${text}</button>`
-                }).join("")}</span><span class="color-symbol">],</span></div>
                 ${saveGame.exportHTML()}
                 ${build.settingToggleHTML("rounded-corners", "isRoundedCorners", "use rounded corners on menus, buttons, and power ups", localSettings.isRoundedCorners, "settings.isRoundedCorners = !settings.isRoundedCorners")}
                 ${build.uiThemeHTML()}
@@ -1820,7 +1777,6 @@ if (localStorageCheck()) {
     }
 }
 
-const hadSavedFpsPreference = localSettings.fpsPreferenceIsExplicit ?? (localSettings.fpsCapDefault !== undefined) //preserve legacy preferences; new defaults carry an explicit false marker
 if (localSettings.isAllowed && !localSettings.isEmpty) {
     console.log('restoring previous settings') // eslint-disable-line no-console
 
@@ -1845,17 +1801,11 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     }
     delete localSettings.isLevelPoolThumbnails //the thumbnails button is gone, they always show
+    for (const key of ["fpsCapDefault", "fpsPreferenceIsExplicit", "estimatedDisplayFps"]) delete localSettings[key] //the fpsCap setting is gone
     localSettings.isCommunityMaps = level.poolableLevels(level.communityLevels).some(name => localSettings.levelPool.added.includes(name))
     simulation.isCommunityMaps = localSettings.isCommunityMaps
 
-    if (localSettings.fpsCapDefault === undefined) localSettings.fpsCapDefault = 'max'
     if (localSettings.personalSeeds === undefined) localSettings.personalSeeds = [];
-    if (localSettings.fpsCapDefault === 'max') {
-        simulation.fpsCapDefault = 999999999;
-    } else {
-        simulation.fpsCapDefault = Number(localSettings.fpsCapDefault)
-    }
-    build.showFpsCap()
 
     if (!localSettings.isLoreDoesNotNeedReset) {
         localSettings.isLoreDoesNotNeedReset = true
@@ -1927,9 +1877,6 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         isCommunityMaps: false,
         difficultyMode: '2',
         difficultyCompleted: [null, false, false, false, false, false, false, false],
-        fpsCapDefault: 'max',
-        fpsPreferenceIsExplicit: false,
-        estimatedDisplayFps: null,
         runCount: 0, //adds levelsCleared at the start of each level, not a count of runs, see runsPlayed
         runsPlayed: 0, //runs that made it past the initial level, not counting training, testing, or experiment mode
         mostLevelsCleared: 0, //the furthest any of those runs got
@@ -1956,7 +1903,6 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
     input.setDefault()
     if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     simulation.isCommunityMaps = localSettings.isCommunityMaps
-    build.showFpsCap()
     build.setSettingToggle("hide-hud", localSettings.isHideHUD)
     build.setSettingToggle("show-num", localSettings.showDmgNumbers)
     build.setSettingToggle("line-of-sight", localSettings.isLineOfSight)
@@ -1982,57 +1928,6 @@ if (simulation.isCommunityMaps) {
 // settings
 //**********************************************************************
 
-let hasExplicitFpsPreference = hadSavedFpsPreference
-let isDisplayFpsSampling = false
-function detectDisplayFps() {
-    if (isDisplayFpsSampling || (Number.isFinite(localSettings.estimatedDisplayFps) && localSettings.estimatedDisplayFps > 0)) return
-    isDisplayFpsSampling = true
-    localSettings.estimatedDisplayFps = null
-    let previous
-    let warmup = 5
-    const intervals = []
-    function sample(timestamp) {
-        if (!simulation.onTitlePage) {
-            isDisplayFpsSampling = false
-            return
-        }
-        if (document.hidden) {
-            previous = undefined
-            warmup = 5
-            intervals.length = 0
-        } else {
-            if (previous !== undefined) {
-                const interval = timestamp - previous
-                if (warmup > 0) {
-                    warmup--
-                } else if (interval > 0) {
-                    intervals.push(interval)
-                }
-            }
-            previous = timestamp
-            if (intervals.length === 30) {
-                intervals.sort((a, b) => a - b)
-                const median = (intervals[14] + intervals[15]) / 2
-                localSettings.estimatedDisplayFps = Math.round(1000 / median)
-                isDisplayFpsSampling = false
-                if (!hasExplicitFpsPreference) {
-                    localSettings.fpsCapDefault = median < 15 ? '60' : 'max'
-                    simulation.fpsCapDefault = median < 15 ? 60 : 999999999
-                    build.showFpsCap()
-                }
-                if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings))
-                return
-            }
-        }
-        requestAnimationFrame(sample)
-    }
-    requestAnimationFrame(sample)
-}
-if (document.readyState === 'complete') {
-    detectDisplayFps()
-} else {
-    window.addEventListener('load', detectDisplayFps, { once: true })
-}
 
 //**********************************************************************
 // level pool
@@ -2523,31 +2418,52 @@ document.getElementById("choose-grid").classList.add('choose-grid-no-images');
 //**********************************************************************
 simulation.loop = simulation.normalLoop;
 
-function cycle() {
+function cycle(now = performance.now()) { //runs every time the screen refreshes, the game runs the steps that are due
     if (!simulation.paused) requestAnimationFrame(cycle);
-    const now = Date.now();
-    const elapsed = now - simulation.then; // calc elapsed time since last loop
-    if (elapsed > simulation.fpsInterval) { // if enough time has elapsed, draw the next frame
-        simulation.then = now - (elapsed % simulation.fpsInterval); // Get ready for next frame by setting then=now.   Also, adjust for fpsInterval not being multiple of 16.67
-
-        simulation.cycle++; //tracks game cycles
-        m.cycle++; //tracks player cycles  //used to alow time to stop for everything, but the player
-        if (input.fire || input.field) m.lastFireFieldCycle = m.cycle
-        try {
+    const steps = simulation.stepsDue(now)
+    if (!steps) return //the last picture stays up
+    const start = performance.now()
+    let count = 0
+    try {
+        while (count < steps) {
+            count++
+            simulation.isExtraStep = count < steps
+            simulation.cycle++; //tracks game cycles
+            simulation.stepCount++;
+            simulation.tempo = 1;
+            m.cycle++; //tracks player cycles  //used to alow time to stop for everything, but the player
+            if (input.fire || input.field) m.lastFireFieldCycle = m.cycle
+            const actions = simulation.nextStepQueue.length //only the ones added before this step
             if (simulation.clearNow) {
                 simulation.clearNow = false;
                 simulation.clearMap();
                 level.start();
                 consoleMirror.showTitleLogs()
             }
-            if (simulation.extraCycles) simulation.timeSkip(simulation.extraCycles)
-            simulation.loop();
-        } catch (error) {
-            consoleMirror.showError(error)
-            consoleMirror.isShownByLoop = true
-            throw error //keep the crash and the browser console error
+            if (simulation.isExtraStep) { //the next step draws over this one, an empty clip skips the work
+                ctx.save()
+                ctx.beginPath()
+                ctx.clip()
+                simulation.loop()
+                ctx.restore()
+            } else {
+                simulation.loop()
+            }
+            for (const action of simulation.nextStepQueue.splice(0, actions)) action()
+            if (simulation.paused || now < simulation.freezeUntil) break //a menu opened, or a big hit
         }
+    } catch (error) {
+        if (simulation.isExtraStep) { //take off the clip, and the camera if the loop didn't
+            ctx.restore()
+            ctx.restore()
+        }
+        consoleMirror.showError(error)
+        consoleMirror.isShownByLoop = true
+        throw error //keep the crash and the browser console error
+    } finally {
+        simulation.isExtraStep = simulation.isTimeSkipping = false
     }
+    simulation.stepTime += 0.1 * (Math.min(50, (performance.now() - start) / count) - simulation.stepTime)
 }
 
 saveGame.updateContinueButton() //show continue on the title page when there is an autosave

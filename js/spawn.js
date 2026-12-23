@@ -31,7 +31,7 @@ const spawn = {
         [],//T0
         ["snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "hydraBoss", "centipedeBoss", "roundwormBoss", "tubeWormBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss", "mirrorBoss"],//T1
         ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2"],//T2
-        ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3", "stingrayBoss3"],//T3
+        ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "metronomeBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3", "stingrayBoss3"],//T3
         ["stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4", "roundwormBoss4", "jellyBoss4", "penroseBoss4", "zoomerBoss4"] //T4
         //finalBoss is T5
     ],
@@ -48,7 +48,7 @@ const spawn = {
         // "snakeBoss", "conductorBoss", 
         "snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss", "mirrorBoss",
         "powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2",
-        "powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "stentorBoss3", "stingrayBoss3",
+        "powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "metronomeBoss", "stentorBoss3", "stingrayBoss3",
         // "stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4"
     ],
     mobDmgDoneByTier: [0.35, 0.7, 2.1, 3.8, 4.5, 6.5],
@@ -116,7 +116,7 @@ const spawn = {
     fasterMobs(scale) { //faster mobs difficulty, mobs get all of scale when it's on and half of its change the other way when it's off, so 1.2 gives 1.2 on and 0.9 off, and 0.6 gives 0.6 on and 1.2 off, bosses use fasterBoss
         return simulation.difficultyOptions.isFasterMobs ? scale : 1 - 0.5 * (scale - 1)
     },
-    fasterBoss(scale) { //faster mobs difficulty for bosses, half of scale's change when it's on and the same amount the other way when it's off, so 1.2 gives 1.1 on and 0.9 off, and 0.6 gives 0.8 on and 1.2 off
+    fasterBoss(scale) { //faster mobs difficulty for bosses, half of scale's change when it's on and the same amount the other way when it's off, so 1.2 gives 1.1 on and 0.9 off, and 0.6 gives 0.8 on and 1.2 off, also for smaller changes to regular mobs, seekers and bullets
         return 1 + 0.5 * (scale - 1) * (simulation.difficultyOptions.isFasterMobs ? 1 : -1)
     },
     tier5Mob(me, damage = 1) { //every T5 mob does 2x damage and takes 1.5x less damage, damage is the mob's own extra multiplier
@@ -202,7 +202,7 @@ const spawn = {
                     ctx.strokeStyle = `rgba(0,0,255,0.2)`;
                     ctx.lineWidth = 8
                     ctx.stroke();
-                    if (!(m.cycle % 10) && m.immuneCycle < m.cycle) m.takeDamage(0.0023 * dmgScale);
+                    if (!(simulation.stepCount % 10) && m.immuneCycle < m.cycle) m.takeDamage(0.0023 * dmgScale);
                 }
                 for (let i = 0; i < bullet.length; i++) {
                     if (Vector.magnitude(Vector.sub(bullet[i].position, this.position)) < this.radius + 40) {
@@ -1357,7 +1357,7 @@ const spawn = {
                 const expand = function (that, massLimit) {
                     const scale = 1.05;
                     Matter.Body.scale(that, scale, scale);
-                    if (that.mass < massLimit) setTimeout(expand, 20, that, massLimit);
+                    if (that.mass < massLimit) simulation.nextStep(() => expand(that, massLimit));
                 };
                 expand(body[len], 200)
 
@@ -1481,10 +1481,10 @@ const spawn = {
                         simulation.inGameConsole(`level.levels.length <span class='color-symbol'>=</span> <strong>Infinite</strong>`);
                     }, 1500);
                 } else {
-                    if (!simulation.onTitlePage) requestAnimationFrame(loop);
+                    if (!simulation.onTitlePage) simulation.nextStep(loop);
                 }
             }
-            requestAnimationFrame(loop);
+            simulation.nextStep(loop);
         }
     },
     zombie(x, y, radius = 20, sides = 4, color = "#000") { //mob that attacks other mobs
@@ -1875,7 +1875,7 @@ const spawn = {
         me.memory = 240
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.002); //normal density even though its a boss
-        me.damageReduction = 0.04
+        me.damageReduction = 0.0444
         me.frictionAir = 0.01;
         me.accelMag = 0.0002 * spawn.fasterBoss(1.2);
         spawn.blockBossSetup(me, radius, false)
@@ -1894,7 +1894,7 @@ const spawn = {
         me.memory = 420
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.003);
-        me.damageReduction = 0.02
+        me.damageReduction = 0.0222
         me.startingDamageReduction = me.damageReduction
         me.isInvulnerable = false
         me.nextHealthThreshold = 0.75
@@ -1919,7 +1919,7 @@ const spawn = {
                 this.invulnerableCount--
                 if (this.invulnerableCount < 0) {
                     this.isInvulnerable = false
-                    this.startingDamageReduction += 0.01 //each burst of blockMobs makes the boss a bit tougher
+                    this.startingDamageReduction += 0.0111 //each burst of blockMobs makes the boss a bit tougher
                     this.damageReduction = this.startingDamageReduction
                     this.spawnBlockMobs(10, 150)
                 }
@@ -2277,10 +2277,11 @@ const spawn = {
                     const spawnY = where[i].y + row * spacing
                     if (col === gridX - 1) {
                         spawn.softSlicer(spawnX, spawnY, radius, softID);
+                        mob[mob.length - 1].damageReduction = 0.125
                         mob[mob.length - 1].accelMag = 0.0013 * spawn.fasterBoss(1.2); //faster mobs only speeds up the head, the body is dragged behind it
                     } else {
                         spawn.softBody(spawnX, spawnY, radius, Math.random());
-                        mob[mob.length - 1].damageReduction = 0.09
+                        mob[mob.length - 1].damageReduction = 0.1125
                         mob[mob.length - 1].isInvulnerable = false
                         mob[mob.length - 1].onDeath = function () { }
                     }
@@ -2467,7 +2468,7 @@ const spawn = {
             maxGroupTiles: 96,
             edgeLen: 48,
             regenCycles: 180, //3 seconds at 60 cycles/sec
-            damageReduction: 0.07,
+            damageReduction: 0.0875,
             healthBar: "healthBar2",
             thickFill: "rgb(60, 185, 225)",
             thinFill: "rgb(55, 95, 195)",
@@ -2484,7 +2485,7 @@ const spawn = {
             maxGroupTiles: 128,
             edgeLen: 40,
             regenCycles: 60, //1 second at 60 cycles/sec
-            damageReduction: 0.0793,
+            damageReduction: 0.1133,
             healthBar: "healthBar4",
             thickFill: "rgb(170, 70, 255)",
             thinFill: "rgb(255, 55, 150)",
@@ -2504,7 +2505,7 @@ const spawn = {
             regenSlowStart: 50, //regrowth slows once the whole boss, every piece added together, has more tiles than this
             regenSlowStep: 30, //each this many tiles past regenSlowStart adds another regenCycles to the wait: 2x as long at 80, 3x at 110
             regenWeaken: 0.06, //each regrown tile takes this much more damage than the one before: the 1st takes 1.06x, the 17th 2x, the 50th 4x, counted across every piece
-            damageReduction: 0.0887,
+            damageReduction: 0.0986,
             healthBar: "healthBar1",
             thickFill: "rgb(235, 165, 50)",
             thinFill: "rgb(200, 95, 55)",
@@ -3242,7 +3243,7 @@ const spawn = {
         return spawn.jellyBoss(x, y, radius, { tier: 2, rgb: "190, 150, 255", damageReduction: 0.07, nodeDamageReduction: 0.175, armorFraction: 0.58, burstEarly: 1, healthBar: "healthBar2", thresholds: [0.66, 0.33], exposedTime: 420, isFlying: true })
     },
     jellyBoss4(x, y, radius = 210) { //twice the nodes, all but 1/4 of each membrane is armored, and it splits at 0.9, 2/3, 1/2, and 1/4 health, so up to 16 blobs
-        return spawn.jellyBoss(x, y, radius, { tier: 4, rgb: "0, 0, 0", damageReduction: 0.2, nodeDamageReduction: 0.35, armorFraction: 1, burstFraction: 1 / 4, burstEarly: 2, healthBar: "healthBar4", nodeCount: 44, thresholds: [0.9, 0.66, 0.5, 0.25], exposedTime: 240 })
+        return spawn.jellyBoss(x, y, radius, { tier: 4, rgb: "0, 0, 0", damageReduction: 0.2222, nodeDamageReduction: 0.3889, armorFraction: 1, burstFraction: 1 / 4, burstEarly: 2, healthBar: "healthBar4", nodeCount: 44, thresholds: [0.9, 0.66, 0.5, 0.25], exposedTime: 240 })
     },
     jellyBoss(x, y, radius = 175, options = {}) { //a ring of node mobs held round by gas pressure around an invulnerable core, popping a node opens a leak that jets it around until the hole seals
         //popping enough nodes bursts the membrane and exposes the core, each health threshold the core passes splits it into 2 smaller flying blobs that each grow a new membrane
@@ -4273,8 +4274,8 @@ const spawn = {
         } else if (!m.isCloak) {
             me.foundPlayer();
         }
-        me.damageReduction = 0.21
-        mobs.statusInvincible(me, 30 + simulation.difficulty)
+        me.damageReduction = 0.2625
+        mobs.statusInvincible(me, 36 + 1.2 * simulation.difficulty)
         me.onHit = function () { //run this function on hitting player
             if (powerUps.ejectTech()) {
                 powerUps.ejectGraphic("150, 138, 255");
@@ -4884,6 +4885,7 @@ const spawn = {
         let me = mob[mob.length - 1];
         me.tier = 2
         me.cd = 0;
+        const waitScale = 1 / spawn.fasterBoss(1.2) //faster mobs changes the wind up and the wait between charges
         me.burstDir = { x: 0, y: 0 };
         me.frictionAir = 0.022;
         me.lookTorque = 0.0000014;
@@ -4895,7 +4897,7 @@ const spawn = {
             this.checkStatus();
             if (this.seePlayer.recall && this.cd < simulation.cycle) {
                 this.burstDir = Vector.normalise(Vector.sub(this.seePlayer.position, this.position));
-                this.cd = simulation.cycle + 40;
+                this.cd = simulation.cycle + 40 * waitScale;
                 this.idleSpinCount = 0;
                 this.do = this.spin
             } else if (!this.seePlayer.recall) {
@@ -4919,7 +4921,7 @@ const spawn = {
             ctx.stroke();
             ctx.setLineDash([]);
             if (this.cd < simulation.cycle) {
-                this.cd = simulation.cycle + 180 * simulation.CDScale
+                this.cd = simulation.cycle + 180 * simulation.CDScale * waitScale
                 this.do = this.look
                 this.force = Vector.mult(this.burstDir, this.mass * 0.25 * spawn.fasterMobs(1.2));
             }
@@ -4932,6 +4934,7 @@ const spawn = {
         spawn.tier5Mob(me, 2) //2x damage on top of the T5 bonus
         Matter.Body.setDensity(me, 0.002); //normal is 0.001
         me.cd = 0;
+        const waitScale = 1 / spawn.fasterBoss(1.2) //faster mobs changes the wind up and the wait between charges
         me.burstDir = { x: 0, y: 0 };
         me.burstsLeft = 0;
         me.frictionAir = 0.022;
@@ -4944,7 +4947,7 @@ const spawn = {
             this.checkStatus();
             if (this.seePlayer.recall && this.cd < simulation.cycle) {
                 this.burstDir = Vector.normalise(Vector.sub(this.seePlayer.position, this.position));
-                this.cd = simulation.cycle + 16;
+                this.cd = simulation.cycle + 16 * waitScale;
                 this.burstsLeft = 2
                 this.idleSpinCount = 0;
                 this.do = this.spin
@@ -4976,9 +4979,9 @@ const spawn = {
                 if (this.burstsLeft === 1) Matter.Body.setVelocity(this, Vector.mult(this.velocity, 0.3)) //brake so the second charge can turn
                 this.force = Vector.mult(this.burstDir, this.mass * 0.23 * spawn.fasterMobs(1.2)); //faster can pass through thin walls
                 if (--this.burstsLeft > 0) {
-                    this.cd = simulation.cycle + 60 //spin up again for the second charge, at least 1 second between strikes
+                    this.cd = simulation.cycle + Math.max(60, 60 * waitScale) //spin up again for the second charge, at least 1 second between strikes
                 } else {
-                    this.cd = simulation.cycle + 45 + 60 * simulation.CDScale //plus the 16 cycle spin up in look, at least 1 second between strikes
+                    this.cd = simulation.cycle + (45 + 60 * simulation.CDScale) * waitScale //plus the 16 cycle spin up in look, at least 1 second between strikes
                     this.do = this.look
                 }
             }
@@ -4993,7 +4996,7 @@ const spawn = {
         me.cd = 0
         me.fireDir = { x: 0, y: 0 };
         me.frictionAir = 0.02;
-        me.accelMag = 0.00017 * simulation.accelScale;
+        me.accelMag = 0.00017 * simulation.accelScale * spawn.fasterBoss(1.2);
         me.lookTorque = 0.0000014;
         me.restitution = 0;
         me.myBall = null
@@ -5046,7 +5049,7 @@ const spawn = {
                 this.force.x -= 0.005 * this.fireDir.x * this.mass;
                 this.force.y -= 0.005 * this.fireDir.y * this.mass;
                 if (this.myBall) {
-                    const v = 11
+                    const v = 11 * spawn.fasterBoss(1.1)
                     Matter.Body.setVelocity(this.myBall, {
                         x: this.velocity.x + this.fireDir.x * v + 5 * (Math.random() - 0.5),
                         y: this.velocity.y + this.fireDir.y * v + 5 * (Math.random() - 0.5)
@@ -5066,7 +5069,7 @@ const spawn = {
         me.cd = 0
         me.fireDir = { x: 0, y: 0 };
         me.frictionAir = 0.02;
-        me.accelMag = 0.0003 * simulation.accelScale;
+        me.accelMag = 0.0003 * simulation.accelScale * spawn.fasterBoss(1.2);
         me.lookTorque = 0.0000017;
         me.restitution = 0;
         me.myBall = null
@@ -5119,7 +5122,7 @@ const spawn = {
                 this.force.x -= 0.01 * this.fireDir.x * this.mass;
                 this.force.y -= 0.01 * this.fireDir.y * this.mass;
                 if (this.myBall) {
-                    const v = 20 + Math.floor(10 * Math.random())
+                    const v = (20 + Math.floor(10 * Math.random())) * spawn.fasterBoss(1.1)
                     Matter.Body.setVelocity(this.myBall, {
                         x: this.velocity.x + this.fireDir.x * v + (Math.random() - 0.5),
                         y: this.velocity.y + this.fireDir.y * v + (Math.random() - 0.5)
@@ -5140,7 +5143,7 @@ const spawn = {
         me.cd = 0
         me.fireDir = { x: 0, y: 0 };
         me.frictionAir = 0.02;
-        me.accelMag = 0.0003 * simulation.accelScale;
+        me.accelMag = 0.0003 * simulation.accelScale * spawn.fasterBoss(1.2);
         me.lookTorque = 0.0000017;
         me.torqueMag = (0.000015 + 0.000003 * (Math.random() - 0.5)) * me.inertia
         me.restitution = 0;
@@ -5202,7 +5205,7 @@ const spawn = {
                         this.force.y -= 0.003 * this.fireDir.y * this.mass;
 
                         if (this.myBall) {
-                            const v = 23 + Math.floor(18 * Math.random())
+                            const v = (23 + Math.floor(18 * Math.random())) * spawn.fasterBoss(1.1)
                             Matter.Body.setVelocity(this.myBall[i], {
                                 x: this.velocity.x + this.fireDir.x * v + 6 * (Math.random() - 0.5),
                                 y: this.velocity.y + this.fireDir.y * v + 6 * (Math.random() - 0.5)
@@ -5404,8 +5407,8 @@ const spawn = {
                     const who = mob[mob.length - 1]
                     Matter.Body.setDensity(who, 0.00001); //normal is 0.001
                     who.timeLeft = 600
-                    who.accelMag = 0.0002 * simulation.accelScale; //* (0.8 + 0.4 * Math.random())
-                    who.frictionAir = 0.01 //* (0.
+                    who.accelMag = 0.0002 * simulation.accelScale * me.speedScale ** 2; //scaled like spawn.seeker
+                    who.frictionAir = 0.01 * me.speedScale
                     const velocity = Vector.mult(Vector.normalise(Vector.sub(m.pos, this.position)), -20); //set direction to turn to fire                    //Vector.mult(Vector.perp(Vector.normalise(Vector.sub(this.position, this.vertices[index]))), -35)
                     Matter.Body.setVelocity(who, {
                         x: this.velocity.x + velocity.x,
@@ -5446,7 +5449,7 @@ const spawn = {
                 if (Vector.magnitude(Vector.sub(this.position, player.position)) < eventHorizon) {
                     if (m.immuneCycle < m.cycle) {
                         if (m.energy > 0) m.energy -= 0.008
-                        if (m.energy < 0.1 && !(m.cycle % 5)) m.takeDamage(0.0008 * this.damageScale());
+                        if (m.energy < 0.1 && !(simulation.stepCount % 5)) m.takeDamage(0.0008 * this.damageScale());
                     }
                     const angle = Math.atan2(player.position.y - this.position.y, player.position.x - this.position.x);
                     player.force.x -= 0.0013 * Math.cos(angle) * player.mass * (m.onGround ? 1.7 : 1);
@@ -5840,7 +5843,7 @@ const spawn = {
         let me = mob[mob.length - 1];
         me.tier = 2
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
-        me.damageReduction = 0.1 //normal is 1,  most bosses have 0.25
+        me.damageReduction = 0.0833 //normal is 1,  most bosses have 0.25
         me.frictionAir = 0.0012;
         me.accelMag = 0.0002 * spawn.fasterBoss(1.2)
         spawn.tendrilSetup(me, radius, { count: 7, sideMob: "dodger", belowMob: "striker", segmentTier: 1, phaseCycles: 60, healthBar: "healthBar2", isSeePlayerCheck: false })
@@ -5851,7 +5854,7 @@ const spawn = {
         me.tier = tier
         me.memory = 240
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
-        me.damageReduction = 0.15  //normal is 1,  most bosses have 0.25
+        me.damageReduction = 0.125  //normal is 1,  most bosses have 0.25
         me.frictionAir = 0.004;
         me.accelMag = 0.0004 * spawn.fasterBoss(1.2)
         spawn.tendrilSetup(me, radius, { count: 9, sideMob: "hopMother", belowMob: "flutter", segmentTier: tier, phaseCycles: 90, healthBar: "healthBar3", isSeePlayerCheck: true })
@@ -6448,10 +6451,10 @@ const spawn = {
         };
     },
     mirrorBoss(x, y, radius = 169) {
-        spawn.mirrorBossSetup(x, y, radius, { tier: 1, damageReduction: 0.14, hitScale: 1.2, color: "#c3ccd6", isKaleidoscope: true, stageViews: [1, 1.75, 2.8, 4.2, 6.3] })
+        spawn.mirrorBossSetup(x, y, radius, { tier: 1, damageReduction: 0.14, immuneCycles: 38, hitScale: 1.2, color: "#c3ccd6", isKaleidoscope: true, stageViews: [1, 1.75, 2.8, 4.2, 6.3] })
     },
     mirrorBoss2(x, y, radius = 169) { //your reflection shoots at you when you shoot
-        spawn.mirrorBossSetup(x, y, radius, { tier: 2, damageReduction: 0.14, hitScale: 0.55, color: "#d6c3c8", isShooter: true, stageViews: [3.5, 4.5, 6, 7, 9] })
+        spawn.mirrorBossSetup(x, y, radius, { tier: 2, damageReduction: 0.14, immuneCycles: 75, hitScale: 0.55, color: "#d6c3c8", isShooter: true, stageViews: [3.5, 4.5, 6, 7, 9] })
     },
     mirrorBossSetup(x, y, radius, o) { //shared by mirrorBoss and mirrorBoss2, a charging ball filled with a reflection of the space next to it, on the player's side, starting zoomed out 5x until damaged, then zooming out (and splitting/warping) at 1/5th health thresholds
         mobs.spawn(x, y, 0, radius, o.color);
@@ -6480,14 +6483,14 @@ const spawn = {
         const idleView = 5 //starts zoomed out before taking damage so players don't stumble into it unseen
         let hasTakenDamage = false
         let phaseStage = 0
-        const checkPhase = dmg => { //75-cycle invulnerability at each 1/5th health threshold; called from onDamage too so huge hits can't skip phases or one-shot
+        const checkPhase = dmg => { //invulnerability at each 1/5th health threshold; called from onDamage too so huge hits can't skip phases or one-shot
             if (me.health < 1) hasTakenDamage = true
             if (dmg === Infinity || !me.alive || simulation.cycle < me.statusImmuneUntilCycle) return
             const stage = Math.min(4, Math.floor((1 - Math.max(0, me.health)) * 5))
             if (stage > phaseStage) {
                 phaseStage++
                 me.health = 1 - phaseStage / 5
-                mobs.statusInvincible(me, 75)
+                mobs.statusInvincible(me, o.immuneCycles)
             }
         }
         me.onDamage = checkPhase
@@ -6911,8 +6914,8 @@ const spawn = {
         me.memory = Infinity
         me.onDeath = function () {
             powerUps.spawnBossPowerUp(this.position.x, this.position.y)
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
+            simulation.nextStep(() => {
+                simulation.nextStep(() => {
                     ctx.setTransform(1, 0, 0, 1, 0, 0); //reset warp effect
                     if (simulation.isInvertedVertical) { //redo vertical camera effects
                         ctx.translate(0, canvas.height); // Move the origin down to the bottom
@@ -6961,7 +6964,7 @@ const spawn = {
                     }
                 }
                 this.warpIntensity += 0.0004
-                requestAnimationFrame(() => {
+                simulation.nextStep(() => {
                     if (!simulation.paused && m.alive) {
                         ctx.transform(1, this.warpIntensity * (Math.random() - 0.5), this.warpIntensity * (Math.random() - 0.5), 1, 0, 0); //ctx.transform(Horizontal scaling. A value of 1 results in no scaling,  Vertical skewing,   Horizontal skewing,   Vertical scaling. A value of 1 results in no scaling,   Horizontal translation (moving),   Vertical translation (moving)) //https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setTransform
                         // ctx.transform(1 - scale * (Math.random() - 0.5), skew * (Math.random() - 0.5), skew * (Math.random() - 0.5), 1 - scale * (Math.random() - 0.5), translation * (Math.random() - 0.5), translation * (Math.random() - 0.5)); //ctx.transform(Horizontal scaling. A value of 1 results in no scaling,  Vertical skewing,   Horizontal skewing,   Vertical scaling. A value of 1 results in no scaling,   Horizontal translation (moving),   Vertical translation (moving)) //https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setTransform
@@ -7025,7 +7028,7 @@ const spawn = {
         me.laserPos = me.position; //required for laserTracking
         me.repulsionRange = 1200000; //squared
         me.zapDelay = Math.round(20 * spawn.fasterMobs(0.6)) //cycles between hits while the laser is locked on, a whole number for the % check
-        me.accelMag = 0.00009 * simulation.accelScale;
+        me.accelMag = 0.00009 * simulation.accelScale * spawn.fasterBoss(1.2);
         me.frictionStatic = 0;
         me.friction = 0;
         me.onDamage = function () {
@@ -7049,7 +7052,7 @@ const spawn = {
                 ctx.moveTo(this.position.x, this.position.y);
                 if (targetDist < r + 16) {
                     targetDist = r + 10;
-                    if (!(m.cycle % this.zapDelay) && m.immuneCycle < m.cycle) {
+                    if (!(simulation.stepCount % this.zapDelay) && m.immuneCycle < m.cycle) {
                         m.takeDamage(0.006 * this.damageScale());
                         if (m.energy > 0.1) m.energy -= 0.06
                     }
@@ -7095,7 +7098,7 @@ const spawn = {
         me.restitution = 0;
         me.laserPos = me.position; //required for laserTracking
         me.repulsionRange = 1200000; //squared
-        me.accelMag = 0.00018 * simulation.accelScale;
+        me.accelMag = 0.00018 * simulation.accelScale * spawn.fasterBoss(1.2);
         me.zapDelay = Math.round(20 * spawn.fasterMobs(0.6)) //cycles between hits while the laser is locked on, a whole number for the % check
         me.frictionStatic = 0;
         me.friction = 0;
@@ -7120,7 +7123,7 @@ const spawn = {
                 ctx.moveTo(this.position.x, this.position.y);
                 if (targetDist < r + 16) {
                     targetDist = r + 10;
-                    if (!(m.cycle % this.zapDelay) && m.immuneCycle < m.cycle) {
+                    if (!(simulation.stepCount % this.zapDelay) && m.immuneCycle < m.cycle) {
                         m.takeDamage(0.012 * this.damageScale()); //2x a focuser hit
                         if (m.energy > 0.1) m.energy -= 0.1
                     }
@@ -9139,7 +9142,7 @@ const spawn = {
                     let best = vertexCollision(this.position, look, m.isCloak ? [map, body] : [map, body, [playerBody, playerHead]]);
 
                     // hitting player
-                    if (!(m.cycle % 2) && (best.who === playerBody || best.who === playerHead) && m.immuneCycle < m.cycle) {
+                    if (!(simulation.stepCount % 2) && (best.who === playerBody || best.who === playerHead) && m.immuneCycle < m.cycle) {
                         const dmg = 0.006 * this.damageScale();
                         m.takeDamage(dmg);
                         //draw damage
@@ -10521,12 +10524,11 @@ const spawn = {
                 this.invulnerableCount = 420 + simulation.difficulty * 5 //how long does invulnerable time last
                 this.isInvulnerable = true
                 this.damageReduction = 0
-                // requestAnimationFrame(() => { simulation.timePlayerSkip(300) }); //wrapping in animation frame prevents errors, probably
             }
         };
         me.onDeath = function () {
             if (isSpawnBossPowerUp) powerUps.spawnBossPowerUp(this.position.x, this.position.y)
-            requestAnimationFrame(() => { simulation.timePlayerSkip(60) }); //wrapping in animation frame prevents errors, probably
+            simulation.nextStep(() => { simulation.timePlayerSkip(60) });
         };
 
         me.cycle = Math.floor(360 * Math.random())
@@ -10555,13 +10557,10 @@ const spawn = {
                 }
                 //time dilation
                 if (!simulation.isTimeSkipping) {
-                    requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
                         simulation.timePlayerSkip(2)
                         m.walk_cycle += m.flipLegs * m.Vx //makes the legs look like they are moving fast
-                    }); //wrapping in animation frame prevents errors, probably            
-
-                    // simulation.timePlayerSkip(2)
-                    // m.walk_cycle += m.flipLegs * m.Vx //makes the legs look like they are moving fast
+                    });
 
                     //draw invulnerable
                     ctx.beginPath();
@@ -12386,6 +12385,12 @@ const spawn = {
         //returns the primary vulnerable core with: shellParts, shellVulnerable, shellArmor, shellCenter, shellVel, facing, spin, coreHits, armorHits, stepShell(), placeParts(), layOut(), killShell()
         if (spawn.rigidShellGlueEngine !== engine) { //right after each physics step, so the shell is drawn whole even when a hit pushed one part
             spawn.rigidShellGlueEngine = engine
+            Matter.Events.on(engine, "beforeUpdate", () => {
+                if (m.isTimeDilated) return
+                for (let i = 0; i < mob.length; i++) {
+                    if (mob[i].isPushedWhole && mob[i].isShellLaidOut && mob[i].alive) mob[i].sharePush()
+                }
+            })
             Matter.Events.on(engine, "afterUpdate", () => {
                 if (m.isTimeDilated) return
                 for (let i = 0; i < mob.length; i++) {
@@ -12445,11 +12450,12 @@ const spawn = {
         me.facing = angle0
         me.spin = 0
         me.isShellLaidOut = false
+        me.isPushedWhole = Boolean(o.isPushedWhole) //fields that deflect one part push the whole shell, without spinning it
         me.coreHits = 0 //hits on vulnerable segments since last do()
         me.armorHits = 0 //hits on armored segments since last do()
         me.isCheckingOwnStatus = false
         const drawArmorOverlay = function () {
-            this.drawPhaseOutline(armorOutlineWidth) //the standard white outline that shows a part can't be hurt
+            if (armorOutlineWidth) this.drawPhaseOutline(armorOutlineWidth) //the standard white outline that shows a part can't be hurt
             if (this.flashCount > 0) { //a quick light outline shows the hit did nothing
                 this.flashCount--
                 ctx.beginPath()
@@ -12494,12 +12500,11 @@ const spawn = {
         }
         const rawDamage = me.damage
         me.applyShellStatus = function (fn) { //run a status applicator on me even while quadrant 0 is armored, still honoring temporary status immunity
-            const wasArmored = this.isPhaseInvulnerable
             this.isPhaseInvulnerable = false
             try {
                 return fn(this)
             } finally {
-                this.isPhaseInvulnerable = wasArmored
+                this.isPhaseInvulnerable = this.isShellArmored //the armor can move during fn
             }
         }
         me.applyShellDamage = function (dmg, isBypassShield, where, isCollision) {
@@ -12629,8 +12634,25 @@ const spawn = {
                 Matter.Body.setAngle(p, this.facing)
                 Matter.Body.setVelocity(p, { x: this.shellVel.x - this.spin * ry, y: this.shellVel.y + this.spin * rx })
                 Matter.Body.setAngularVelocity(p, this.spin)
+                p.placedVel = { x: p.velocity.x, y: p.velocity.y }
             }
             if (this.onPlaceParts) this.onPlaceParts(cos, sin)
+        }
+        me.sharePush = function () { //give the whole shell any velocity a part was given since placeParts()
+            let x = 0, y = 0, count = 0
+            for (const p of this.shellAlive) {
+                const dx = p.velocity.x - p.placedVel.x
+                const dy = p.velocity.y - p.placedVel.y
+                if (dx || dy) {
+                    x += dx
+                    y += dy
+                    count++
+                }
+            }
+            if (!count) return
+            this.shellVel.x += x / count
+            this.shellVel.y += y / count
+            this.placeParts()
         }
         me.layOut = function () { //on its first cycle, after a level flip might have mirrored it, rebuild the shell at its current orientation
             const ref = this.shellParts.find(p => p !== this)
@@ -12652,7 +12674,7 @@ const spawn = {
         me.stepShell = function () { //call at the start of me.do()
             if (!this.isShellLaidOut) this.layOut()
             this.isCheckingOwnStatus = true
-            this.checkStatus()
+            this.applyShellStatus(core => core.checkStatus()) //status effects like radiation keep going while this part is armored
             this.isCheckingOwnStatus = false
             if (this.isShellArmored) drawArmorOverlay.call(this)
             if (this.shellPooledCycle !== simulation.cycle) this.poolMotion(true)
@@ -13087,7 +13109,7 @@ const spawn = {
                 } else if (this.noseLength > 1.5 && dot > -0.2 && dot < 0.2) {
                     //fire
                     spawn.sniperBullet(this.vertices[1].x, this.vertices[1].y, 7 + Math.ceil(this.radius / 15), 5);
-                    const v = 20 + Math.floor(20 * Math.random())
+                    const v = (20 + Math.floor(20 * Math.random())) * spawn.fasterBoss(1.1)
                     Matter.Body.setVelocity(mob[mob.length - 1], {
                         x: this.velocity.x + this.fireDir.x * v + Math.random(),
                         y: this.velocity.y + this.fireDir.y * v + Math.random()
@@ -13186,7 +13208,7 @@ const spawn = {
         let me = mob[mob.length - 1];
         me.tier = 3
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001
-        me.accelMag = 0.0001
+        me.accelMag = 0.0001 * spawn.fasterBoss(1.2)
         me.fireFreq = Math.floor(330 * spawn.fasterMobs(0.6))
         me.frictionStatic = 0;
         me.friction = 0;
@@ -13205,8 +13227,8 @@ const spawn = {
                 const who = mob[mob.length - 1]
                 Matter.Body.setDensity(who, 0.00005);
                 who.timeLeft = 840
-                who.accelMag = 0.0005
-                who.frictionAir = 0.01
+                who.accelMag = 0.0005 * spawn.fasterBoss(1.2) ** 2 //scaled like spawn.seeker
+                who.frictionAir = 0.01 * spawn.fasterBoss(1.2)
                 const velocity = Vector.mult(Vector.perp(Vector.normalise(Vector.sub(this.position, this.vertices[0]))), -6)
                 Matter.Body.setVelocity(who, { x: this.velocity.x + velocity.x, y: this.velocity.y + velocity.y });
             }, charge => this.drawVolleyCharge(charge, 20, [this.vertices[0]]));
@@ -13216,7 +13238,7 @@ const spawn = {
         mobs.spawn(x, y, 3, radius, "rgb(150,150,255)");
         let me = mob[mob.length - 1];
         me.tier = 1
-        me.accelMag = 0.00004 * simulation.accelScale;
+        me.accelMag = 0.00004 * simulation.accelScale * spawn.fasterBoss(1.2);
         me.fireFreq = Math.floor((420 + 90 * Math.random() * simulation.CDScale) * spawn.fasterMobs(0.6))
         me.frictionStatic = 0;
         me.friction = 0;
@@ -13249,7 +13271,7 @@ const spawn = {
         let me = mob[mob.length - 1];
         me.tier = 4
         Matter.Body.setDensity(me, 0.0048); //normal is 0.001
-        me.accelMag = 0.0008
+        me.accelMag = 0.0008 * spawn.fasterBoss(1.2)
         me.fireFreq = Math.floor((240 + Math.floor(30 * Math.random())) * spawn.fasterMobs(0.6))
         me.frictionStatic = 0;
         me.friction = 0;
@@ -13986,22 +14008,10 @@ const spawn = {
                     this.attraction();
                     this.damageReduction = this.startingDamageReduction
                     this.isInvulnerable = false
-                    // if (!(simulation.cycle % 15)) requestAnimationFrame(() => {
-                    //     simulation.timePlayerSkip(5)
-                    //     // simulation.loop(); //ending with a wipe and normal loop fixes some very minor graphical issues where things are draw in the wrong locations
-                    // }); //wrapping in animation frame prevents errors, probably
-
-                    // 
-                    //     simulation.timePlayerSkip(1)
-                    //     m.walk_cycle += m.flipLegs * m.Vx //makes the legs look like they are moving fast
-                    // }); //wrapping in animation frame prevents errors, probably            
-                    requestAnimationFrame(() => {
-                        simulation.timePlayerSkip(1)
-                    }); //wrapping in animation frame prevents errors, probably            
+                    simulation.nextStep(() => { simulation.timePlayerSkip(1) });
 
                     m.walk_cycle += m.flipLegs * m.Vx //makes the legs look like they are moving fast
 
-                    // if (simulation.fpsCap > 999){}
                     ctx.beginPath();
                     ctx.arc(this.position.x, this.position.y, this.eventHorizon, 0, 2 * Math.PI);
                     ctx.fillStyle = "#fff";
@@ -14016,7 +14026,7 @@ const spawn = {
                     this.damageReduction = 0
                     this.isInvulnerable = true
                     //prevents other things from being drawn later on in the draw cycle
-                    requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
                         simulation.camera();
                         ctx.beginPath(); //gets rid of already draw shapes
                         ctx.arc(this.position.x, this.position.y, this.eventHorizon, 0, 2 * Math.PI, false); //part you can't see
@@ -14026,6 +14036,78 @@ const spawn = {
                     })
                 }
             }
+        };
+    },
+    metronomeBoss(x, y, radius = 70) { //a fast pole and a slow pole turn with it, the player's direction from the boss sets the speed of the whole game, it's an octagon split into 2 halves, the white one on the fast pole's side can't be hurt
+        const facet = Math.PI / 4
+        const half = first => { //4 sides of the octagon in a row
+            const verts = []
+            for (let i = first; i < first + 5; i++) verts.push({ x: radius * Math.cos(i * facet), y: radius * Math.sin(i * facet) })
+            return verts
+        }
+        const me = spawn.rigidShell(x, y, [{ verts: half(2), isVulnerable: true }, { verts: half(-2), isVulnerable: false }], {
+            tier: 3,
+            fill: "#6ecfae",
+            stroke: "#000",
+            armorOutlineWidth: 0, //the white fill already shows it can't be hurt
+            density: 0.006, //extra dense, each half is as heavy as a whole octagon at 0.003
+            frictionAir: 0.03,
+            isPushedWhole: true,
+        })
+        me.isBoss = true;
+        me.damageReduction = 0.08
+        me.memory = 60 //1 to 2 seconds after it can't see the player's trail
+        me.accelMag = 0.0007 * spawn.fasterBoss(1.2) //top speed is a little slower than the player runs
+        me.turnRate = 0.01
+        me.awake = 0 //fades the poles in and out, 0 to 1
+        me.pole = 0 //1 is 2x speed, 0 is normal, -1 is 0.5x speed
+        const slowSide = 0.293 * Math.PI //from the slow pole to normal speed. The slow side is smaller because it lasts longer: it turns past a player standing still in the same real time as the fast side
+        me.poleAt = function (angle) { //angle from the fast pole
+            const fromSlow = Math.PI - Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)))
+            return fromSlow < slowSide ? -Math.cos(0.5 * Math.PI * fromSlow / slowSide) : Math.cos(0.5 * Math.PI * (Math.PI - fromSlow) / (Math.PI - slowSide))
+        }
+        me.onDeath = function () {
+            powerUps.spawnBossPowerUp(this.shellCenter.x, this.shellCenter.y)
+            this.killShell()
+        };
+        const poles = { //white toward the fast pole, black toward the slow pole, and all of it shifts with the current speed
+            do() { //one flat triangle out from each side of the boss, a conic gradient is about 10x slower on computers without a good graphics card
+                simulation.removeEphemera(this)
+                const { x, y } = me.shellCenter
+                for (let i = 0; i < 8; i++) { //the fast pole is the corner in the middle of the white half, the slow pole is the opposite corner
+                    const light = 0.3 * me.awake * me.poleAt((i + 0.5) * facet) + 0.2 * me.pole
+                    const start = me.facing + i * facet
+                    ctx.fillStyle = light > 0 ? `rgba(255,255,255,${1.3 * light})` : `rgba(0,0,0,${-light})`
+                    ctx.beginPath()
+                    ctx.moveTo(x, y)
+                    ctx.lineTo(x + 50000 * Math.cos(start), y + 50000 * Math.sin(start)) //always past the edge of the screen
+                    ctx.lineTo(x + 50000 * Math.cos(start + facet), y + 50000 * Math.sin(start + facet))
+                    ctx.fill()
+                }
+            }
+        }
+        me.do = function () {
+            this.stepShell()
+            this.seePlayerByHistory(30); //follows where the player was in the last 5 seconds
+            if (this.seePlayer.recall) {
+                const push = Vector.mult(Vector.normalise(Vector.sub(this.seePlayer.position, this.shellCenter)), this.accelMag * simulation.delta * simulation.delta)
+                this.shellVel.x += push.x
+                this.shellVel.y += push.y
+                this.healthBar3.call({ position: this.shellCenter, radius, health: this.health })
+            }
+            if (!this.isStunned) this.spin += 0.04 * (this.turnRate - this.spin) + this.frictionAir * this.turnRate //hits can turn it, then it goes back to its own speed, the last part makes up for air friction
+            if (this.isSlowed) {
+                this.shellVel.x *= 0.94
+                this.shellVel.y *= 0.94
+                this.spin *= 0.9
+            }
+            this.placeParts()
+            this.awake = Math.max(0, Math.min(1, this.awake + (this.seePlayer.recall ? 0.03 : -0.03)))
+            const toPlayer = Math.atan2(player.position.y - this.shellCenter.y, player.position.x - this.shellCenter.x)
+            const pole = this.awake * this.poleAt(toPlayer - this.facing)
+            this.pole += Math.max(-0.1, Math.min(0.1, pole - this.pole)) //no sudden jumps when they pass close to each other
+            simulation.tempo = Math.max(0.5, Math.min(2, simulation.tempo * 2 ** this.pole))
+            if (this.awake) simulation.ephemera.push(poles) //drawn later this cycle, on top of everything
         };
     },
     streamBoss(x, y, radius = 110) {
@@ -14122,8 +14204,9 @@ const spawn = {
         };
         Matter.Body.setDensity(me, 0.000015); //normal is 0.001
         me.timeLeft = 420 //* (0.8 + 0.4 * Math.random());
-        me.accelMag = 0.00017 * simulation.accelScale; //* (0.8 + 0.4 * Math.random())
-        me.frictionAir = 0.01 //* (0.8 + 0.4 * Math.random());
+        const speed = spawn.fasterBoss(1.2) //faster mobs, push times speed squared and air friction times speed, so it flies the same paths faster
+        me.accelMag = 0.00017 * simulation.accelScale * speed ** 2; //* (0.8 + 0.4 * Math.random())
+        me.frictionAir = 0.01 * speed //* (0.8 + 0.4 * Math.random());
         me.restitution = 0.5;
         me.leaveBody = false;
         me.isDropPowerUp = false;

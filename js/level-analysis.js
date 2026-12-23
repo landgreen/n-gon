@@ -261,8 +261,8 @@ const levelAnalysis = {
             } else if (el.type === "train") { //anywhere along its path
                 const { points, isLoop, at } = levelElements.sawRoute(el, data)
                 if (el.speed === 0 || points.length === 1) {
-                    const y = at.y - el.height / 2
-                    if (!along([{ x: at.x - el.width / 2, y }, { x: at.x + el.width / 2, y }])) return null
+                    const parked = levelElements.points(el).map(p => ({ x: p.x + at.x - el.x, y: p.y + at.y - el.y }))
+                    for (const edge of tops(parked)) if (!along(edge)) return null
                     continue
                 }
                 if (isLoop && points.length > 2) points.push(points[0])
@@ -276,7 +276,8 @@ const levelAnalysis = {
                     for (let j = 1; j <= count; j++) stops.push([x + (nextX - x) * j / count, y + (nextY - y) * j / count])
                 }
                 if (++sampled > most) return null
-                const riding = stops.map(([x, y]) => spot(x, y - el.height / 2))
+                const top = levelElements.bounds(el).y - el.y
+                const riding = stops.map(([x, y]) => spot(x, y + top))
                 for (let i = 1; i < riding.length; i++) links.push([riding[0], riding[i]], [riding[i], riding[0]])
             } else {
                 for (const edge of tops(outlineOf(el))) if (!along(edge)) return null

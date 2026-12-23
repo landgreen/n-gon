@@ -74,51 +74,63 @@ const simulation = {
         simulation.drawCursor();
     },
     isTimeSkipping: false,
-    extraCycles: 0, //timeSkip this many more each frame, before the frame's wipe so they don't show, the level editor's 2× time
-    timeSkip(cycles = 60) {
-        simulation.isTimeSkipping = true;
-        for (let i = 0; i < cycles; i++) {
+    stepCount: 0, //counts every step, m.cycle waits during a time skip and simulation.cycle waits while time is stopped
+    speed: 1, //0.5 is slow motion, 2 is double time, 0 stops, startGame() sets it back to 1
+    tempo: 1, //bosses set the speed of a fight with this, it goes back to 1 before every step, so nothing has to undo it
+    then: 0, //when stepsDue() last counted time, ms
+    stepDebt: 0, //the part of a step left over from the last refresh
+    stepTime: 0, //about how long a step takes to run, ms
+    freezeUntil: 0, //see hitFreeze()
+    stepsDue(now) { //how many game steps to run on this screen refresh, about 60 a second on any display
+        const elapsed = now - simulation.then
+        if (now < simulation.freezeUntil) {
+            simulation.then = now
+            return 0
+        }
+        simulation.then = now
+        let time = elapsed / simulation.delta
+        const even = time < 0.6 ? Math.round(4 * time) / 4 : Math.round(time)
+        if (elapsed > 100) time = 1 //don't catch up after loading, a menu, or a hidden tab
+        else if (even && Math.abs(time - even) < 0.045) time = even //time stamps are a little off, this keeps 30, 60, 120, and 240 Hz even
+        const debt = simulation.stepDebt + time * simulation.speed * simulation.tempo || 0
+        const most = Math.max(1, Math.min(10, Math.floor(simulation.delta / simulation.stepTime))) //a computer that can't keep up slows down, it doesn't freeze
+        const steps = Math.max(0, Math.min(Math.floor(debt), most))
+        simulation.stepDebt = debt < most + 1 ? debt - steps : 0
+        return steps
+    },
+    isExtraStep: false, //true when another step runs before this one could be seen, for code that runs once a picture
+    hitFreeze(ms) { //hold the picture after a big hit
+        simulation.freezeUntil = performance.now() + ms
+    },
+    nextStepQueue: [], //cycle() runs these
+    nextStep(action) { //run action once, after the next game step. requestAnimationFrame depends on the display and runs while paused
+        simulation.nextStepQueue.push(action)
+    },
+    timePlayerSkip(cycles = 60) { //the world moves ahead, but not the player's controls and cooldowns. It runs whole steps, so start it from nextStep()
+        simulation.isTimeSkipping = simulation.isExtraStep = true;
+        ctx.save()
+        ctx.beginPath()
+        ctx.clip() //nothing shows until the next step draws where everything ended up
+        ctx.save() //for level code that replaces the camera
+        for (let i = 0; i < cycles && !simulation.paused && !simulation.clearNow; i++) { //stops at a menu, death, or the next level
             simulation.cycle++;
-            m.cycle++;
+            simulation.stepCount++;
+            simulation.tempo = 1;
             simulation.gravity();
-            // level.mirrorDoors.update();
             Engine.update(engine, simulation.delta);
-            if (m.onGround) {
-                m.groundControl()
-            } else {
-                m.airControl()
-            }
             m.move();
             level.custom();
-            mobs.loop();
-            m.walk_cycle += m.flipLegs * m.Vx;
-            m.hold();
-            level.customTopLayer();
-            b.fire();
-            b.bulletRemove();
-            b.bulletDo();
-            simulation.runEphemera();
-        }
-        simulation.draw.flushMapPathRebuild();
-        simulation.isTimeSkipping = false;
-    },
-    timePlayerSkip(cycles = 60) {
-        simulation.isTimeSkipping = true;
-        for (let i = 0; i < cycles; i++) {
-            simulation.cycle++;
-            // m.walk_cycle += (m.flipLegs * m.Vx) * 0.5; //makes the legs look like they are moving fast this is just gonna run for each method call since it needs some tweaking
-            simulation.gravity();
-            // level.mirrorDoors.update();
-            Engine.update(engine, simulation.delta);
-            // level.custom();
-            // level.customTopLayer();
+            powerUps.do();
             if (!m.isTimeDilated) mobs.loop();
             if (m.fieldMode !== 7) m.hold();
+            level.customTopLayer();
             b.bulletRemove();
             if (!m.isTimeDilated) b.bulletDo();
             simulation.runEphemera();
         }
-        simulation.isTimeSkipping = false;
+        ctx.restore()
+        ctx.restore()
+        simulation.isTimeSkipping = simulation.isExtraStep = false;
     },
     ephemera: [], //array that is used to store ephemera objects
     pendingActions: [], //plain progress for callbacks that can outlive a level; saved in saveGame.state().runtime
@@ -132,14 +144,14 @@ const simulation = {
             //Loading or starting a run replaces the queue, so old callbacks cannot deliver rewards twice.
             if (queue !== simulation.pendingActions || !queue.includes(action)) return
             if (m.alive && simulation.stepPendingAction(action)) {
-                requestAnimationFrame(cycle)
+                simulation.nextStep(cycle)
             } else {
                 if (action.type === "reality tech") m.isSwitchingWorlds = false
                 const index = queue.indexOf(action)
                 if (index !== -1) queue.splice(index, 1)
             }
         }
-        requestAnimationFrame(cycle)
+        simulation.nextStep(cycle)
     },
     resumePendingActions() {
         for (const action of simulation.pendingActions) simulation.runPendingAction(action)
@@ -236,8 +248,6 @@ const simulation = {
     isChoosing: false,
     testing: false, //testing mode: shows wire frame and some variables
     cycle: 600, //total cycles, 60 per second
-    fpsCap: null, //limits frames per second to 144/2=72,  on most monitors the fps is capped at 60fps by the hardware
-    fpsCapDefault: 72, //use to change fpsCap back to normal after a hit from a mob
     isCommunityMaps: false,
     isStartingGame: false,
     cyclePaused: 0,
@@ -330,7 +340,7 @@ const simulation = {
             }
             let count = 0
             loop = () => { //draw electricity
-                if (count++ < loops) requestAnimationFrame(loop)
+                if (count++ < loops) simulation.nextStep(loop)
                 for (let i = 0, len = bolts.length; i < len; ++i) {
                     bolts[i].x += bolts[i].Vx
                     bolts[i].y += bolts[i].Vy
@@ -346,7 +356,7 @@ const simulation = {
                     }
                 }
             }
-            requestAnimationFrame(loop)
+            simulation.nextStep(loop)
         }
     },
     boldActiveGunHUD() {
@@ -536,7 +546,7 @@ const simulation = {
                 const loop = () => {
                     if (m.alive) {
                         if (simulation.paused) {
-                            requestAnimationFrame(loop);
+                            simulation.nextStep(loop);
                         } else {
                             count++
                             ctx.setTransform(1, 0, 0, 1, 0, 0); ///reset to avoid build up of transformations
@@ -547,7 +557,7 @@ const simulation = {
                                 //flip mouse Y again to make sure it caught
                                 // mouseMove.reset()
                             } else {
-                                requestAnimationFrame(loop);
+                                simulation.nextStep(loop);
                                 ctx.translate(0, canvas.height * count / frames);
                                 ctx.scale(1, 1 - 2 * count / frames);
                             }
@@ -562,7 +572,7 @@ const simulation = {
                         }
                     }
                 }
-                requestAnimationFrame(loop);
+                simulation.nextStep(loop);
             } else {
                 // Flip the canvas vertically
                 ctx.translate(0, canvas.height); // Move the origin down to the bottom
@@ -581,7 +591,7 @@ const simulation = {
             const loop = () => {
                 if (m.alive) {
                     if (simulation.paused) {
-                        requestAnimationFrame(loop);
+                        simulation.nextStep(loop);
                     } else {
                         count++
                         ctx.setTransform(1, 0, 0, 1, 0, 0); ///reset to avoid build up of transformations
@@ -594,7 +604,7 @@ const simulation = {
                             // mouseMove.reset()
 
                         } else {
-                            requestAnimationFrame(loop);
+                            simulation.nextStep(loop);
                             ctx.translate(0, canvas.height - canvas.height * count / frames);
                             ctx.scale(1, -1 + 2 * count / frames);
                         }
@@ -609,7 +619,7 @@ const simulation = {
                     }
                 }
             }
-            requestAnimationFrame(loop);
+            simulation.nextStep(loop);
         } else {
             ctx.reset();
             ctx.font = "25px Arial";
@@ -827,7 +837,7 @@ const simulation = {
         titlePage.queueStart() //the title page player drops in after a couple seconds, see js/title.js
         simulation.onTitlePage = true;
         simulation.resetScreenMirror()
-        detectDisplayFps()
+        simulation.tempo = 1
         document.getElementById("splash").onclick = function () {
             simulation.startGame();
         };
@@ -875,8 +885,6 @@ const simulation = {
             document.getElementById("splash").style.opacity = "1";
         }, 200);
     },
-    fpsInterval: 0, //set in startGame
-    then: null,
     async startGame(isBuildRun = false, isTrainingRun = false, trainingStart = "walk") {
         let i, len
         if (simulation.isStartingGame) return
@@ -969,6 +977,7 @@ const simulation = {
         level.populateLevels(trainingStart)
         input.endKeySensing();
         simulation.ephemera = []
+        simulation.nextStepQueue = []
         simulation.pendingActions = []
         powerUps.pendingSpawns = []
         powerUps.powerUpStorage = []
@@ -1007,7 +1016,7 @@ const simulation = {
         m.hole.isOn = false
         simulation.paused = false;
         engine.timing.timeScale = 1;
-        simulation.fpsCap = simulation.fpsCapDefault;
+        simulation.speed = 1;
         simulation.isAutoZoom = true;
         simulation.makeGunHUD();
         simulation.lastLogTime = 0;
@@ -1269,9 +1278,6 @@ const simulation = {
 
         saveGame.captureBaseline() //autosaves only store what changed from this fresh run
         if (!simulation.isTraining && !levelEditor.isActive) seedRng.captureStartingTechPool()
-        //setup FPS cap
-        simulation.fpsInterval = 1000 / simulation.fpsCap;
-        simulation.then = Date.now();
         requestAnimationFrame(cycle); //starts game loop
         mouseMove.lock()
     },
@@ -1382,9 +1388,7 @@ const simulation = {
             Composite.add(engine.world, m.holdingTarget); //add to world
             m.holdingTarget.classType = "body"
         }
-        //set fps back to default
-        simulation.fpsCap = simulation.fpsCapDefault
-        simulation.fpsInterval = 1000 / simulation.fpsCap;
+        simulation.freezeUntil = 0
     },
     // getCoords: {
     //   //used when building maps, outputs a draw rect command to console, only works in testing mode

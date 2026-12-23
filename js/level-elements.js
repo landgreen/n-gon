@@ -467,6 +467,8 @@ const levelElements = {
         return !!data && data.elements.some(other => other.type === "constraint" && (other.body === el.id || other.anchor === el.id))
     },
     center(el) { //what vertices are written around, the centroid for shapes, the middle for rects, or x, y for point/circle elements like buzzsaw
+        const type = levelElements.types[el.type]
+        if (type && type.center) return type.center(el)
         return el.vertices || el.width == null ? { x: el.x, y: el.y } : { x: el.x + el.width / 2, y: el.y + el.height / 2 }
     },
     isVertexEditable(el) { //maps, blocks, and types with their own vertex rules, like a path
@@ -1607,17 +1609,30 @@ levelElements.define("buzzsaw", { //level.buzzsaw
 })
 
 levelElements.define("train", { //level.train
-    tip: "platform the player can ride along a path: draw one with its path's draw button, or pick a draw path you've made, it goes back and forth along it, around and around on a closed path, it goes through the map, linked it only runs while on",
+    tip: "platform the player can ride along a path: draw one with its path's draw button, or pick a draw path you've made, it goes back and forth along it, around and around on a closed path, it goes through the map, linked it only runs while on, vertices makes it any shape",
     group: "element",
     handlesLink: true, //off it stops where it is and floats there
     writesLink: true, //its code() uses context.link
     rebuildWithRefs: true, //it follows the path as it was when it was built
     outlivesRefs: true, //deleting its path leaves it where it is
+    isVertexEditable: true, //like a block, the vertices button, its sides, and typed vertices, they're around x, y, the spot on its path, which stays put when its shape changes
+    hasSides: true,
     defaults: () => ({ x: 0, y: -200, width: 200, height: 25, path: null, speed: 4, isSmoothStop: true }),
     props: [
         ...levelElements.position(), //its middle, on the path
-        levelElements.prop.number("width", { isGrid: true, min: 10 }),
-        levelElements.prop.number("height", { isGrid: true, min: 10 }),
+        ...["width", "height"].map(key => levelElements.prop.number(key, { //a shape with vertices stretches away from its spot on the path
+            isGrid: true,
+            min: 10,
+            read: el => el.vertices ? Number(levelElements.bounds(el)[key].toFixed(3)) : el[key],
+            write(el, value) {
+                if (!el.vertices) return el[key] = value
+                const box = levelElements.bounds(el)
+                const at = key === "width" ? "x" : "y"
+                box[at] = el[at] + (box[at] - el[at]) * value / box[key]
+                box[key] = value
+                levelElements.stretch(el, box)
+            },
+        })),
         levelElements.prop.ref("path", ["path"], {
             pathStyle: { fill: "none", stroke: "#000", lineWidth: 3 }, //a path drawn with its draw button is a thin black track
             write(el, id) { //goes to the closest spot on the new path, so it's where it'll start
@@ -1630,18 +1645,57 @@ levelElements.define("train", { //level.train
         levelElements.prop.number("speed", { step: 1, min: 0 }),
         levelElements.prop.bool("isSmoothStop"),
     ],
-    bounds: el => ({ x: el.x - el.width / 2, y: el.y - el.height / 2, width: el.width, height: el.height }),
-    handles: el => [{ id: "size", x: el.x + el.width / 2, y: el.y + el.height / 2 }],
-    dragHandle(el, id, point) { //the corner, it stays centered on its spot
+    bounds: el => el.vertices ? levelElements.boundsOf(levelElements.points(el)) : { x: el.x - el.width / 2, y: el.y - el.height / 2, width: el.width, height: el.height },
+    center: el => ({ x: el.x, y: el.y }),
+    pivot: el => ({ x: el.x, y: el.y }),
+    setPoints(el, points) { //x, y stays where it is, a rect if it's one with x, y in its middle
+        const b = levelElements.boundsOf(points)
+        const isRect = points.length === 4 && points.every((p, i) => {
+            const next = points[(i + 1) % 4]
+            return p.x === next.x || p.y === next.y
+        })
+        if (isRect && Math.abs(b.x + b.width / 2 - el.x) < 0.01 && Math.abs(b.y + b.height / 2 - el.y) < 0.01) {
+            delete el.vertices
+            el.width = b.width
+            el.height = b.height
+            return
+        }
+        const round = n => Math.round(n * 1000) / 1000
+        el.vertices = points.map(p => [round(p.x - el.x), round(p.y - el.y)])
+        delete el.width
+        delete el.height
+    },
+    rotate(el, degrees, center) { //its spot on the path goes around center with its shape
+        const points = levelElements.points(el).map(p => levelElements.rotatePoint(p, center, degrees))
+        Object.assign(el, levelElements.rotatePoint({ x: el.x, y: el.y }, center, degrees))
+        levelElements.setPoints(el, points)
+    },
+    flip(el, axis, center) {
+        const points = levelElements.points(el).map(p => levelElements.flipPoint(p, axis, center))
+        Object.assign(el, levelElements.flipPoint({ x: el.x, y: el.y }, axis, center))
+        levelElements.setPoints(el, points)
+    },
+    handles: el => el.vertices ? levelElements.rectHandles(levelElements.bounds(el)) : [{ id: "size", x: el.x + el.width / 2, y: el.y + el.height / 2 }],
+    dragHandle(el, id, point, min) { //a rect's corner, it stays centered on its spot, a shape stretches like a block
+        if (el.vertices) {
+            const box = levelElements.bounds(el)
+            levelElements.dragHandle(box, id, point, min)
+            return levelElements.stretch(el, box)
+        }
         el.width = Math.max(10, Math.round(2 * Math.abs(point.x - el.x)))
         el.height = Math.max(10, Math.round(2 * Math.abs(point.y - el.y)))
     },
     overlay(el) { //where it starts, it's moving along its path while editing, and a line to the path if it's been dragged off
         const { at } = levelElements.sawRoute(el, levelData.data)
+        const points = levelElements.points(el)
+        const outline = (dx, dy) => {
+            points.forEach((p, i) => i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy))
+            ctx.closePath()
+        }
         ctx.beginPath()
-        ctx.rect(at.x - el.width / 2, at.y - el.height / 2, el.width, el.height)
+        outline(at.x - el.x, at.y - el.y)
         if (Math.hypot(el.x - at.x, el.y - at.y) > 1) {
-            ctx.rect(el.x - el.width / 2, el.y - el.height / 2, el.width, el.height)
+            outline(0, 0)
             ctx.moveTo(el.x, el.y)
             ctx.lineTo(at.x, at.y)
         }
@@ -1649,9 +1703,10 @@ levelElements.define("train", { //level.train
     },
     build(el) {
         const { points, isLoop, start } = levelElements.sawRoute(el, levelData.data)
-        const train = level.train(points, el.width, el.height, el.speed, isLoop, start, el.isSmoothStop)
+        const rest = [el.speed, isLoop, start, el.isSmoothStop]
+        const train = el.vertices ? level.trainVertex(points, levelElements.pathText(el), ...rest) : level.train(points, el.width, el.height, ...rest)
         return {
-            containsPoint: point => Matter.Bounds.contains(train.bounds, point), //clicking the moving train selects it
+            containsPoint: point => Matter.Vertices.contains(train.vertices, point), //clicking the moving train selects it
             custom() { train.move(levelData.linkOn(el) !== false) },
             top() { train.draw() },
         }
@@ -1660,11 +1715,11 @@ levelElements.define("train", { //level.train
         const link = context && context.link(el)
         const route = levelElements.sawRoute(el, context ? context.data : levelData.data)
         const round = n => Math.round(n * 10) / 10
-        const args = [el.width, el.height, el.speed, route.isLoop, round(route.start), el.isSmoothStop]
-        const defaults = [200, 25, 4, false, 0, true]
+        const args = [...(el.vertices ? [levelElements.pathText(el)] : [el.width, el.height]), el.speed, route.isLoop, round(route.start), el.isSmoothStop]
+        const defaults = [...(el.vertices ? [null] : [200, 25]), 4, false, 0, true]
         while (args.length && args[args.length - 1] === defaults[args.length - 1]) args.pop() //leave out what's the default
         return {
-            setup: [`const ${name} = level.train(${JSON.stringify(route.points.map(p => p.map(round)))}${args.length ? `, ${levelElements.args(...args)}` : ""});`],
+            setup: [`const ${name} = level.${el.vertices ? "trainVertex" : "train"}(${JSON.stringify(route.points.map(p => p.map(round)))}${args.length ? `, ${levelElements.args(...args)}` : ""});`],
             custom: [`${name}.move(${link ? link.on : ""});`],
             top: [`${name}.draw();`],
         }

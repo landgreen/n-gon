@@ -64,13 +64,16 @@ const level = {
 
                 // 0 nail gun  1 shotgun  2 super balls 3 wave 4 missiles 5 grenades  6 spores
                 // 7 drones  8 foam  9 harpoon  10 mine  11 laser 12 sword
-                b.giveGuns(0)
-                b.guns[0].ammo = 1000000
+                b.giveGuns(5)
+                b.guns[5].ammo = 1000000
+                b.giveGuns(1)
+                b.guns[1].ammo = 1000000
 
                 // tech.giveTech("gravity well")
-                // tech.giveTech("wave packet")
+                tech.giveTech("wave packet")
+                tech.giveTech("impulse")
                 // tech.giveTech("empty set")
-                tech.giveTech("adhesion")
+                // tech.giveTech("adhesion")
                 // tech.giveTech("triboelectric effect")
                 // tech.giveTech("square-cube law")
                 // tech.giveTech("shape-memory")
@@ -102,10 +105,11 @@ const level = {
                 // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
                 // for (let i = 0; i < 3; i++) spawn.zoomer3(1300 + 300 * i, -200)
 
-                spawn.mirrorBoss2(1300, -500)
+                spawn.metronomeBoss(1300, -500)
+                // spawn.mirrorBoss2(1300, -500)
                 // spawn.mirrorBoss(1300, -500)
                 // spawn.zoomer(2300, -500)
-                // spawn.stingrayBoss(1300, -500)
+                spawn.floodFillBoss(1300, -500)
                 // spawn.stingrayBoss3(1300, -500)
                 // level.constraint.find(c => c.description === "mobs regenerate").effect()
                 // level.defaultZoom = 600 //zoom in close
@@ -1076,7 +1080,7 @@ const level = {
                                         const onLevel = level.onLevel //prevent explosions in the next level
                                         Matter.Composite.remove(engine.world, body[i]);
                                         body.splice(i, 1);
-                                        requestAnimationFrame(() => {
+                                        simulation.nextStep(() => {
                                             if (onLevel === level.onLevel) b.explosion({ x: x, y: y }, size);
                                         })
                                     }
@@ -1300,9 +1304,9 @@ const level = {
                     let i = 0
                     let cycle = () => {
                         if (powerUps.powerUpStorage.length && m.alive && powerUp.length < 300) {
-                            requestAnimationFrame(cycle);
+                            simulation.nextStep(cycle);
                             if (!simulation.paused && !simulation.isChoosing) {
-                                if (!(simulation.cycle % delay)) {
+                                if (!(m.cycle % delay)) {
                                     const location = (simulation.difficultyOptions.isStrongerConstraints) ? level.exit : m.pos
                                     const where = { x: location.x + 70 * (Math.random() - 0.5), y: location.y + 70 * (Math.random() - 0.5) }
 
@@ -1314,7 +1318,7 @@ const level = {
                             powerUps.powerUpStorage = []
                         }
                     }
-                    requestAnimationFrame(cycle);
+                    simulation.nextStep(cycle);
                 }
             }
         },
@@ -1618,8 +1622,10 @@ const level = {
                 simulation.draw.body();
                 level.customTopLayer();
                 let count = countMax = simulation.testing ? 0 : 240
-                let newLevelDraw = () => {
-                    count--
+                let start
+                let newLevelDraw = now => {
+                    start ??= now
+                    count = countMax - 1 - Math.floor((now - start) / simulation.delta) //the same 4 seconds on any display
                     if (count > 0) {
                         requestAnimationFrame(newLevelDraw);
                     } else { //unpause
@@ -2618,7 +2624,7 @@ const level = {
                     }
                     ctx.globalCompositeOperation = "source-over";
                     const feedback = this.feedback;
-                    if (feedback && feedback.gain > 0 && typeof document !== "undefined") {
+                    if (feedback && feedback.gain > 0 && !simulation.isExtraStep && typeof document !== "undefined") { //an extra step isn't on the canvas
                         // The buffer holds the arch in door space, so camera movement doesn't smear it.
                         let buffer = this.feedbackCanvas;
                         if (!buffer) buffer = this.feedbackCanvas = document.createElement("canvas");
@@ -6049,6 +6055,13 @@ const level = {
         return saw
     },
     train(points, width = 200, height = 25, speed = 4, isLoop = false, start = 0, isSmoothStop = true) { //a platform the player can ride along points, [[x, y], ...], its middle on the path, back and forth, or around and around with isLoop, isSmoothStop false turns around hard at an upper end and jolts the player, run move() in level.custom and draw() in level.customTopLayer
+        return level.pathTrain((x, y, options) => Bodies.rectangle(x, y, width, height, options), { x: 0, y: 0 }, points, speed, isLoop, start, isSmoothStop)
+    },
+    trainVertex(points, vector, speed = 4, isLoop = false, start = 0, isSmoothStop = true) { //like train, but any convex shape, vector is like spawn.mapVertex's "x y  x y  x y", 0 0 is the spot that rides on the path
+        const vertices = Vertices.fromPath(vector)
+        return level.pathTrain((x, y, options) => Matter.Bodies.fromVertices(x, y, vertices, options), Vertices.centre(vertices), points, speed, isLoop, start, isSmoothStop)
+    },
+    pathTrain(makeBody, offset, points, speed, isLoop, start, isSmoothStop) { //for train and trainVertex, offset is from the spot on the path to the body's center of area
         //it's a very heavy block steered by its velocity, so it moves in the physics step along with the player standing on it, they stay right on its top, and m.carryOnBlock() carries them, it goes through the map, and counts as part of the level like a door, so ramming mobs doesn't do block damage
         //moving a static body in level.custom instead puts it where it'll be after the player's physics, so it's drawn a step ahead of them, floating or sinking as far as it moved
         const follower = level.pathFollower(points, isLoop, start)
@@ -6060,7 +6073,7 @@ const level = {
             { rise: rise(points[0], points[1]), distance: () => follower.along },
             { rise: rise(points[points.length - 1], points[points.length - 2]), distance: () => follower.total - follower.along },
         ].filter(end => end.rise > 0)
-        const who = body[body.length] = Bodies.rectangle(follower.position.x, follower.position.y, width, height, {
+        const who = body[body.length] = makeBody(follower.position.x + offset.x, follower.position.y + offset.y, {
             collisionFilter: {
                 category: cat.body,
                 mask: cat.player | cat.body | cat.bullet | cat.mob | cat.mobBullet
@@ -6084,22 +6097,24 @@ const level = {
                 const ease = 0.5 * mostDown //slows going up into an end, and speeds up leaving it, at half of mostDown, so turning around never needs more, otherwise it overshoots up while already going back sideways and loops
                 for (const end of ends) pace = Math.min(pace, Math.max(ease, Math.sqrt(2 * ease * end.distance())) / end.rise)
                 if (isOn) follower.travel(pace)
-                const goal = Vector.add(Vector.sub(follower.position, before), Vector.mult(Vector.sub(before, this.position), 0.2)) //where the path goes next, catching up if it fell behind or something pushed it
+                const goal = Vector.add(Vector.sub(follower.position, before), Vector.mult(Vector.sub(Vector.add(before, offset), this.position), 0.2)) //where the path goes next, catching up if it fell behind or something pushed it
                 if (goal.y - this.velocity.y > mostDown) goal.y = this.velocity.y + mostDown
                 Matter.Body.setVelocity(this, goal) //the next physics step moves it
             },
-            draw() { //the hub in its middle, where it grabs the path
-                const radius = Math.max(3, Math.min(10, height / 2 - 3))
+            draw() { //the hub where it grabs the path
+                const x = this.position.x - offset.x
+                const y = this.position.y - offset.y
                 ctx.beginPath()
-                ctx.arc(this.position.x, this.position.y, radius, 0, 2 * Math.PI)
+                ctx.arc(x, y, hubRadius, 0, 2 * Math.PI)
                 ctx.fillStyle = "#333"
                 ctx.fill()
                 ctx.beginPath()
-                ctx.arc(this.position.x, this.position.y, radius * 0.4, 0, 2 * Math.PI)
+                ctx.arc(x, y, hubRadius * 0.4, 0, 2 * Math.PI)
                 ctx.fillStyle = this.isOn ? "#999" : "#555"
                 ctx.fill()
             },
         })
+        const hubRadius = Math.max(3, Math.min(10, (who.bounds.max.y - who.bounds.min.y) / 2 - 3))
         Matter.Body.setDensity(who, 0.05) //so heavy the player, blocks, and mobs barely push it
         Composite.add(engine.world, who)
         who.classType = "map" //still collides like a block, but counts as part of the level like a door, so it doesn't do block damage when it rams mobs
@@ -6550,7 +6565,7 @@ const level = {
                     ctx.fillRect(this.min.x, this.min.y + offset, this.width, this.height - offset)
 
                     if (this.height > 0 && Matter.Query.region([player], this).length) {
-                        if (m.immuneCycle < m.cycle && !(m.cycle % 5)) {
+                        if (m.immuneCycle < m.cycle && !(simulation.stepCount % 5)) {
                             const DRAIN = 0.02 * (tech.isRadioactiveResistance ? 0.2 : 1)
                             if (m.energy > DRAIN) {
                                 m.energy -= DRAIN
@@ -6615,7 +6630,7 @@ const level = {
 
                     //collision with player
                     if (this.height > 0 && Matter.Query.region([player], this).length) {
-                        if (m.immuneCycle < m.cycle && !(m.cycle % 10)) {
+                        if (m.immuneCycle < m.cycle && !(simulation.stepCount % 10)) {
                             m.takeDamage(10 * damage * spawn.dmgToPlayerByLevelsCleared())
                         }
                         //undo 1/2 of gravity if on the way up
@@ -9928,8 +9943,8 @@ const level = {
             //mobs
             spawn.randomMobPositions = [
                 [-1000, -25],
-                [-1825, -325],
-                [-2275, 100],
+                [-1825, -425],
+                [-2150, 0],
                 [725, -350],
                 [1625, -275],
                 [2775, -425],
@@ -9946,7 +9961,11 @@ const level = {
                 [700, -1425],
                 [-1550, -1700],
                 [-775, -1750],
-                [-1075, -875]
+                [-1075, -1250],
+                [1375, -1025],
+                [1825, -1400],
+                [1100, -2650],
+                [-1700, -700]
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
 
@@ -13718,10 +13737,15 @@ const level = {
                 [-1625, -450],
                 [-225, 900],
                 [275, -775],
-                [2800, 875],
+                [2400, 150],
                 [3825, -750],
                 [2825, 150],
-                [-1900, 875]
+                [-1900, 875],
+                [-3900, 850],
+                [1150, 850],
+                [-600, 425],
+                [3350, 850],
+                [2125, 475]
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
             //spawn.randomHigherTierMob(-1296, 407)
@@ -14039,7 +14063,7 @@ const level = {
                 if (buttonRight.isUp) {
                     buttonRight.query();
                     if (!buttonRight.isUp) {
-                        requestAnimationFrame(() => buttonLeft.isUp = true);
+                        simulation.nextStep(() => buttonLeft.isUp = true);
                         setMoverDirection(0, -baseMoverSpeed, -0.0005)
                         const list = Matter.Query.region(body, buttonLeft) //are any blocks colliding with this
                         if (list.length > 0) Matter.Body.setVelocity(list[0], { x: baseMoverSpeed, y: -20 });
@@ -14047,7 +14071,7 @@ const level = {
                 } else if (buttonLeft.isUp) {
                     buttonLeft.query();
                     if (!buttonLeft.isUp) {
-                        requestAnimationFrame(() => buttonRight.isUp = true);
+                        simulation.nextStep(() => buttonRight.isUp = true);
                         setMoverDirection(0, 20, 0.0005)
                         const list = Matter.Query.region(body, buttonRight) //are any blocks colliding with this
                         if (list.length > 0) Matter.Body.setVelocity(list[0], { x: -15, y: -20 });
@@ -14180,7 +14204,12 @@ const level = {
                 [11925, -1275],
                 [4325, -1425],
                 [5425, -950],
-                [3575, 375]
+                [3575, 375],
+                [8450, -575],
+                [6900, -600],
+                [9800, -1350],
+                [10600, -600],
+                [-2975, -1300]
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
             spawn.randomGroup(5300, -1400, 1.3);
@@ -15550,11 +15579,7 @@ const level = {
                 [3800, 2175],
                 [2500, -275, true], //entrance
                 [4450, 2500],
-                [6350, 2525]
-            ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
-            spawn.randomMobFromArray()
-            spawn.randomGroup(9200, 2400, 0.3);
-            spawn.randomMobPositions = [
+                [6350, 2525],
                 [1900, -250, true], //entrance
                 [1500, 2100],
                 [1700, -150, true], //entrance
@@ -15566,9 +15591,12 @@ const level = {
                 [9600, 2425],
                 [3600, 1725],
                 [4100, 1225],
-                [2825, 400]
+                [2825, 400],
+                [2950, 2125],
+                [7575, 2450]
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
+            spawn.randomGroup(9200, 2400, 0.3);
             spawn.randomLevelBoss(6000, 2300);
             spawn.secondaryBossChance(7725, 2275)
             //spawn.randomHigherTierMob(2431, 2086)
@@ -16430,7 +16458,7 @@ const level = {
                 [5600, 100, true],
                 [4275, -2600],
                 [1050, -700],
-                [6050, -850],
+                [5850, -150],
                 [2150, -300],
                 [3900, -2700],
                 [3600, -500],
@@ -16438,15 +16466,10 @@ const level = {
                 // [1650, -1300],
                 [425, 0],
                 [4100, -50],
-                [4100, -50],
+                [4350, -850],
                 [1700, -50],
                 [2350, -900],
-                [4700, -150]
-            ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
-            spawn.randomMobFromArray()
-            spawn.randomGroup(4000, -350, 0.6);
-            spawn.randomGroup(2750, -550, 0.1);
-            spawn.randomMobPositions = [
+                [4700, -150],
                 [2175, -925],
                 [2750, 100],
                 [4250, -1725],
@@ -16455,8 +16478,8 @@ const level = {
                 [1725, 125]
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
-
-
+            spawn.randomGroup(4000, -350, 0.6);
+            spawn.randomGroup(2750, -550, 0.1);
             if (simulation.difficultyMode > 1 || level.levelsCleared > 1) {
                 if (Math.random() < 0.5) {
                     spawn.randomLevelBoss(4250, -250);
@@ -17165,7 +17188,9 @@ const level = {
                 [-525, -1700],
                 [-125, -1500],
                 [-325, -1900],
-                [-550, -100]
+                [-750, -100],
+                [-2525, -750],
+                [-3075, -2400]
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
             spawn.randomGroup(-3250, -2700, 0.2);
@@ -17498,17 +17523,17 @@ const level = {
                 [-2450, 1050],
                 [500, 400],
                 [-75, -1700],
-                [900, -800]
+                [900, -800],
+                [-2325, 800, true],
+                [-900, 825, true],
+                [-1175, -150],
+                [-2025, 1250],
+                [-1625, 450]
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
             spawn.randomGroup(-75, 1050, 0);
             spawn.randomGroup(-900, 1000, 0.2);
             spawn.randomGroup(-1300, -1100, 0);
-            spawn.randomMobPositions = [
-                [-2325, 800, true],
-                [-900, 825, true]
-            ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
-            spawn.randomMobFromArray()
             spawn.randomLevelBoss(-800, -1300)
             spawn.secondaryBossChance(300, -800)
             //spawn.randomHigherTierMob(- 98, 1044)

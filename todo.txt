@@ -1,4 +1,21 @@
 tech: adhesion - 0.6x dmg taken, can stick to more things
+the game runs at the same speed on every monitor, and on slower computers
+settings: removed fpsCap
+boss: metronomeBoss - T3, the game speeds up on its white side and slows down on its black side, half of it can't be hurt
+level editor: trains can be any convex shape, edit their vertices like a block
+
+difficulty
+  1.2x mob speed also affects seekers, spinner cooldowns, some bullets and aiming,
+    and how fast launchers, pitchers, and focusers move
+
+bug fixes
+  tech: fabrication could make 2 or 3 bots at once on fast monitors
+  the lore boss waves could come early on fast monitors
+  some mobs spawned inside walls on aerie, highrise, and chute
+  tech: optimization - turning eigenstate off and on no longer heals your other state
+  time skips (tech: pair production, Verlet integration, and time bosses)
+    elevators fell and the rest of the level didn't move
+    mobs and bullets drew in the wrong place
 
 
 
@@ -7,13 +24,6 @@ tech: adhesion - 0.6x dmg taken, can stick to more things
 
 *********************************************************** TODO *****************************************************
 
-
-
-
-tech: name? - instantly teleport to the ground after releasing jump
-    teleport goes through mobs, collides with blocks and map
-    issues and conflicts?
-    seems too weak
 
 
 UI update?
@@ -33,12 +43,6 @@ removing community maps that are bugged or trolling
         underpass
         buttonbutton
 
-
-a boss that is a mirror?
-    how to position to avoid breaking
-        boss needs to point mirror at player
-    name: mirrorBoss (or exitBoss)
-    warp ctx.matrix like the historyBoss
 
 new map vault -
   color keys and keyButtons and doors

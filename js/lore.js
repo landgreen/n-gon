@@ -281,10 +281,10 @@ const lore = {
                     if (input.down) {
                         lore.miriam.text("Look, It did it! It crouched.")
                     } else {
-                        if (m.alive) requestAnimationFrame(cycle);
+                        if (m.alive) simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
             },
             () => {
                 lore.anand.text("Amazing! It can understand us...")
@@ -302,10 +302,10 @@ const lore = {
                     if (input.down) {
                         lore.miriam.text("It is Alive!!! ... hehehehehe! ahahahahahah ehehehehe, ahahahah ...")
                     } else {
-                        if (m.alive) requestAnimationFrame(cycle);
+                        if (m.alive) simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
             },
             () => {
                 setTimeout(() => {
@@ -373,10 +373,10 @@ const lore = {
                             lore.anand.text("That's good.")
                         })
                     } else if (m.alive) {
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
                 lore.talkingColor = "#dff"
             },
             () => {
@@ -399,10 +399,10 @@ const lore = {
                             lore.miriam.text("Or maybe it learned independently, because it needed them.")
                         }) //lore.conversation[chapter].splice(1,this sentence index, ()=>{  })
                     } else if (m.alive) {
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
                 lore.talkingColor = "#dff"
             },
             () => {
@@ -749,10 +749,10 @@ const lore = {
                         localSettings.isHuman = true
                         if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
                     } else if (m.alive) {
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
                 lore.talkingColor = "#dff"
             },
             () => {
@@ -871,10 +871,10 @@ const lore = {
                         spawn.dragonFlyBoss(-1500, -500);
                         spawn.dragonFlyBoss(1500, -500);
                     } else if (m.alive) {
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
                 lore.talkingColor = "#dff"
             },
             () => {
@@ -892,10 +892,10 @@ const lore = {
                         spawn.powerUpBossBaby(-1500, -100);
                         spawn.powerUpBossBaby(1500, -100);
                     } else if (m.alive) {
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
                 lore.talkingColor = "#dff"
             },
             () => {
@@ -915,10 +915,10 @@ const lore = {
                         spawn.timeSkipBoss(-1000, -100);
                         spawn.timeSkipBoss(1000, -100);
                     } else if (m.alive) {
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
                 lore.talkingColor = "#dff"
             },
             () => {
@@ -971,10 +971,10 @@ const lore = {
                         }, 1500);
 
                     } else if (m.alive) {
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                 }
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
                 lore.talkingColor = "#dff"
             },
             () => {

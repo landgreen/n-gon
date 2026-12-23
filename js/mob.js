@@ -1241,7 +1241,7 @@ const mobs = {
                     ctx.setLineDash([125 * Math.random(), 125 * Math.random()]);
                     // ctx.lineDashOffset = 6*(simulation.cycle % 215);
                     if (this.distanceToPlayer() < this.laserRange) {
-                        if (m.immuneCycle < m.cycle && !(m.cycle % zapDelay)) {
+                        if (m.immuneCycle < m.cycle && !(simulation.stepCount % zapDelay)) {
                             m.takeDamage(0.0045 * this.damageScale());
                             if (m.energy > 0.1) m.energy -= 0.003
                         }
@@ -1279,7 +1279,7 @@ const mobs = {
 
                 //check for wing -> player damage
                 if (dmg && Matter.Query.rayAny([player], this.position, Vector.add(this.position, Vector.mult(perp, radius * 2.05)), minorRadius) && m.immuneCycle < m.cycle) {
-                    if (!(m.cycle % 10)) m.takeDamage(10 * dmg * this.damageScale());
+                    if (!(simulation.stepCount % 10)) m.takeDamage(10 * dmg * this.damageScale());
                     // if (m.immuneCycle < m.cycle + immuneTime) m.immuneCycle = m.cycle + immuneTime; //player is immune to damage
 
                     //push player away
@@ -1722,10 +1722,11 @@ const mobs = {
                     //rotate towards fireAngle
                     const angle = this.angle + Math.PI / 2;
                     const dot = Vector.dot({ x: Math.cos(angle), y: Math.sin(angle) }, this.fireDir)
+                    const turn = 0.000004 * spawn.fasterBoss(1.1) //faster mobs, turns 1.05x harder, 0.95x without
                     if (dot > threshold) {
-                        this.torque += 0.000004 * this.inertia;
+                        this.torque += turn * this.inertia;
                     } else if (dot < -threshold) {
-                        this.torque -= 0.000004 * this.inertia;
+                        this.torque -= turn * this.inertia;
                     } else if (this.noseLength > 1.5 && dot > -0.2 && dot < 0.2) {
                         shoot()
                         this.noseLength = 0;
@@ -1744,7 +1745,7 @@ const mobs = {
             fire() { //shoot a bullet at the player
                 this.aimNose(() => {
                     spawn.bullet(this.vertices[1].x, this.vertices[1].y, this.tier, 9 + Math.ceil(this.radius / 15));
-                    const v = 15;
+                    const v = 15 * spawn.fasterBoss(1.1);
                     Matter.Body.setVelocity(mob[mob.length - 1], {
                         x: this.velocity.x + this.fireDir.x * v + 3 * Math.random(),
                         y: this.velocity.y + this.fireDir.y * v + 3 * Math.random()
@@ -1813,7 +1814,7 @@ const mobs = {
                 if (Vector.magnitude(Vector.sub(this.position, player.position)) < eventHorizon) { //when player is inside event horizon
                     if (m.immuneCycle < m.cycle) {
                         if (m.energy > 0) m.energy -= 0.005
-                        if (m.energy < 0.1 && !(m.cycle % 5)) m.takeDamage(0.0005 * this.damageScale());
+                        if (m.energy < 0.1 && !(simulation.stepCount % 5)) m.takeDamage(0.0005 * this.damageScale());
                     }
                     const angle = Math.atan2(player.position.y - this.position.y, player.position.x - this.position.x);
                     player.force.x -= 0.00125 * player.mass * Math.cos(angle) * (m.onGround ? 1.8 : 1);
@@ -2144,8 +2145,8 @@ const mobs = {
             },
             explode(mass = this.mass) {
                 if (m.immuneCycle < m.cycle) {
-                    requestAnimationFrame(() => {
-                        requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
+                        simulation.nextStep(() => {
                             m.takeDamage(Math.min(Math.max(0.03 * Math.sqrt(mass), 0.01), 0.4) * this.damageScale())
                         })
                     })
@@ -2331,7 +2332,7 @@ const mobs = {
 
                 if (this.isDropPowerUp) {
                     if (m.alive && level.isMobDeathFreeze && !this.isFreezeAuraOnDeath) {
-                        requestAnimationFrame(() => {
+                        simulation.nextStep(() => {
                             spawn.freezeGrenade(this.position.x, this.position.y, this.tier, 55, (simulation.difficultyOptions.isStrongerConstraints) ? 333 : 200) //freezeGrenade(x, y, tier = null, lifeSpan = 90, pulseRadius = 230 + 10 * tier, size = 3) {
                         });
                     }
@@ -2357,7 +2358,7 @@ const mobs = {
                         let count = 5 //delay spawn cycles
                         let cycle = () => {
                             if (count > 0) {
-                                if (m.alive) requestAnimationFrame(cycle);
+                                if (m.alive) simulation.nextStep(cycle);
                                 if (!simulation.paused && !simulation.isChoosing) {
                                     count--
                                 }
@@ -2365,7 +2366,7 @@ const mobs = {
                                 spawn.zombie(this.position.x, this.position.y, this.radius, this.vertices.length, this.fill) // zombie(x, y, radius, sides, color)
                             }
                         }
-                        requestAnimationFrame(cycle);
+                        simulation.nextStep(cycle);
                     }
                     if (tech.deathSpawnsFromBoss || tech.deathSpawns) {
                         const spawns = tech.deathSpawns + tech.deathSpawnsFromBoss
@@ -2520,10 +2521,9 @@ const mobs = {
                         bullet[bullet.length - 1].endCycle = simulation.cycle + 1200
                     }
 
-                    requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
                         simulation.timePlayerSkip(this.isBoss ? 60 : 30)
-                        simulation.loop(); //ending with a wipe and normal loop fixes some very minor graphical issues where things are draw in the wrong locations
-                    }); //wrapping in animation frame prevents errors, probably
+                    });
                 }
                 if (tech.isRemineralize) {
                     //reduce mineral percent based on time since last check

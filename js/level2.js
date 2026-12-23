@@ -12333,10 +12333,10 @@ Object.assign(moreLevels, {
             }
             me.timeAttack = function () {
                 if (!simulation.isTimeSkipping || input.field) {
-                    requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
                         simulation.timePlayerSkip(5)
                         m.walk_cycle += m.flipLegs * m.Vx * 5
-                    }); //just doing what lilgreenland did
+                    });
                 }
             }
             me.harmonic3Phase = function () { //normal standard 3 different 2-d circles
@@ -15444,10 +15444,9 @@ Object.assign(moreLevels, {
             }
             me.timeAttack = function () {
                 if (this.seePlayer.recall && !(simulation.cycle % 30) || this.distanceToPlayer2() < 300) {
-                    requestAnimationFrame(() => {
+                    simulation.nextStep(() => {
                         simulation.timePlayerSkip(45)
-                        simulation.loop(); //ending with a wipe and normal loop fixes some very minor graphical issues where things are draw in the wrong locations
-                    }); //wrapping in animation frame prevents errors, probably
+                    });
                 }
             }
             me.harmonic3Phase = function () { //normal standard 3 different 2-d circles

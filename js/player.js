@@ -786,6 +786,7 @@ const m = {
                 if (keep !== "tech") { //other tech are randomized, so also reset what they leave behind like resetAllTech does
                     tech.duplication = 0
                     tech.emptySetCount = 0
+                    tech.eigenMemory = null
                     tech.pauseEjectTech = 2
                     powerUps.retainList = []
                     powerUps.setPowerUpMode()
@@ -924,6 +925,7 @@ const m = {
                     break
                 }
             }
+            tech.eigenMemory = null //the dead state is gone, so finding eigenstate again makes a new one
             for (let i = 0; i < tech.tech.length; i++) { //stops optimization from swapping back to eigenstate to revive your other state
                 if (tech.tech[i].name === "optimization") {
                     powerUps.ejectTech(i, true)
@@ -1117,7 +1119,7 @@ const m = {
         if (m.health > m.maxHealth) m.health = m.maxHealth;
         m.displayHealth();
     },
-    defaultFPSCycle: 0, //tracks when to return to normal fps
+    lastDamageCycle: 0, //the red screen fades once a step goes by without damage
     immuneCycle: 0, //used in engine
     lastCalculatedDamage: 0, //used to decided if damage bar needs to be redrawn  (in simulation.checks)
     lastCalculatedDefense: 0, //used to decided if defense bar needs to be redrawn  (in simulation.checks)
@@ -1216,9 +1218,7 @@ const m = {
 
         let isDrawPlayer = true
         const shortPause = function () {
-            if (m.defaultFPSCycle < m.cycle) { //back to default values
-                simulation.fpsCap = simulation.fpsCapDefault
-                simulation.fpsInterval = 1000 / simulation.fpsCap;
+            if (m.lastDamageCycle < m.cycle) {
                 document.getElementById("dmg").style.transition = "opacity 1s";
                 document.getElementById("dmg").style.opacity = "0";
             } else {
@@ -1242,10 +1242,9 @@ const m = {
             }
         };
 
-        if (m.defaultFPSCycle < m.cycle) requestAnimationFrame(shortPause);
-        simulation.fpsCap = 3 //1 is longest pause, 4 is standard
-        simulation.fpsInterval = 1000 / simulation.fpsCap;
-        m.defaultFPSCycle = m.cycle
+        if (m.lastDamageCycle < m.cycle) requestAnimationFrame(shortPause);
+        simulation.hitFreeze(333)
+        m.lastDamageCycle = m.cycle
         if (tech.rewindBotCount) {
             const len = steps * 0.05 * tech.rewindBotCount
             const botStep = Math.floor(steps / len)
@@ -1431,22 +1430,19 @@ const m = {
             if (dmg > 0.06 / m.holdingMassScale) m.drop(); //drop block if holding  // m.holdingMassScale = 0.5 for most fields
             if (m.isCloak) m.fireCDcycle = m.cycle //forced exit cloak
         }
-        const normalFPS = function () {
-            if (m.defaultFPSCycle < m.cycle) { //back to default values
-                simulation.fpsCap = simulation.fpsCapDefault
-                simulation.fpsInterval = 1000 / simulation.fpsCap;
+        const fadeDamage = function () {
+            if (m.lastDamageCycle < m.cycle) {
                 document.getElementById("dmg").style.transition = "opacity 1s";
                 document.getElementById("dmg").style.opacity = "0";
                 // canvas.style.filter = 'grayscale(0)';
             } else {
-                requestAnimationFrame(normalFPS);
+                requestAnimationFrame(fadeDamage);
             }
         };
 
-        if (m.defaultFPSCycle < m.cycle) requestAnimationFrame(normalFPS);
+        if (m.lastDamageCycle < m.cycle) requestAnimationFrame(fadeDamage);
         if (dmg > 0.05) { // freeze game for high damage hits
-            simulation.fpsCap = 4 //40 - Math.min(25, 100 * dmg)
-            simulation.fpsInterval = 1000 / simulation.fpsCap;
+            simulation.hitFreeze(250)
 
             if (tech.isHarmFreeze) {
                 for (let i = 0, len = mob.length; i < len; i++) mobs.statusSlow(mob[i], 480) //freeze all mobs
@@ -1463,11 +1459,8 @@ const m = {
             //     }
             // })
             // canvas.style.filter = 'grayscale(1)';
-        } else {
-            simulation.fpsCap = simulation.fpsCapDefault
-            simulation.fpsInterval = 1000 / simulation.fpsCap;
         }
-        m.defaultFPSCycle = m.cycle
+        m.lastDamageCycle = m.cycle
         if (level.isMobHealPlayerDamage) {
             for (let i = 0; i < mob.length; i++) {
                 if (mob[i].health < 1 && mob[i].isDropPowerUp && mob[i].alive) {
@@ -1483,26 +1476,6 @@ const m = {
                 }
             }
         }
-        // if (tech.isSlowFPS) { // slow game 
-        //     simulation.fpsCap = 30 //new fps
-        //     simulation.fpsInterval = 1000 / simulation.fpsCap;
-        //     //how long to wait to return to normal fps
-        //     m.defaultFPSCycle = m.cycle + 20 + Math.min(90, Math.floor(200 * dmg))
-        //     if (tech.isHarmFreeze) { //freeze all mobs
-        //         for (let i = 0, len = mob.length; i < len; i++) {
-        //             mobs.statusSlow(mob[i], 450)
-        //         }
-        //     }
-        // } else {
-        //     if (dmg > 0.05) { // freeze game for high damage hits
-        //         simulation.fpsCap = 4 //40 - Math.min(25, 100 * dmg)
-        //         simulation.fpsInterval = 1000 / simulation.fpsCap;
-        //     } else {
-        //         simulation.fpsCap = simulation.fpsCapDefault
-        //         simulation.fpsInterval = 1000 / simulation.fpsCap;
-        //     }
-        //     m.defaultFPSCycle = m.cycle
-        // }
         // if (!noTransition) {
         //   document.getElementById("health").style.transition = "width 0s ease-out"
         // } else {
@@ -2347,17 +2320,25 @@ const m = {
         makeSticky() { //runs every cycle, also while time skips, it turns the player with m.standOn() like a gravity zone does
             this.installStickyResolver()
             const zero = { x: 0, y: 0 }
-            const isBlock = who => { //blocks and platforms (mass >= player mass) adhesion can walk over without pushing them
+            const isBlock = (who, isHit = false) => { //blocks and platforms (mass >= player mass) adhesion can walk over without pushing them, isHit when they're colliding
                 if (!who || !m.isSticky || !m.alive || m.isShipMode) return false
                 if (typeof autopilot !== "undefined" && autopilot.isOn && !input.movementKeys.size) return false
                 if (who.mob || who.isSensor || who === m.holdingTarget || !(who.collisionFilter.category & (cat.body | cat.map))) return false
-                if (who.mass < m.defaultMass || who.speed >= 12 || Math.abs(who.angularVelocity) >= 0.15) return false
-                return Matter.Detector.canCollide(playerBody.collisionFilter, who.collisionFilter)
+                if (who.mass < m.defaultMass || !Matter.Detector.canCollide(playerBody.collisionFilter, who.collisionFilter)) return false
+                if (who.isStatic || adhesion.who?.parent === who) return true //once they're on, only a jolt knocks them off, see do()
+                if (who === adhesion.missed && m.cycle < adhesion.missedCycle + 15) return false
+                const surface = adhesion.surfaceVelocity(who)
+                if (Math.abs(who.angularVelocity) < 0.15 && Math.hypot(player.velocity.x - surface.x, player.velocity.y - surface.y) < 15) return true
+                if (isHit) adhesion.miss(who) //the hit evens out their speeds, so don't grab it on the rebound
+                return false
             }
             if (player) player.stickyBlock = isBlock
-            return {
+            const adhesion = {
                 name: "adhesion",
                 who: null, //the map piece, block, or platform the player is stuck to
+                surface: zero, //how fast its surface moved last cycle
+                missed: null, //a block that hit too fast to grab, or knocked them off, and when
+                missedCycle: 0,
                 standAngle: 0, //its surface's angle, read by m.standGravity()
                 isCrawling: false, //was already on a surface last cycle
                 foot: 72.57, //from the player's center to the bottom of their feet
@@ -2405,7 +2386,14 @@ const m = {
                         return this.dropOff()
                     }
                     if (input.field && input.down) return this.letGo() //down with a field lets out rope or sinks
-                    const spot = this.findSurface()
+                    //Swinging and falling change a block's velocity by less than 4 a cycle, explosions and crashes by 7 to 40.
+                    const moving = this.surfaceVelocity(this.who)
+                    const jolt = this.who === null ? 0 : Math.hypot(moving.x - this.surface.x, moving.y - this.surface.y)
+                    if (jolt > 10) {
+                        this.miss(this.who.parent)
+                        return this.dropOff()
+                    }
+                    const spot = this.findSurface(jolt)
                     if (!spot) return this.letGo()
                     //something like a grappling hook pulls them off the surface, floating with negative mass isn't enough
                     const pull = -m.down(player.force)
@@ -2415,7 +2403,8 @@ const m = {
                         const surface = this.surfaceVelocity(this.who)
                         const side = m.side(player.velocity), baseSide = m.moverSide() + m.side(surface), baseDown = m.down(surface)
                         const relSide = side - baseSide, up = baseDown - m.down(player.velocity)
-                        if (this.pullCycles > 2 || (up > 10 && up > 0.5 * Math.abs(relSide))) return this.dropOff()
+                        const kick = m.down(this.surface) - m.down(player.velocity) //only the player's own change, not the block's
+                        if (this.pullCycles > 2 || (kick > 10 && kick > 0.5 * Math.abs(relSide))) return this.dropOff()
                         if (!m.isTurning() && !(input.field && m.fieldMode === 10)) { //let the grappling hook reel them in
                             const dir = m.walkDirection()
                             if (tech.isTriboelectric && m.isStuckToWall && dir && tech.triboCharge < 1 && this.chargeCycle !== m.cycle) {
@@ -2438,6 +2427,7 @@ const m = {
                         this.jumpCycle = m.buttonCD_jump = input.up ? m.cycle : m.cycle - 21
                     }
                     this.who = spot.who
+                    this.surface = this.surfaceVelocity(this.who)
                     if (Math.abs(turn) > 0.001) this.standAngle = Math.abs(spot.angle) < 0.001 ? 0 : spot.angle
                     else this.standAngle = m.standAngle
                     m.standOn(this)
@@ -2574,14 +2564,18 @@ const m = {
                     this.isCrawling = this.isJumpHeld = false
                     if (m.standSource === this) m.standSource = null //m.standGravity() stands them back up
                 },
+                miss(who) {
+                    this.missed = who
+                    this.missedCycle = m.cycle
+                },
                 dropOff() { //let go, and don't grab the same surface again right away
                     this.offCycle = m.cycle
                     this.offAngle = m.standAngle
                     this.letGo()
                 },
-                findSurface() { //the map, block, or platform surface to stand on, { who, angle, distance, isFlat }, or null
+                findSurface(jolt = 0) { //the map, block, or platform surface to stand on, { who, angle, distance, isFlat }, or null
                     const center = player.position
-                    const reach = (this.foot + 25) * player.scale
+                    const reach = (this.foot + 25) * player.scale + jolt //the player hasn't caught up with the block yet
                     const isStuck = this.who !== null
                     const bounds = { min: { x: center.x - reach, y: center.y - reach }, max: { x: center.x + reach, y: center.y + reach } }
                     this.near = Matter.Query.region(m.playerMap(), bounds)
@@ -2649,6 +2643,7 @@ const m = {
                     return { who, angle: Math.atan2(x, -y), distance: Math.sqrt(best), isFlat }
                 },
             }
+            return adhesion
         },
         installStickyResolver() { //one-way player-block collision while adhesion is active so walking on blocks or spinners never shoves or tips them
             if (Matter.Resolver.stickyOriginals) return
@@ -2661,8 +2656,8 @@ const m = {
             const stickyBlockFor = pair => {
                 if (!pair.isActive || pair.isSensor) return null
                 const a = pair.collision.parentA, b = pair.collision.parentB
-                if (a.stickyBlock && !b.isStatic && a.stickyBlock(b)) return b
-                if (b.stickyBlock && !a.isStatic && b.stickyBlock(a)) return a
+                if (a.stickyBlock && !b.isStatic && a.stickyBlock(b, true)) return b
+                if (b.stickyBlock && !a.isStatic && b.stickyBlock(a, true)) return a
                 return null
             }
             const solveWithSticky = function (orig, pairs, timeScale, freezeMass) {
@@ -2927,7 +2922,7 @@ const m = {
                             } else {
                                 shift(0, -size.lift)
                             }
-                            requestAnimationFrame(() => {
+                            simulation.nextStep(() => {
                                 if (m.draw === drawScale) setSize(size.big) //the skin may have changed
                             })
                         }
@@ -3107,6 +3102,12 @@ const m = {
                             for (let i = 0; i < m.eigen.totalStates; i++) {
                                 m.eigen.health.push(m.health)
                                 m.eigen.energy.push(m.energy)
+                            }
+                            if (tech.eigenMemory) { //the other state is how you left it, so getting eigenstate again can't heal it
+                                m.eigen.state = tech.eigenMemory.state
+                                const other = m.eigen.state === 0 ? 1 : 0
+                                m.eigen.health[other] = tech.eigenMemory.health
+                                m.eigen.energy[other] = tech.eigenMemory.energy
                             }
                         }
                         m.eigen.makeBlock()
@@ -8849,7 +8850,7 @@ const m = {
                         let hasTeleported = false
                         if (rayResults.length) { //teleport up to the highest open ledge
                             hasTeleported = m.fieldUpgrades[9].teleportUp(rayResults)
-                            if (hasTeleported) requestAnimationFrame(() => { Matter.Body.setVelocity(player, { x: 0, y: 0 }); });
+                            if (hasTeleported) simulation.nextStep(() => { Matter.Body.setVelocity(player, { x: 0, y: 0 }); });
                         } else { //nothing above, so check below
                             const rayResultsDown = Matter.Query.ray(map, m.pos, { x: m.pos.x, y: m.pos.y + 10000 }, 50)
                             if (rayResultsDown.length) {

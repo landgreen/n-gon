@@ -843,25 +843,18 @@ const powerUps = {
             powerUps.research.changeRerolls(1)
             powerUps.Casimir.random()
         },
-        isMakingBots: false, //to prevent bot fabrication from running 2 sessions at once
+        makeBots() { //bot fabrication, a bot a second until the research runs out
+            const cost = 2 + Math.floor(b.totalBots() * 2 / 5)
+            if (!tech.isRerollBots || !m.alive || powerUps.research.count < cost) return
+            simulation.nextStep(powerUps.research.makeBots)
+            if (!simulation.paused && !simulation.isChoosing && !(m.cycle % 60)) {
+                powerUps.research.expend(cost)
+                b.randomBot()
+            }
+        },
         changeRerolls(amount) {
             if (amount !== 0) powerUps.research.count += amount
-            if (tech.isRerollBots && !this.isMakingBots) {
-                let cycle = () => {
-                    const cost = 2 + Math.floor(b.totalBots() * 2 / 5)
-                    if (m.alive && powerUps.research.count >= cost) {
-                        requestAnimationFrame(cycle);
-                        this.isMakingBots = true
-                        if (!simulation.paused && !simulation.isChoosing && !(simulation.cycle % 60)) {
-                            powerUps.research.expend(cost)
-                            b.randomBot()
-                        }
-                    } else {
-                        this.isMakingBots = false
-                    }
-                }
-                requestAnimationFrame(cycle);
-            }
+            if (tech.isRerollBots && !simulation.nextStepQueue.includes(powerUps.research.makeBots)) simulation.nextStep(powerUps.research.makeBots)
 
             if (tech.isDeathAvoid && document.getElementById("tech-anthropic")) {
                 document.getElementById("tech-anthropic").innerHTML = `-${powerUps.research.count}`
@@ -1032,7 +1025,7 @@ const powerUps = {
                             time: simulation.drawTime
                         });
                     } else if (overHeal > 0.2) { //if leftover heals spawn a new spammer heal power up
-                        requestAnimationFrame(() => {
+                        simulation.nextStep(() => {
                             const remainder = powerUps.directSpawn(this.position.x, this.position.y, "heal", true, Math.min(1, overHeal) * 40 * (simulation.healScale ** 0.25))
                             if (remainder) {
                                 if (this.isPortalCopy) remainder.isPortalCopy = true
@@ -1761,10 +1754,10 @@ const powerUps = {
                     powerUps.spawn(location.x + 50 * (Math.random() - 0.5), location.y + 50 * (Math.random() - 0.5), job.type)
                 }
             }
-            if (job.count > 0) requestAnimationFrame(cycle)
+            if (job.count > 0) simulation.nextStep(cycle)
             else queue.splice(queue.indexOf(job), 1)
         }
-        requestAnimationFrame(cycle)
+        simulation.nextStep(cycle)
     },
     resumeDelayedSpawns() {
         for (const job of powerUps.pendingSpawns) powerUps.runDelayedSpawn(job)
@@ -1804,12 +1797,11 @@ const powerUps = {
         }
         if (tech.isPairProduction) {
             if (!m.isTimeDilated) {
-                requestAnimationFrame(() => {
+                simulation.nextStep(() => {
                     simulation.timePlayerSkip(15)
-                    simulation.loop(); //ending with a wipe and normal loop fixes some very minor graphical issues where things are draw in the wrong locations
                     m.addEnergy(2 * level.isReducedRegen);
                     for (let i = 0; i < 3; i++)simulation.energyGenGraphic()
-                }); //wrapping in animation frame prevents errors, probably
+                });
                 if (tech.isBarycenter) {
                     b.orbitBot(player.position, false);
                     bullet[bullet.length - 1].endCycle = simulation.cycle + 1440 //extra time to wait for pair production to end

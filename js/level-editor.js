@@ -13,7 +13,7 @@ Object.assign(levelEditor, {
     drawType: "map", //what the right mouse button (or ctrl drag) and the add menu's shapes make, "map" or "block", C or the add menu's C button switches it, the left button always selects
     isMeasuring: false, //the status bar's ruler button, the next left drag draws the ruler, then it's off again
     measure: null, //{ start, end } the ruler, it stays until the ruler button or esc clears it
-    timeScale: 1, //simulation menu, under 1 lowers the frame cap, over 1 takes extra game steps a frame, see applyTimeScale()
+    timeScale: 1, //simulation menu, sets simulation.speed, see applyTimeScale()
     isTimeScaled: false,
     isTimeStopped: false, //simulation menu's stop time button, everything but the player freezes, like the game's time stop, not remembered
     isTimeFrozen: false, //applyTimeScale() froze it, so it knows to wake everything
@@ -229,7 +229,7 @@ Object.assign(levelEditor, {
         level.disableExit = true //the exit charges, but doesn't leave
         levelEditor.clearRun = levelEditor.isFullTest ? { hash: levelEditor.clearHash(data), cycles: 0, deaths: 0, isAssisted: false, usedInvincibility: levelEditor.isInvincible, usedGuns: !!levelEditor.savedLoadout?.isAllGuns, usedAutopilot: false, usedTesting: false } : null
         simulation.removeEphemera("levelEditor", true)
-        simulation.ephemera.push({ name: "levelEditor", do() { if (!simulation.isTimeSkipping) levelEditor.frame() } }) //2× time's extra steps aren't drawn
+        simulation.ephemera.push({ name: "levelEditor", do() { if (!simulation.isTimeSkipping && !simulation.isExtraStep) levelEditor.frame() } }) //once for each picture
         document.body.classList.add("level-editor")
         levelEditor.updatePanels()
         levelEditor.renderLeft()
@@ -2706,11 +2706,10 @@ Object.assign(levelEditor, {
         // ["centers", "each body's center of mass and angle"], //bounds draws centers now, see drawDebug()
         ["collisions", "contact points between bodies touching this frame"],
     ],
-    applyTimeScale() { //the game takes one physics step a frame: slow motion lowers the frame cap, faster takes extra steps a frame (simulation.extraCycles), stopped is the game's time stop
+    applyTimeScale() { //slow motion and 2× time are simulation.speed, stopped is the game's time stop
         const isOn = levelEditor.isActive && !levelEditor.isFullTest
         const isStopped = isOn && levelEditor.isTimeStopped
         const scale = isOn && !isStopped ? levelEditor.timeScale : 1
-        simulation.extraCycles = Math.max(0, scale - 1)
         if (isStopped) {
             m.immuneCycle = m.cycle + 10 //like m.timeStop(), nothing hurts while it's stopped
             m.freezeTime()
@@ -2719,17 +2718,12 @@ Object.assign(levelEditor, {
             levelEditor.isTimeFrozen = false
             m.wakeCheck()
         }
-        if (scale < 1) {
-            const fps = Math.round(60 * scale)
-            if (simulation.fpsCap !== fps) { //taking damage and new levels set it back
-                simulation.fpsCap = fps
-                simulation.fpsInterval = 1000 / fps
-            }
+        if (scale !== 1) {
+            simulation.speed = scale
             levelEditor.isTimeScaled = true
-        } else if (levelEditor.isTimeScaled) {
+        } else if (levelEditor.isTimeScaled) { //only undo its own speed
             levelEditor.isTimeScaled = false
-            simulation.fpsCap = simulation.fpsCapDefault
-            simulation.fpsInterval = 1000 / simulation.fpsCap
+            simulation.speed = 1
         }
     },
     drawDebug() {

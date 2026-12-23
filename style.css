@@ -1604,7 +1604,6 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     background-color: var(--le-hover);
 }
 
-.settings-fps-list,
 .settings-seed-actions,
 .le-code-opts {
     display: inline-flex;
@@ -1701,7 +1700,6 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
 /* the comma or bracket after a value sits right against it, like true, not true , */
 .le-code-bool + .color-symbol,
 .le-code-call:not(.le-code-call-fn) + .color-symbol,
-.settings-fps-list + .color-symbol,
 .settings-seed-actions + .color-symbol,
 .le-code-opts + .color-symbol {
     margin-left: calc(-1 * var(--le-code-pad, 3px));
@@ -3800,10 +3798,6 @@ the gaps show the border color through, so the lines are only between options an
 
 .pause-details.settings-code-drawer .le-prop {
     padding-left: 1.2ch;
-}
-
-.pause-details.settings-code-drawer .settings-fps-list {
-    gap: 1px;
 }
 
 .pause-details.settings-code-drawer {

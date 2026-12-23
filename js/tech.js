@@ -30,6 +30,7 @@ const tech = {
         lore.techCount = 0;
         tech.duplication = 0;
         tech.emptySetCount = 0;
+        tech.eigenMemory = null
         tech.fireRate = 1
         m.damageDone = 1
         m.damageReduction = 1
@@ -1145,6 +1146,8 @@ const tech = {
         remove() {
             tech.isEigenstate = false;
             if (this.count) {
+                const other = m.eigen.state === 0 ? 1 : 0
+                tech.eigenMemory = { state: m.eigen.state, health: m.eigen.health[other], energy: m.eigen.energy[other] }
                 m.eigen.clear();
                 m.resetSkin();
             }
@@ -11526,7 +11529,7 @@ const tech = {
         name: "flux pinning",
         descriptionFunction() {
             const infoText = this.count ? `<em style ="float: right;">(${Math.round(tech.stunField / 60)} seconds)</em>` : ""
-            return `<strong>deflected</strong> mobs are <strong>stunned</strong><br>for <strong>4</strong> seconds${infoText}`
+            return `<strong>deflected</strong> mobs are <strong>stunned</strong> for <strong>4</strong> seconds<br>${infoText}`
         },
         isFieldTech: true,
         maxCount: 9,
@@ -12162,7 +12165,7 @@ const tech = {
                     Matter.Body.setVelocity(target, playerVelocity)
                     if (swapHasSpace) {
                         lastTouchedBlock = null
-                        requestAnimationFrame(() => { //delay lets the energy graphic draw over the player
+                        simulation.nextStep(() => { //delay lets the energy graphic draw over the player
                             m.addEnergy(1)
                             for (let i = 0; i < 10; i++) simulation.energyGenGraphic()
                         });
@@ -13314,7 +13317,7 @@ const tech = {
         name: "holonomy",
         descriptionFunction() {
             const defense = m.fieldMode === 9 ? m.fieldUpgrades[9].holonomyDefense() : 1
-            return `down to <strong>0.1x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong><br>far from your <strong class='color-worm' data-help='wormhole'>wormhole</strong><em style ="float: right;">(${defense.toFixed(2)}x)</em>`
+            return `gain a max of <strong>0.1x</strong> <strong class='color-defense' data-help='defense'>damage taken</strong> that scales with<br><strong>distance</strong> from your <strong class='color-worm' data-help='wormhole'>wormhole</strong><em style ="float: right;">(${defense.toFixed(2)}x)</em>`
         },
         isFieldTech: true,
         maxCount: 1,
@@ -13336,7 +13339,7 @@ const tech = {
         name: "parallel transport",
         descriptionFunction() {
             const progress = m.fieldMode === 9 ? m.fieldUpgrades[9].holonomyProgress() : 0
-            return `up to <strong>5%</strong> max <strong class='energy' data-help='energy'>energy</strong>/s <em style ="float: right;">(${(5 * progress).toFixed(1)}%/s)</em><br>up to <strong>2x</strong> <strong class='color-d' data-help='damage'>damage</strong> far from <strong class='color-worm' data-help='wormhole'>wormhole</strong> <em style ="float: right;">(${(1 + progress).toFixed(2)}x)</em>`
+            return `up to <strong>5%</strong> max <strong class='energy' data-help='energy'>energy</strong>/s and <strong>2x</strong> <strong class='color-d' data-help='damage'>damage</strong> that scales<br>with <strong>distance</strong> from your <strong class='color-worm' data-help='wormhole'>wormhole</strong> <em style ="float: right;">(${(5 * progress).toFixed(0)}%, ${(1 + progress).toFixed(2)}x)</em>`
         },
         isFieldTech: true,
         maxCount: 1,
@@ -14117,7 +14120,7 @@ const tech = {
             function loop() {
                 if (!simulation.paused && m.alive) {
                     if (!(simulation.cycle % 720)) {
-                        requestAnimationFrame(() => {
+                        simulation.nextStep(() => {
                             if ((simulation.cycle % 1440) > 720) { //kinda alternate between each option
                                 m.rewind(60)
                                 m.addEnergy(0.4 * level.isReducedRegen)//to make up for lost energy
@@ -14125,12 +14128,12 @@ const tech = {
                             } else {
                                 simulation.timePlayerSkip(60)
                             }
-                        }); //wrapping in animation frame prevents errors, probably
+                        });
                     }
                 }
-                requestAnimationFrame(loop);
+                simulation.nextStep(loop);
             }
-            requestAnimationFrame(loop);
+            simulation.nextStep(loop);
         },
         remove() { }
     },
@@ -14229,9 +14232,9 @@ const tech = {
                         return
                     }
                 }
-                requestAnimationFrame(loop);
+                simulation.nextStep(loop);
             }
-            requestAnimationFrame(loop);
+            simulation.nextStep(loop);
         },
         remove() { }
     },
@@ -17116,6 +17119,7 @@ const tech = {
     // isLaserWire: null,
     // isMycelium: null,
     // isEigenstate: null,
+    eigenMemory: null, //your other eigenstate after losing the tech, resetAllTech clears it
     // isTransposition: null,
     // isNormalMode: null,
     // isSlimeAmmo: null,
