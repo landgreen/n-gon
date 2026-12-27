@@ -361,6 +361,10 @@ const m = {
         m.pos.x = player.position.x + up * sin
         m.pos.y = player.position.y - up * cos
     },
+    flipHistoryPose(history) { //upside down, for levels that flip vertically
+        history.headY *= -1
+        history.standAngle = m.wrapAngle(Math.PI - history.standAngle)
+    },
     historyPos(history) { //where the center of the player's head was
         if (history.headX !== undefined) return { x: history.position.x + history.headX, y: history.position.y + history.headY }
         const up = (history.yOff - (49 - m.yPosDifference)) * (history.scale ?? player.scale)
@@ -579,6 +583,11 @@ const m = {
         m.carriedBy = who
         m.carriedVx = m.carryX
     },
+    pushOffBlock(force) { //walking pushes the block carrying the player the other way, so they can't drag it along and surf on it faster and faster
+        const push = m.toWorld(-force * Math.min(1, m.carriedBy.mass - 5), 0) //fades in from mass 5, where the carry starts, to a full push at 6, a weaker push still lets them surf
+        m.carriedBy.force.x += push.x //at the block's center, so it doesn't tip
+        m.carriedBy.force.y += push.y
+    },
     isRidingOn(part) { //the surface under the player is no steeper than 45°, steeper they're touching its side, like walking into a small triangle, and pushing it would carry them along with the push, faster and faster
         //walking up a gentler slope pushes a light wedge ahead of them the same way, the carry starting at mass 5 keeps those out, a heavier block tilting as it swings carries them while they walk with it
         const hit = Matter.Collision.collides(playerBody, part)
@@ -599,9 +608,10 @@ const m = {
             // console.log("ground", m.groundCount, player.speed, player.velocity)
             m.jump()
         }
-        //Math.abs(player.velocity.x) < 7.5
+        const sideBefore = m.side(player.velocity)
+        const walkForce = dir * m.Fx * (dir * moveX < 2 ? 1.5 : 1) //extra force to start moving or turn around
         if (dir) {
-            m.addForce(dir * m.Fx * (dir * moveX < 2 ? 1.5 : 1), 0) //extra force to start moving or turn around
+            m.addForce(walkForce, 0)
         } else {
             const stoppingFriction = 0.92; //come to a stop if no move key is pressed
             Matter.Body.setVelocity(player, { x: m.moverX * 0.08 + player.velocity.x * stoppingFriction, y: m.moverY * 0.08 + player.velocity.y * stoppingFriction });
@@ -611,6 +621,8 @@ const m = {
             const stoppingFriction = (m.crouch && (input.down || !m.checkHeadClear())) ? 0.65 : 0.89; // this controls speed when crouched 
             Matter.Body.setVelocity(player, { x: m.moverX * (1 - stoppingFriction) + player.velocity.x * stoppingFriction, y: m.moverY * (1 - stoppingFriction) + player.velocity.y * stoppingFriction });
         }
+        //at a steady run the ground friction cancels the walking force, so the block is only pushed while the player changes speed
+        if (dir && m.carriedBy) m.pushOffBlock(walkForce + (m.side(player.velocity) - sideBefore) * player.mass / simulation.delta ** 2)
         m.moverX = 0 //reset the level mover offset
         m.moverY = 0
     },
@@ -1249,9 +1261,8 @@ const m = {
             const len = steps * 0.05 * tech.rewindBotCount
             const botStep = Math.floor(steps / len)
             for (let i = 0; i < len; i++) {
-                const where = m.history[Math.abs(m.cycle - i * botStep) % 600].position //spread out spawn locations along past history
-                b.randomBot({ x: where.x + 20 * (Math.random() - 0.5), y: where.y + 20 * (Math.random() - 0.5) }, false, false)
-                bullet[bullet.length - 1].endCycle = simulation.cycle + 440 + Math.floor(120 * Math.random()) //8-10 seconds
+                const where = m.history[(simulation.cycle - i * botStep) % 600].position //same trail as the rewind
+                b.randomBot({ x: where.x + 20 * (Math.random() - 0.5), y: where.y + 20 * (Math.random() - 0.5) }, 440 + Math.floor(120 * Math.random()), false)
             }
         }
     },
@@ -1496,8 +1507,8 @@ const m = {
         ctx.moveTo(m.foot.x, m.foot.y + rise);
         ctx.lineTo(m.foot.x + toeX, m.foot.y + drop + toeY);
     },
-    legStepPull(slope) { //how far along the ground line the step centers, steeper slopes pull it up toward the hips so the lower foot can still reach
-        return -(m.legGap + 10 * slope * slope) * slope / Math.sqrt(1 + slope * slope)
+    legStepPull(slope, gap = m.legGap) { //how far along the ground line the step centers, steeper slopes pull it up toward the hips so the lower foot can still reach
+        return -(gap + 10 * slope * slope) * slope / Math.sqrt(1 + slope * slope)
     },
     resetLegGround() { //clear smoothed slope and step state between runs
         m.legPhase = 0
@@ -1640,47 +1651,47 @@ const m = {
         m.legTuck += (goal > m.legTuck ? 0.55 : 0.42) * (goal - m.legTuck)
         if (m.legTuck < 0.01) m.legTuck = 0
     },
-    calcLeg(cycle_offset, offset) {
-        m.updateLegGround()
-        m.hip.x = 12 + offset;
-        m.hip.y = 24 + offset;
-        const stepAngle = m.legPhase + cycle_offset;
+    calcLeg(cycle_offset, offset, pose = m) { //sets pose.hip, knee, and foot, historyBoss supplies its own pose
+        if (pose === m) m.updateLegGround()
+        pose.hip.x = 12 + offset;
+        pose.hip.y = 24 + offset;
+        const stepAngle = pose.legPhase + cycle_offset;
         //the ground is a line through the slope, legs are drawn mirrored when facing left
-        const slope = m.legSlope * m.flipLegs
-        const base = m.yOff + m.height //where the feet stand on flat ground
-        const groundY = base + m.legGap //the ground line under the player's center
+        const slope = pose.legSlope * pose.flipLegs
+        const base = pose.yOff + m.height //where the feet stand on flat ground
+        const groundY = base + pose.legGap //the ground line under the player's center
         //the step centers on the spot of the ground line closest to where the feet stand on flat ground, and swings along the line, so on a steep slope it moves over onto the slope
         const len = Math.sqrt(1 + slope * slope)
         const ux = 1 / len, uy = slope / len //along the ground
-        const toBase = m.legStepPull(slope) + m.legEdgeShift * m.flipLegs / ux //near where the ground ends, legEdgeShift moves it back
-        const along = 2.2 * m.stepSize * m.legStrideScale * Math.cos(stepAngle) //shorter near where the ground ends
-        const lift = 1.2 * m.stepSize * Math.sin(stepAngle) //negative lifts the foot off the ground
-        m.foot.x = (toBase + along) * ux - lift * uy + offset; //the ground's normal is (uy, -ux)
-        m.foot.y = groundY + (toBase + along) * uy + lift * ux + offset;
-        const Ymax = groundY + m.foot.x * slope; //the ground under this foot
-        if (m.foot.y > Ymax) m.foot.y = Ymax;
+        const toBase = m.legStepPull(slope, pose.legGap) + pose.legEdgeShift * pose.flipLegs / ux //near where the ground ends, legEdgeShift moves it back
+        const along = 2.2 * pose.stepSize * pose.legStrideScale * Math.cos(stepAngle) //shorter near where the ground ends
+        const lift = 1.2 * pose.stepSize * Math.sin(stepAngle) //negative lifts the foot off the ground
+        pose.foot.x = (toBase + along) * ux - lift * uy + offset; //the ground's normal is (uy, -ux)
+        pose.foot.y = groundY + (toBase + along) * uy + lift * ux + offset;
+        const Ymax = groundY + pose.foot.x * slope; //the ground under this foot
+        if (pose.foot.y > Ymax) pose.foot.y = Ymax;
 
-        if (m.legTuck > 0) { //one foot pulls in later and reaches out sooner than the other
+        if (pose.legTuck > 0) { //one foot pulls in later and reaches out sooner than the other
             const first = Math.cos(cycle_offset)
-            const tuck = Math.pow(m.legTuck, 1.2 + 0.6 * first)
-            m.foot.x += tuck * (m.hip.x - 4 + 10 * first - m.foot.x)
-            m.foot.y += tuck * (m.hip.y + 32 - 6 * first - m.foot.y)
+            const tuck = Math.pow(pose.legTuck, 1.2 + 0.6 * first)
+            pose.foot.x += tuck * (pose.hip.x - 4 + 10 * first - pose.foot.x)
+            pose.foot.y += tuck * (pose.hip.y + 32 - 6 * first - pose.foot.y)
         }
 
         //keep the foot within reach of the hip, a foot stepping down a steep slope can be too far away
-        let d = Math.sqrt((m.hip.x - m.foot.x) * (m.hip.x - m.foot.x) + (m.hip.y - m.foot.y) * (m.hip.y - m.foot.y));
+        let d = Math.sqrt((pose.hip.x - pose.foot.x) * (pose.hip.x - pose.foot.x) + (pose.hip.y - pose.foot.y) * (pose.hip.y - pose.foot.y));
         const reach = 0.99 * (m.legLength1 + m.legLength2)
         if (d > reach) {
-            m.foot.x = m.hip.x + (m.foot.x - m.hip.x) * reach / d
-            m.foot.y = m.hip.y + (m.foot.y - m.hip.y) * reach / d
+            pose.foot.x = pose.hip.x + (pose.foot.x - pose.hip.x) * reach / d
+            pose.foot.y = pose.hip.y + (pose.foot.y - pose.hip.y) * reach / d
             d = reach
         } else if (d < 15) { //a foot stepping up a steep slope while crouched can reach the hip, a knee can't bend that far
             if (d < 0.001) {
-                m.foot.x = m.hip.x
-                m.foot.y = m.hip.y + 15
+                pose.foot.x = pose.hip.x
+                pose.foot.y = pose.hip.y + 15
             } else {
-                m.foot.x = m.hip.x + (m.foot.x - m.hip.x) * 15 / d
-                m.foot.y = m.hip.y + (m.foot.y - m.hip.y) * 15 / d
+                pose.foot.x = pose.hip.x + (pose.foot.x - pose.hip.x) * 15 / d
+                pose.foot.y = pose.hip.y + (pose.foot.y - pose.hip.y) * 15 / d
             }
             d = 15
         }
@@ -1688,8 +1699,8 @@ const m = {
         //calculate knee position as intersection of circle from hip and foot
         const l = (m.legLength1 * m.legLength1 - m.legLength2 * m.legLength2 + d * d) / (2 * d);
         const h = Math.sqrt(m.legLength1 * m.legLength1 - l * l);
-        m.knee.x = (l / d) * (m.foot.x - m.hip.x) - (h / d) * (m.foot.y - m.hip.y) + m.hip.x + offset;
-        m.knee.y = (l / d) * (m.foot.y - m.hip.y) + (h / d) * (m.foot.x - m.hip.x) + m.hip.y;
+        pose.knee.x = (l / d) * (pose.foot.x - pose.hip.x) - (h / d) * (pose.foot.y - pose.hip.y) + pose.hip.x + offset;
+        pose.knee.y = (l / d) * (pose.foot.y - pose.hip.y) + (h / d) * (pose.foot.x - pose.hip.x) + pose.hip.y;
     },
     draw() { },
     isAltSkin: false,
@@ -5725,7 +5736,7 @@ const m = {
             if (tech.deflectDmg) {
                 m.deflectDamage(who, m.pos, unit)
             } else {
-                m.drawHold(who);
+                if (!who.drawBody) m.drawHold(who); //drawBody means its hitbox isn't what it looks like
             }
             if (tech.stunField) mobs.statusStun(who, tech.stunField)
             //knock backs
@@ -6669,7 +6680,7 @@ const m = {
                                 }
                                 if (tech.deflectDmg) { //electricity
                                     m.deflectDamage(mob[i], hit.contact, unit)
-                                } else {
+                                } else if (!mob[i].drawBody) { //drawBody means its hitbox isn't what it looks like
                                     ctx.lineWidth = 2; //when blocking draw this graphic
                                     ctx.fillStyle = `rgba(110,150,220, ${0.2 + 0.4 * Math.random()})`
                                     ctx.strokeStyle = "#000";
@@ -8506,6 +8517,96 @@ const m = {
                 who.force.x += push.x - pull.x * who.mass * simulation.g
                 who.force.y += push.y - pull.y * who.mass * simulation.g
             },
+            ballRadius(mass) { //hydrostatic equilibrium, about 47 at 10 mass and 102 at 100 mass, so density grows with mass, but starts at a normal block's
+                return Math.min(22 * Math.cbrt(mass), Math.sqrt(mass / (0.001 * Math.PI)))
+            },
+            canMerge(who) { //not level parts, mines, or the block the player is riding
+                return !who.isInvulnerable && !who.isImmutable && !who.isKey && !who.isAboutToBeRemoved && who.parts.length === 1 &&
+                    who !== m.holdingTarget && !(m.onGround && m.standingOn === who) && !b.isMineBlock(who) && !m.isBlockConstrained(who)
+            },
+            compress(blocks) { //hydrostatic equilibrium, blocks touching inside the field merge into a ball
+                for (let i = 0; i < blocks.length; i++) if (blocks[i].isCompressing) this.press(blocks[i])
+                if (m.cycle % 6) return //merge one block at a time
+                const group = blocks.filter(this.canMerge)
+                for (let i = 0; i < group.length - 1; i++) {
+                    const hit = Matter.Query.collides(group[i], group.slice(i + 1))[0]
+                    if (!hit) continue
+                    const other = hit.bodyA === group[i] ? hit.bodyB : hit.bodyA
+                    if (other.mass > group[i].mass) this.merge(other, group[i])
+                    else this.merge(group[i], other)
+                    return
+                }
+            },
+            merge(ball, who) { //the ball takes the mass of the other block, then press() changes its shape
+                Matter.Composite.remove(engine.world, who)
+                body.splice(body.indexOf(who), 1)
+                if (lastTouchedBlock === who) lastTouchedBlock = ball
+                if (!ball.isBall) { //trace the block's outline with enough vertices to become round
+                    ball.isBall = true
+                    const outline = []
+                    for (let i = 0, sides = 24; i < sides; i++) {
+                        const unit = { x: Math.cos(2 * Math.PI * i / sides), y: Math.sin(2 * Math.PI * i / sides) }
+                        let reach = Infinity
+                        for (let j = 0, len = ball.vertices.length; j < len; j++) { //distance to the closest edge in this direction
+                            const v1 = ball.vertices[j]
+                            const v2 = ball.vertices[(j + 1) % len]
+                            const normal = { x: v2.y - v1.y, y: v1.x - v2.x }
+                            const dist = Vector.dot(normal, Vector.sub(v1, ball.position)) / Vector.dot(normal, unit)
+                            if (dist > 0 && dist < reach) reach = dist
+                        }
+                        outline.push(Vector.add(ball.position, Vector.mult(unit, reach)))
+                    }
+                    this.reshape(ball, outline, ball.mass + who.mass)
+                } else {
+                    Matter.Body.setMass(ball, ball.mass + who.mass)
+                }
+                ball.isCompressing = true
+                ball.isPrinted = undefined //additive manufacturing can't warp it anymore
+                simulation.ephemera.push({
+                    count: 12, //cycles before it self removes
+                    onLevel: typeof level !== "undefined" ? level.onLevel : 0,
+                    do() { //the merged block shrinks into the ball
+                        this.count--
+                        if (this.count < 0 || (typeof level !== "undefined" && level.onLevel !== this.onLevel)) {
+                            simulation.removeEphemera(this)
+                            return
+                        }
+                        const scale = (this.count + 1) / 12
+                        ctx.beginPath()
+                        for (let i = 0; i < who.vertices.length; i++) {
+                            ctx.lineTo(
+                                ball.position.x + scale * (who.vertices[i].x - ball.position.x),
+                                ball.position.y + scale * (who.vertices[i].y - ball.position.y)
+                            )
+                        }
+                        ctx.closePath()
+                        ctx.fillStyle = color.block
+                        ctx.fill()
+                    },
+                })
+            },
+            press(who) { //push each vertex towards the radius set by the ball's mass
+                const goal = this.ballRadius(who.mass)
+                const touching = Matter.Query.collides(who, map).filter(hit => hit.supports[0]).map(hit => Vector.normalise(Vector.sub(who.position, hit.supports[0])))
+                const isStuck = touching.some(a => touching.some(c => Vector.dot(a, c) < -0.3)) //between two walls, wait for more space to grow
+                let isDone = true
+                const vertices = who.vertices.map(v => {
+                    const sub = Vector.sub(v, who.position)
+                    const radius = Vector.magnitude(sub)
+                    let change = goal - radius
+                    if (Math.abs(change) > 0.5) {
+                        isDone = false
+                        change = isStuck && change > 0 ? 0 : 0.1 * change
+                    }
+                    return Vector.add(who.position, Vector.mult(sub, (radius + change) / radius))
+                })
+                this.reshape(who, vertices, who.mass)
+                who.isCompressing = !isDone
+            },
+            reshape(who, vertices, mass) {
+                Matter.Body.setVertices(who, vertices)
+                Matter.Body.setMass(who, mass) //setVertices keeps the density, so put the mass back
+            },
             effect: () => {
                 m.fieldUpgrades[8].collider = Matter.Bodies.polygon(m.pos.x, m.pos.y, 8, 35, {
                     friction: 0,
@@ -8665,6 +8766,7 @@ const m = {
                                 m.energy -= drainPassive;
                                 m.fieldUpgrades[8].fieldMass = 1
                                 const radius2 = m.fieldRadius * m.fieldRadius
+                                const guided = tech.isPilotMerge ? [] : null
                                 for (let i = 0, len = body.length; i < len; ++i) {
                                     if (Vector.magnitudeSquared(Vector.sub(body[i].position, m.fieldPosition)) < radius2 && !body[i].isNotHoldable && !body[i].isStatic) {
                                         const drainBlock = m.fieldUpgrades[8].drain * speedChange * body[i].mass * 0.000095
@@ -8672,6 +8774,7 @@ const m = {
                                             m.energy -= drainBlock;
                                             m.fieldUpgrades[8].guide(body[i], 0.8)
                                             m.fieldUpgrades[8].fieldMass += body[i].mass
+                                            guided?.push(body[i])
                                             if (m.standingOn === body[i] && m.onGround) {
                                                 //try to stop the walk animation
                                                 m.walk_cycle -= m.flipLegs * m.Vx
@@ -8693,6 +8796,7 @@ const m = {
                                         }
                                     }
                                 }
+                                if (guided) m.fieldUpgrades[8].compress(guided)
                                 for (let i = 0, len = bullet.length; i < len; ++i) { //slow bullets are guided too, without costing energy
                                     if (!bullet[i].botType && bullet[i].speed < 30 && Vector.magnitudeSquared(Vector.sub(bullet[i].position, m.fieldPosition)) < radius2 && !bullet[i].isNotHoldable && bullet[i].collisionFilter.mask !== 0) {
                                         m.fieldUpgrades[8].guide(bullet[i], 0.99)
@@ -9610,7 +9714,7 @@ const m = {
                 m.Vy = player.velocity.y;
 
                 //tracks the last 10s of player information
-                m.recordHistory(m.cycle % 600)
+                m.recordHistory(simulation.cycle % 600)
             }
 
             m.look = () => { //disable mouse aiming

@@ -121,6 +121,12 @@ Object.assign(levelEditor, {
                 <circle cx="14" cy="7" r="1.3" fill="#f00"/><circle cx="7.4" cy="8.2" r="1.3" fill="#f00"/><circle cx="2" cy="9.2" r="1.3" fill="#f00"/>
             </svg>`,
         },
+        hopperBoss: { //the eggs inside are drawn each frame
+            icon: `<svg class="le-mob-icon" width="26" height="16" viewBox="0 0 26 16" aria-hidden="true">
+                <path d="M13.0 13.9L7.7 10.0L9.7 3.8L16.3 3.8L18.3 10.0Z" fill="rgba(0,120,140,0.45)" stroke="#000" stroke-width="0.6"/>
+                ${[[13.0, 8.3], [15.4, 8.3], [14.2, 10.4], [11.8, 10.4], [10.6, 8.3], [11.8, 6.2], [14.2, 6.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="0.9" fill="rgb(190,255,240)"/>`).join("")}
+            </svg>`,
+        },
         stentorBoss: { get icon() { return levelEditor.stentorIcon("30, 145, 170", "5, 75, 90", "0, 65, 80") } }, //its trumpet is drawn each frame, its body is only the round head
         stentorBoss3: { get icon() { return levelEditor.stentorIcon("30, 160, 135", "5, 85, 65", "0, 72, 58") } },
     },

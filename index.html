@@ -66,10 +66,11 @@
                 <summary>settings</summary>
                 <div class="details-div settings-code-drawer">
                     <div class="le-code"><span class="color-symbol">{</span>
+                        <div class="le-prop"><button type="button" id="controls-button" class="le-code-call" aria-controls="controls-menu" aria-expanded="false" onclick="settings.controls()" title="see and change the keys">controls()</button><span class="color-symbol">,</span></div>
                         <div class="le-prop"><span class="color-var" title="show in game combat text">isDamageNumbers</span><span class="color-symbol">:</span> <button type="button" id="show-num" class="le-code-bool is-on" onclick="settings.isDamageNumbers = !settings.isDamageNumbers" aria-pressed="true" title="click to toggle">true</button><span class="color-symbol">,</span></div>
                         <div class="le-prop"><span class="color-var" title="hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks">isPerformanceMode</span><span class="color-symbol">:</span> <button type="button" id="hide-hud" class="le-code-bool" onclick="settings.isPerformanceMode = !settings.isPerformanceMode" aria-pressed="false" title="click to toggle">false</button><span class="color-symbol">,</span></div>
                         <div class="le-prop"><span class="color-var" title="enter fullscreen when you start a run">isAutoFullscreen</span><span class="color-symbol">:</span> <button type="button" id="auto-fullscreen" class="le-code-bool" onclick="settings.isAutoFullscreen = !settings.isAutoFullscreen" aria-pressed="false" title="click to toggle">false</button><span class="color-symbol">,</span></div>
-                        <div class="le-prop"><span class="color-var" title="walls block your view on every level, like on subway (low performance)">isLineOfSight</span><span class="color-symbol">:</span> <button type="button" id="line-of-sight" class="le-code-bool" onclick="settings.isLineOfSight = !settings.isLineOfSight" aria-pressed="false" title="click to toggle">false</button><span class="color-symbol">,</span> <span class="le-comment">// low performance</span></div>
+                        <div class="le-prop"><span class="color-var" title="walls block your view on every level, like on subway">isLineOfSight</span><span class="color-symbol">:</span> <button type="button" id="line-of-sight" class="le-code-bool" onclick="settings.isLineOfSight = !settings.isLineOfSight" aria-pressed="false" title="click to toggle">false</button><span class="color-symbol">,</span></div>
                         <div class="le-prop"><button type="button" id="level-pool-button" class="le-code-call" aria-controls="level-pool" aria-expanded="false" onclick="settings.levelPool()" title="choose which levels can show up in a run">levelPool()</button><span class="color-symbol">,</span></div>
                         <div class="le-prop"><span class="color-var" title="set a custom seed for the next run, or leave blank for random">seed</span><span class="color-symbol">:</span> <span class="le-quote">"</span><input id="seed-input" name="seed-input" type="text" aria-label="run seed" placeholder="random" autocomplete="off" spellcheck="false" /><span class="le-quote">"</span> <span class="settings-seed-actions"><button type="button" id="seed-generate-button" class="le-code-call" onclick="settings.generate(); if (event.detail) this.blur()" title="generate a new random seed">generate()</button><button type="button" id="seed-prev-button" class="le-code-call" onclick="settings.prev(); if (event.detail) this.blur()" title="replay previous run's seed" hidden>prev()</button></span><span class="color-symbol">,</span></div>
                         <div class="le-prop"><button type="button" id="seed-button" class="le-code-call" aria-controls="seed-inspector" aria-expanded="false" onclick="settings.seedForecast(); if (event.detail) this.blur()" title="preview guns, fields, starting tech, levels, and bosses for this seed">seedForecast()</button><span class="color-symbol">,</span></div>
@@ -96,12 +97,6 @@
                     -->
 
                 </div>
-            </details>
-        </div>
-        <div>
-            <details id="control-details" name="front-page-group">
-                <summary>controls</summary>
-                <div class="details-div settings-code-drawer control-drawer"></div>
             </details>
         </div>
         <div>
@@ -163,7 +158,7 @@
                         <span><span class="text-file-note">2016</span> <a href="https://codepen.io/lilgreenland/full/ozXNWZ">side scroller</a></span>
                         <span><span class="text-file-note">2016</span> <a href="https://codepen.io/lilgreenland/full/wzARJY">side scroller 2</a></span>
                         <span><span class="text-file-note">2017</span> <a href="classic/7-1-2017/">LandGame</a></span>
-                        <span><span class="text-file-note">2018</span> <a href="classic/4-15-2018/">n-gon</a></span>
+                        <span style="break-before: column"><span class="text-file-note">2018</span> <a href="classic/4-15-2018/">n-gon</a></span>
                         <span><span class="text-file-note">2019</span> <a href="classic/7-11-2019/">n-gon</a></span>
                         <span><span class="text-file-note">2019</span> <a href="classic/9-8-2019/">n-gon</a></span>
                         <span><span class="text-file-note">2020</span> <a href="classic/7-15-2020/">n-gon</a></span>
@@ -296,6 +291,7 @@
     </svg>
     <div id="hover-help" popover="hint" role="tooltip"></div>
     <div id="level-pool" popover="manual"></div>
+    <div id="controls-menu" class="settings-code-drawer control-drawer" hidden></div>
     <div id="seed-inspector" popover="manual"></div>
     <script src='lib/matter.min.js'></script>
     <script src="js/query-ray-any.js"></script>
@@ -306,6 +302,7 @@
     <script src="js/powerup.js"></script>
     <script src="js/tech.js"></script>
     <script src="js/bullet.js"></script>
+    <script src="js/path-finding.js"></script>
     <script src="js/mob.js"></script>
     <script src="js/spawn.js"></script>
     <script src="js/level.js"></script>

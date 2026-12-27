@@ -1,21 +1,51 @@
-tech: adhesion - 0.6x dmg taken, can stick to more things
-the game runs at the same speed on every monitor, and on slower computers
-settings: removed fpsCap
-boss: metronomeBoss - T3, the game speeds up on its white side and slows down on its black side, half of it can't be hurt
-level editor: trains can be any convex shape, edit their vertices like a block
+tech: hydrostatic equilibrium - pilot wave merges blocks into a ball,
+tech: chemotaxis - expend 3 research, spores, worms, and fleas can sense unseen mobs and find a path to them
+tech: renormalization - after a boss dies +5 max health and energy, heal to max health and regen to max energy
+tech: replication - expend 4 research, after you construct a bot, construct a second bot of the same type
+tech: ice-VII - 1.5x freeze duration, 1.5x duration for ice IX
+tech: Poincaré recurrence - expend 3 research with time dilation or pilot wave,
+  then restart the level from the pause menu up to 3 times with any field
+tech: wave packet now works with all explosions,
+  explosion and shotgun waves deal 0.9x damage
+tech: the old replication, with +10% duplication and JUNK, is renamed prion
 
-difficulty
-  1.2x mob speed also affects seekers, spinner cooldowns, some bullets and aiming,
-    and how fast launchers, pitchers, and focusers move
+historyBoss
+    legs repeat how you walked, crouched, and jumped, and can be hit
+    sent back along your path by stuns, follows it at 1/3 speed while slowed, and can't drain while stunned
+    if it's sent back 10 seconds, as far as it can go, it turns red, pushes everything nearby away,
+      and runs until it catches up, immune to stuns and slows
+boss: hopperBoss - a hopperBaby that stabs in every direction after a big hop,
+  and tosses out 9 eggs each time it loses 1/4 of its health
+boss: AStarBoss - stays put and launches up to 100 orange bullets that find their way
+  around walls to you, wherever you are, some by the fastest route and some wander,
+  they only give up if they can't reach you or you stay cloaked for 4 seconds
+boss: AStarBoss3 - launches pairs of fast bullets from opposite corners that arrive together,
+  their color shows how far they still have to fly, from violet to red when they reach you,
+  at half health the boss flies to another part of the level
+sneaker and sneakBoss use A* path finding
+snakeBoss and kingSnakeBoss use A* path finding to eat every power up they can reach
+mob: zoomer3 now stops to stab in a few directions when it gets close to you,
+  the old zoomer3 is now the tier 2 zoomer2
+quasarBoss is now an inverted pulsarBoss, its blast hits everywhere except
+  the circle it locks around you, and the circle shrinks as it loses health
+orbitalBoss orbitals spin faster as it loses health, up to 3x
+cleaned up the community and level pool interfaces to match the fake js object style
+moved controls into the settings menu as a pop up window
+pause menu
+    a triangle button spreads your tech over as many columns as fit on screen
+    a recent button sorts your tech by newest first
 
 bug fixes
-  tech: fabrication could make 2 or 3 bots at once on fast monitors
-  the lore boss waves could come early on fast monitors
-  some mobs spawned inside walls on aerie, highrise, and chute
-  tech: optimization - turning eigenstate off and on no longer heals your other state
-  time skips (tech: pair production, Verlet integration, and time bosses)
-    elevators fell and the rest of the level didn't move
-    mobs and bullets drew in the wrong place
+  ending an experiment no longer deletes your saved run
+  game speed no longer drifts on displays like 220 Hz and 280 Hz
+  superfluidity hitting a boss no longer shortens the freeze on nearby mobs
+  causality bots follow the rewind trail after time skips and time dilation
+  bosses that push everything away now also push homing bullets, like ice IX
+  historyBoss no longer starts partly sunk into the ground at the level entrance
+  historyBoss and history effects line up with your path after a level flips upside down
+  zoomers no longer bump into each other or other mobs
+  snakeBoss waits to spawn until you have a gun, so it can't eat your first one
+  walking on a sliding block pushes it back, so you can't surf on it faster and faster
 
 
 
@@ -24,129 +54,11 @@ bug fixes
 
 *********************************************************** TODO *****************************************************
 
-
-
-UI update?
-    training and progression level pool interface is kinda ugly
-    move controls menu into the settings menu
-        click a function pops open a nested object with the keys
-
-add some of the new community maps to the base game
-    and remove some of the lowest ranked community maps
-removing community maps that are bugged or trolling
-    removed
-        yingYang
-        tlinat
-        cantilever
-        dojo
-    low ranked but not broken
-        underpass
-        buttonbutton
-
-
-new map vault -
-  color keys and keyButtons and doors
-  black out zones like HVAC
-  motion lasers
-  keep floor flat or mostly flat so keys can be pushed
-
-
-new level idea: large map sized blocks that can't be destroyed that the player walks on as a part of the level
-  eventually the blocks fall
-    after fall level progresses to a phase 2 to clean up the blocks or leave them
-    should bosses be killed by falling blocks??
-  how to avoid the large block vibrating/dancing on tiny block issue
-
-new map element - dynamically changing body
-    use a body similar to how you did the spinners and the elevators
-        using map is annoying because you have to update the draw
-    must keep the body convex
-        or just use multiple bodies
-    specifics
-        circle shaped vertices that pulse out when the player hits any part of them
-            like the things in a pinball machine that bounce the ball, but for the player only
-
-new level idea:  escort mission
-  player has to stay near something that moves slowly through the level
-    maybe only a zone around the escort is safe
-      safe from?
-        lasers
-        slime
-        radiation
-    use line of site vision?
-    is it going to feel too slow?
-    where to put in level order?
-      random option instead of reactor?
-      normal level?
-      4th hard level?
-        already too many hard options
-          you could put in 2 hard levels in the level list
-    make the style look like substructure, that level looks great
-      use the motion sense lasers
-
-consider using moving ellipsis as a mob effect
-  in to show narrow suck like stentor
-  out to show push?
-
-add alternator-like swing code to other situations
-  every 3 swings make one with a much bigger range?
-    or stab-stab-swing
-  plasma torch tech?
-  stand alone "melee" tech
-  make swing default and stab the upgrade?
-
-add more T5 mob types
-
-make some new mobs
-  stream line new mob creation and balance testing
-  see ideas at bottom of this todo.txt
-
-new version of history boss with legs and it looks in the same direction the player looked in but +180
-  also has a laser sword?
-  also shots bullets?
-
-make one face of a mob take 4x damage
-  color face red
-  how to check for damage hitting face
-    damage has a position for drawing the damage circles
-    check what face is closest to the damage position
-      loop through each vertex and check for distance and find closest 2
-      do something smart with trig
-
-mob non-combat behaviors, like Rain World
-  generic behaviors for different movement types
-    chasing/floating mobs -
-      chase other mobs
-        eat them to get stronger?
-          upgrade into a high rank mob?
-        heal them
-      chase power ups
-        eat them to get stronger?
-    floating stationary mobs - probably best to have the not do anything
-      could drift towards player if player is not too far away
-    hopping mobs - already have some behaviors
-    constraint mobs - already have some behaviors
-  gathering
-    blocks
-      eating blocks to heal?
-    power ups
-      eating power ups and ejecting them on death
-  flocking
-    grouping near mobs
-    keeping distance from mobs
-    sharing velocity with other mobs: boids
-  wander
-    random walk with a bias towards the player
-  play
-  fight other mobs
-
-consider button in pause menu to expand the tech list into a 2-D grid style array (like experiment mode)
-
 do something with lightning bullets
-  improve motion
+    maybe redo the graphics for the bullets
+        I like the animation from adhesion - static electricity skin tech
 tech - shotgun lightning mode
   add to tech shell as well
-  try AI for this?
 
 tech:   - after _____ convert you momentum into ________
   into a explosion (that doesn't include you)
@@ -155,24 +67,6 @@ tech:   - after _____ convert you momentum into ________
     deflection
     rewind
     button, field, tap down x3
-
-tech pilot wave: antigravity - blocks have no gravity for a few seconds after releasing field
-  maybe after 2 seconds the blocks automatically target mobs in line of sight
-  or maybe mobs in the field get the status to pull blocks towards them
-
-new status effect - apply status effect to mobs that makes blocks attracted to them
-  only lasts a few cycles
-  or zero cycles and it doesn't need to be a status
-
-new status effect: weakness, mobs do 75% less damage
-  graphic indication?
-
-plasma tech - Jacob's Ladder - an arc of electricity extends in the direction you are facing and grows longer with time and distance
-  this might be just a visual rework of the phonon wave code
-
-tech: invulnerable, also become intangible to blocks
-  What about blocks you need to stand on?
-  How to disable this effect?
 
 lore chapter 7
   the narrators don't recognize the player
@@ -224,27 +118,6 @@ Simplex Noise Vector Flow Field that interacts with the player
       blocks, power ups
     map elements block wind?
 
-
-
-
-add option in pause menu to map tech,gun,field descriptions onto matter.js 2-D rectangles
-  make a new matter.js engine
-    const enginePause = Engine.create();
-  performance issues?
-    maybe when the number of tech gets high?
-  mouse control?
-    how to drag with mouse and still use INPUT tech
-      maybe mouse2 to drag
-      button to toggle a drag mode
-
-
-web lines - putting down lines that last maybe 10-20 seconds that slow and damage mobs.
-  plasma field tech? maybe when the plasma globe explodes make web lines
-  plasma extruder could make lines when it kills a mob?
-  wormhole tech? when you teleport you leave a web behind?
-  spore tech? when sporangium hatch they shoot out a few web lines that slow nearby mobs?
-  ***most obvious is grappling hook tech: grappling hook leaves behind web lines
-
 ngon means tasty in vietnamese
   make a JUNK tech around this?
 
@@ -262,12 +135,6 @@ mob attack - crash on top of player when above
   mob flies towards player, but aims for a space above the player (if there is no map of body elements int the way)
 mob attack - run towards player when in same vertical row
 
-make more Cordyceps/zombie tech?
-  spawn zombie in other ways?
-  tech that buff zombies?
-    zombies move with you to next zone?
-      this is tricky because zombies hurt you when they touch, so where should they spawn?
-
 Boltzmann brain
   do something with a low probability to occur.
     remove the level and get rid of player legs?
@@ -275,25 +142,6 @@ Boltzmann brain
     chance to spawn something good?
   JUNK tech?
 
-challenges
-  names: Epistemic logic, Temporal logic, relational semantics, Axiomatic systems, Modal realism
-  instant tech that triggers an ephemera that watches for the condition
-  if you ______ for a level
-    don't crouch
-    don't fire
-    don't use field
-    don't get taken damage/get hit
-    keep energy above 90
-  get _______:
-    damage, damage taken, power ups, duplication
-  for the next ___ choices
-    always pick the last choice
-    research once
-    pick only JUNK tech
-  at the end of the next level
-    leave __ mobs alive
-    leave a boss alive
-    leave __ power ups
 
 tech, field? base game? - doing damage heals 1x (less?) of the last damage taken
   so you can't heal if you take damage twice before doing enough damage
@@ -302,44 +150,6 @@ tech, field? base game? - doing damage heals 1x (less?) of the last damage taken
   makes sense as a field tech
     ?plasma torch, pilot wave, molecular assembler
     couple scale with coupling
-
-add sounds?  see ***sound*** section below
-  Web Audio API
-  AI sound generation survey (June 2025)
-    https://elevenlabs.io/sound-effects
-      sound effects, not too expensive?  $11/month?
-      seems able ot generate violent sounds, like shotgun
-      seems to work well, but can't do music
-    https://stableaudio.com/generate
-      makes 3 minute songs, no singing
-      best songs?
-    https://suno.com/
-      3min+ songs with lyrics
-      average songs
-    https://www.udio.com/create
-      advanced features
-      average songs
-
-power up: entanglement - make it spawn from killing a mob that kinda looks like the player?
-
-tech:  - instant tech that gives you 2 tech that each have minor negative effects
-  synergy with removing tech builds
-  minor negative tech
-    lower damage
-    higher damage taken
-    research costs 2x
-    you can't heal
-  positive effects
-    benefit after removing the negative tech
-
-field tech: - use _____ to refresh current choices  (or give +6 choices for the next 3 tech)
-  use
-    10 health
-  which field? (pick one based on the name)
-    pilot wave (choices)
-    wormhole? (alt reality)
-    time dilation (rewind time)
-    or skin tech (or skin tech upgrade)
 
 mob: weeping angle - spawns long lasting bullets, like seekers, but called weepers
   tier 3
@@ -351,45 +161,16 @@ mob: weepers - bullet
     invincible
     frozen/not moving/slow moving?
 
-mob: spiker - moves around, but then stops and makes porcupine spikes for 2 seconds, then moves again.
-  maybe use hopper movement?
-  maybe use slasher laser code
-
-make guns do different things if  tap or hold fire
-  effects have some overlap with crouch
-  guns
-    wave: amplitude difference, single wave/double wave
-    nail gun:  one large bullet, faster
-    laser: wide beam
-    super balls: ball velocity
-    foam: speed, size
-    harpoon: retract early?
-  like incendiary, but only active on tap and release
-    bigger explosions to balance?
-
 tech - benefit if you haven't killed any mobs on this level
-  have to clean up mobs that die on level spawn from falling blocks
+  what about mobs that die on level spawn from falling blocks?
 tech - benefit in the first 20 seconds of the level
 
 tech: conformal - remove the research costs of all tech
   conformal - similar rules for small and big scales  linked to holographic principle
   there's about 15 tech with a research cost
 
-tech: quasar - plasma torch from both ends of wormhole
-  only after wormhole eats a block fire?
-    or just increase plasma length after eating block?
-
 procedural animation
   https://www.youtube.com/watch?v=qlfh_rv6khY
-
-tech: ice-VII - 1.5x duration for ice-IX
-tech:  - freezing grenades/explosions
-tech:  - when you get a bot, get a second bot
-tech:  - after killing a Boss
-  heal to full
-  gain 3x damage for the rest of the level
-
-new level - rework testChamber
 
 Boss (or mob) that quickly moves towards player, but then moves perpendicularly to player, like dodging
   could respond to when player presses fire key or to when it takes damage
@@ -423,30 +204,11 @@ tech: atomic pile - lose 1 health if you are above the maximum energy
   do damage?
   plasma torch tech?
 
-make player mass an adjustable var in the skin
-  does this mess with jump height or air control?
-increase mass and movement speed at the same time
-  increase jump differently because it scales extra with mass
-    m.defaultMass = 4.5
-    m.definePlayerMass()
-  possible player.mass bad interactions
-    grapple
-
-tech - after a power up is duplicated
-  update text to random effect after choosing tech, or after each trigger, or on first display of tech
-  pick 1 effect at random
-    become immune to damage taken for 5 seconds
-    summon JUNK bots for 10 seconds
-    2x current energy
-    gain 1.01x damage permanently
-  cool name:
-
 tech: Energy generation increases with your velocity
   Newtons' 3rd law?
 
 explosions have a chance to spawn spores
   infinite feedback loop with spores that explode?
-
 
 +40% foam size
 +40% foam damage
@@ -454,41 +216,12 @@ explosions have a chance to spawn spores
 When foam is in an explosion it also explodes with size proportional to the size of the foam bubble
 Requires foam, explosion source, not aerogel
 
-new level similar to ash tray maze
-  !!not sure how this works with theme (most levels are locations that have industrial stuff)
-  this might work as another line of sight level?
-    could be fine without line of sight if rooms don't exist until they open up?
-  where to put in game sequence?
-  watch a run through   https://www.youtube.com/watch?v=nudSXUMBEV4
-    close off doors as player gets close
-    open up doors as player gets close
-    holes in the floor
-    slide large walls back to open up levels below
-    show a zone, then close it off, but eventually reveal it later
-    rise up pillars during combat
-    small maze rooms, 1-2 really huge rooms, long corridors, medium combat rooms
-  triggers for changes
-    clearing mobs in a zone
-      or time based if player is too slow
-    player gets close to a zone
-  make map elements shift around as player moves through the game
-    start with map elements filling everywhere and slow open up new zones
-  need a cool way to animate adding and removing map elements
-    maybe for the entire level redraw the map every 15 cycles?
-      simulation.draw.setPaths() //update map graphics
-    slide map around
-    small map squares that each add in sequentially
-
 Cosmological natural selection:  do something with black holes
   spawn black hole mobs
     after bosses die?
     after any mob dies
     at the start of new levels
     make new black hole bullet mobs
-
-write code the checks version and compares it to the version from patch notes
-  and link to main page if they don't match
-  (this is because there are several outdated versions hosted on sites with ads)
 
 super-bot:  fires super balls
 
@@ -526,17 +259,6 @@ Boss that shoots out a ring of bullets, then after a few seconds it gravitates t
 rewindBoss:  after hitting 1/5 damage thresholds the boss rewinds back in time to where it was a few seconds ago
   track it's data like player history
 
-make orbitals increase orbital rotation speed after Orbital boss takes damage
-
-path-finding
-  build a path-finding map on level load
-  how to convert vertices into block grid?
-    check points for map collisions and build grid
-    is there a path-finding algorithm for vertices, instead of block grid
-  use for:
-    mobs,
-    drones?
-    bots that can go far from player and return
 
 training
   replace all mob clear triggers with button triggers?
@@ -559,21 +281,10 @@ training
     pilot wave - toss blocks at mobs
     worm hole - teleport past lasers
 
-electric motors: increases movement speed and jump height, but jumping and moving costs energy
-  overwrite the key event listeners?
-  JUNK tech?
-
-quasarBoss: inverted pulsar boss that hits everything except where its aiming
-  have to be level specific
-
 Plasma Burner: upgrade for plasma torch, basically just a jet engine. does high damage, but short range, mostly for player movement.
   maybe reduce gravity to really low then apply a vector away from mouse direction
 
 
-Pilot wave tech
-  Energy use is increased, but you can now shape blocks using pressure
-  Grouping blocks will merge them into a massive ball
-  Size, density is determined by total mass
 
 tech: Standing Wave: Shockwave. Use FIELD button to shrink your shield and charge up, release to unleash a Shockwave.
 
@@ -581,12 +292,6 @@ tech: quantized shields - harmonic standing wave field can only lose 33 energy p
   draw 1,2,3 levels of the field based on energy?
   the blocked value only scales up to 2x or 4x (33 energy) blocked
   doesn't stack with spherical tech
-
-
-map: observatory
-  button controls rotation of telescope
-  laser beam shoots out of telescope
-  button opens the dome
 
 
 ******************************************************** MOBS ********************************************************
@@ -684,7 +389,7 @@ list of powerful synergies
 
 ******************************************************* PERFORMANCE REFERENCE ******************************************************
 
-measured 2026-10-08 on this computer, headless Chrome 154.0.8037.99, 1280 x 800 canvas, zoom 1600
+measured 2026-10-08 on the old computer (about 7 year old Intel Mac desktop), headless Chrome 154.0.8037.99, 1280 x 800 canvas, zoom 1600
 all times below are approximate microseconds (µs); 1 ms = 1,000 µs; a 60 fps frame has a 16,667 µs budget
 
 quiet initial: 23 map pieces, 3 native blocks, no mobs, power ups, bullets, bots, or extra tech
@@ -742,6 +447,33 @@ visible idle exit vs exit function disabled   ~20 µs (noisy)             ~9 µs
 visible half-charged exit vs disabled         ~15 µs (noisy)             ~10 µs                   ~19 / ~25 µs
 offscreen idle exit vs function disabled      ~7 µs (noise)              ~15 µs (noisy)           ~2.6 / ~2.8 µs
 visible idle exit reflection on vs off        ~7 µs (noise)              ~5 µs (noise)            ~19 / ~25 µs
+
+new computer: MacBook, Apple M6, 24 GB, measured 2026-12-26, headless Chrome 159.0.8154.113, same canvas and zoom
+the first two rows are totals, the rest are added per frame; old numbers are copied from above
+
+thing                                         initial: old   initial: M6    ruins: old        ruins: M6
+empty map, whole frame                        ~41 µs         ~11 µs         ~415 µs           ~84 µs
+empty map, physics update alone               ~13 µs         ~4 µs          ~365 µs           ~67 µs
+30 research power ups                         ~15 µs         ~5 µs          ~25 µs            ~6 µs
+100 research power ups                        ~45 µs         ~15 µs         ~80 µs            ~21 µs
+100 extra loose 30 x 30 blocks                ~35 µs         ~12 µs         ~65 µs            ~16 µs
+300 extra loose 30 x 30 blocks                ~220 µs        ~40 µs         ~255 µs           ~52 µs
+600 extra loose 30 x 30 blocks                ~465 µs        ~88 µs         ~500 µs           ~110 µs
+30 nails in flight                            ~25 µs         ~4 µs          ~30 µs            ~5 µs
+20 drones, no targets or power ups            ~20 µs         ~4 µs          ~30 µs (noisy)    ~5 µs
+10 base missiles in flight, no targets        ~15 µs         ~2.5 µs        ~20 µs (noisy)    ~2.5 µs
+30 unattached foam blobs, radius 10           ~170 µs        ~45 µs         ~490 µs           ~142 µs
+30 fleas, no targets                          ~30 µs         ~7 µs          ~295 µs           ~150 µs
+20 starter mobs, radius 16, active AI         ~45 µs         ~15 µs         ~65 µs            ~17 µs
+line-of-sight setting on                      ~240 µs        ~52 µs         ~5,150 µs         ~425 µs
+
+  M6 numbers use the 2026-12-26 code; the same M6 running the 2026-10-08 code matched within ~10% except on ruins:
+    empty ruins ~72 µs, foam ~118 µs, fleas ~110 µs, line of sight ~1,420 µs (before the sight grid)
+  with the same 2026-10-08 code the M6 is roughly 3x to 6x faster than the old computer in most rows
+  measured with tools/performance.js (npm run performance), rewritten because the old one wasn't saved, so object positions differ; trust the rough scale, not small differences
+  medians of 12 paired rounds of 256 frames, run twice; the CPU was kept busy so it stayed at full clock speed
+  with one frame per screen refresh the M6 slows its clock to save power, and an empty initial frame varied from ~130 to ~360 µs between runs, not ~11 µs (--paced)
+  rows from the table above that are missing here, code alone, and the menu costs were not measured on the M6
 
 how to read these numbers:
   added per frame is the paired difference in the complete production normalLoop(), including live physics and draw calls
@@ -908,6 +640,47 @@ possible names for tech
   kinetic bombardment - maybe blocks?
   Hermitian matrix
 
+
+************************************  level ideas ********************************************************
+
+add some of the new community maps to the base game
+    and remove some of the lowest ranked community maps
+removing community maps that are bugged or trolling
+    removed
+        yingYang
+        tlinat
+        cantilever
+        dojo
+    low ranked but not broken
+        underpass
+        buttonbutton
+
+
+new map vault -
+  color keys and keyButtons and doors
+  black out zones like HVAC
+  motion lasers
+  keep floor flat or mostly flat so keys can be pushed
+
+map: observatory
+  button controls rotation of telescope
+  laser beam shoots out of telescope
+  button opens the dome
+
+new level idea: large map sized blocks that can't be destroyed that the player walks on as a part of the level
+  eventually the blocks fall
+    after fall level progresses to a phase 2 to clean up the blocks or leave them
+    should bosses be killed by falling blocks??
+  how to avoid the large block vibrating/dancing on tiny block issue
+
+new map element - dynamically changing body
+    use a body similar to how you did the spinners and the elevators
+        using map is annoying because you have to update the draw
+    must keep the body convex
+        or just use multiple bodies
+    specifics
+        circle shaped vertices that pulse out when the player hits any part of them
+            like the things in a pinball machine that bounce the ball, but for the player only
 
 ************************************  mob/boss ideas ********************************************************
 

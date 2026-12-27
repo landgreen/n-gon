@@ -1072,9 +1072,9 @@ const powerUps = {
             if (gun.ammo === Infinity) return 0
             const isScarce = tech.isScarcity && gun.ammo === 0 //scarcity
             if (tech.ammoCap) { //cache
-                gun.ammo = Math.ceil(scale * gun.ammoPack * (tech.ammoCap + (isScarce ? 19 : 0)) * couplingExtraAmmo)
+                gun.ammo = Math.ceil(scale * gun.ammoPack * (tech.ammoCap + (isScarce ? 24 : 0)) * couplingExtraAmmo)
             } else {
-                const count = isScarce ? 20 : 1
+                const count = isScarce ? 25 : 1
                 for (let j = 0; j < count; j++) gun.ammo += Math.ceil(scale * (Math.random() + Math.random()) * gun.ammoPack * couplingExtraAmmo)
             }
             if (isScarce) return 85
@@ -1803,8 +1803,7 @@ const powerUps = {
                     for (let i = 0; i < 3; i++)simulation.energyGenGraphic()
                 });
                 if (tech.isBarycenter) {
-                    b.orbitBot(player.position, false);
-                    bullet[bullet.length - 1].endCycle = simulation.cycle + 1440 //extra time to wait for pair production to end
+                    b.constructBot("orbit", player.position, 1440) //extra time to wait for pair production to end
                 }
             } else {
                 m.addEnergy(2 * level.isReducedRegen);
@@ -1888,7 +1887,7 @@ const powerUps = {
     },
     randomPowerUpCounter: 0,
     isFieldSpawned: false, //makes it so a field spawns once but not more times
-    spawnBossPowerUp(x, y) { //boss spawns field and gun tech upgrades
+    spawnBossPowerUp(x, y, isBossDead = true) { //boss spawns field and gun tech upgrades, isBossDead is false for early levels that give this instead of a boss
         if (level.levels[level.onLevel] !== "final") {
             const dropRand = typeof seedRng !== "undefined" ? seedRng.source("drops") : Math.random
             if (!powerUps.isFieldSpawned && (level.levelsCleared >= 1 + powerUps.difficulty.equipmentDelay())) {
@@ -1924,6 +1923,22 @@ const powerUps = {
             if (tech.isResearchReality) powerUps.spawnDelay("research", 6 * repeat, 2, { x: x, y: y })
             if (tech.isBanish) powerUps.spawnDelay("research", (simulation.difficultyOptions.isSecondBoss ? 2 : 4) * repeat, 2, { x: x, y: y })
             if (tech.isCouplingNoHit) powerUps.spawnDelay("coupling", 9 * repeat, 2, { x: x, y: y })
+            if (tech.isBossHeal && isBossDead && m.alive) {
+                tech.healMaxEnergyBonus += 0.05 * repeat
+                m.setMaxEnergy()
+                if (!tech.isEnergyHealth) {
+                    tech.extraMaxHealth += 0.05 * repeat
+                    m.setMaxHealth(true)
+                }
+                const heal = m.maxHealth - m.health
+                if (!tech.isEnergyHealth && heal > 0) {
+                    m.health = m.maxHealth
+                    m.displayHealth()
+                    simulation.dmgNumbers({ x: m.pos.x, y: m.pos.y - 13 }, Math.ceil(100 * heal).toFixed(0), "rgba(0, 238, 187,", 60, true)
+                    simulation.inGameConsole(`<div class="circle-grid heal"></div> <span class='color-var'>m</span>.health <span class='color-symbol'>+=</span> ${heal.toFixed(3)} <em>//renormalization</em>`)
+                }
+                if (!tech.isNoEnergyRegen && m.energy < m.maxEnergy) m.energy = m.maxEnergy
+            }
         }
     },
     chooseRandomPowerUp(x, y) { //100% chance to drop a random power up    //used in spawn.debris

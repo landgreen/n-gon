@@ -748,6 +748,7 @@ const seedRng = {
         const panel = typeof document !== "undefined" ? document.getElementById("seed-inspector") : null;
         if (!panel) return;
         if (typeof levelPoolMenu !== "undefined") levelPoolMenu.close?.();
+        if (typeof controlsMenu !== "undefined") controlsMenu.close();
         const opts = options && typeof options === "object" ? options : null;
         seedRng.inspectorOptions = opts;
         const escape = seedRng.escape;

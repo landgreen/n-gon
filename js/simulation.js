@@ -88,13 +88,11 @@ const simulation = {
             return 0
         }
         simulation.then = now
-        let time = elapsed / simulation.delta
-        const even = time < 0.6 ? Math.round(4 * time) / 4 : Math.round(time)
-        if (elapsed > 100) time = 1 //don't catch up after loading, a menu, or a hidden tab
-        else if (even && Math.abs(time - even) < 0.045) time = even //time stamps are a little off, this keeps 30, 60, 120, and 240 Hz even
+        const time = elapsed > 100 ? 1 : elapsed / simulation.delta //don't catch up after loading, a menu, or a hidden tab
         const debt = simulation.stepDebt + time * simulation.speed * simulation.tempo || 0
         const most = Math.max(1, Math.min(10, Math.floor(simulation.delta / simulation.stepTime))) //a computer that can't keep up slows down, it doesn't freeze
-        const steps = Math.max(0, Math.min(Math.floor(debt), most))
+        //Allow a step up to 0.75 ms early for timestamp jitter. Keep the difference so rounding can't change game speed.
+        const steps = Math.max(0, Math.min(Math.floor(debt + 0.045), most))
         simulation.stepDebt = debt < most + 1 ? debt - steps : 0
         return steps
     },
@@ -927,6 +925,7 @@ const simulation = {
         document.getElementById("experiment-grid").style.display = "none"
         document.getElementById("info").style.display = "none";
         levelPoolMenu.close()
+        controlsMenu.close()
         document.getElementById("experiment-button").style.display = "none";
         document.getElementById("community-button").style.display = "none";
         document.getElementById("start-button").style.display = "none";
@@ -1377,8 +1376,11 @@ const simulation = {
                 collisionMask: holdTarget.collisionMask,
                 isKey: holdTarget.isKey,
                 isImmutable: holdTarget.isImmutable,
+                isBall: holdTarget.isBall,
+                isCompressing: holdTarget.isCompressing,
                 draw: holdTarget.draw
             });
+            if (Number.isFinite(holdTarget.density) && holdTarget.density > 0) Matter.Body.setDensity(body[len], holdTarget.density);
             Matter.Body.setPosition(body[len], m.pos);
             m.isHolding = true
             m.holdingTarget = body[len];

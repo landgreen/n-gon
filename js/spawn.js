@@ -16,12 +16,12 @@ const spawn = {
         "laser", "laser",
         "laserLayer", "laserLayer",
         "sneaker", "launcher", "launcherOne", "exploder", "sucker", "sniper", "spinner", "grower", "beamer", "spawner", "ghoster", "focuser", "slasher4", "hopsploder", "stingWinger", "sneakyStriker", "bigSucker", "quadLaser", "launchPusher", "slasher5", "mortar",
-        "pitcher", "dodger", "slicer", "slicer", "freezer", "freezer", "pitcher3", "pitcher3", "pitcher4", "pitcher4", "pitcher4", "zoomer", "zoomer3", "zoomer3", //newer mobs, higher tiers weighted more
+        "pitcher", "dodger", "slicer", "slicer", "freezer", "freezer", "pitcher3", "pitcher3", "pitcher4", "pitcher4", "pitcher4", "zoomer", "zoomer2", "zoomer3", "zoomer3", //newer mobs, higher tiers weighted more
     ],
     tier: [
         ["starter"], //T0
         ["slasher", "hopper", "flutter", "shooter", "grower", "grenadier", "laser", "beamer", "launcher", "exploder", "pitcher", "zoomer"], //T1
-        ["slasher2", "hopperBaby", "stabber", "springer", "striker", "dodger", "spinner", "sucker", "pulsar", "focuser", "spawner"], //T2
+        ["slasher2", "hopperBaby", "stabber", "springer", "striker", "dodger", "spinner", "sucker", "pulsar", "focuser", "spawner", "zoomer2"], //T2
         ["slasher3", "hopMother", "stinger", "sniper", "sneaker", "slicer", "ghoster", "laserLayer", "launcherOne", "freezer", "pitcher3", "zoomer3"], //T3
         ["slasher4", "hopsploder", "stingWinger", "sneakyStriker", "bigSucker", "quadLaser", "launchPusher", "slasher5", "mortar", "pitcher4",],//T4
         ["spinner5", "focuser5", "pulsar5", "slicer5"], //T5 only spawns as the next TIER mob
@@ -30,8 +30,8 @@ const spawn = {
     bossTier: [
         [],//T0
         ["snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "hydraBoss", "centipedeBoss", "roundwormBoss", "tubeWormBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss", "mirrorBoss"],//T1
-        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2"],//T2
-        ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "metronomeBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3", "stingrayBoss3"],//T3
+        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2", "hopperBoss", "AStarBoss"],//T2
+        ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "metronomeBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3", "stingrayBoss3", "AStarBoss3"],//T3
         ["stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4", "roundwormBoss4", "jellyBoss4", "penroseBoss4", "zoomerBoss4"] //T4
         //finalBoss is T5
     ],
@@ -47,8 +47,8 @@ const spawn = {
         // "timeSkipBoss", "dragonFlyBoss", "beetleBoss", "sneakBoss", "mantisBoss", "laserLayerBoss",
         // "snakeBoss", "conductorBoss", 
         "snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss", "mirrorBoss",
-        "powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2",
-        "powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "metronomeBoss", "stentorBoss3", "stingrayBoss3",
+        "powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2", "hopperBoss", "AStarBoss",
+        "powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "metronomeBoss", "stentorBoss3", "stingrayBoss3", "AStarBoss3",
         // "stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4"
     ],
     mobDmgDoneByTier: [0.35, 0.7, 2.1, 3.8, 4.5, 6.5],
@@ -342,7 +342,10 @@ const spawn = {
         }
         return list[index]
     },
+    laneBosses: ["AStarBoss", "AStarBoss3"], //their many path finding lanes are slow in huge levels
     randomLevelBoss(x, y, options = [], veto = []) { //veto: boss names this level won't spawn, a vetoed boss stays next in line for later levels
+        if (pathFinding.isTooBig({ x, y })) veto = veto.concat(spawn.laneBosses)
+        if (!level.trainingMobTier && level.levelsCleared <= 4 && !b.inventory.length) veto = veto.concat("snakeBoss") //it would eat the level's starting gun, see powerUps.spawnStartingPowerUps()
         const isAllowed = name => !veto.includes(name)
         const allowedBosses = veto.length ? spawn.randomBossList.filter(isAllowed) : spawn.randomBossList
         const randomBossList = allowedBosses.length ? allowedBosses : spawn.randomBossList
@@ -371,10 +374,12 @@ const spawn = {
                         if (spawn.bossTierIndex[t] === spawn.bossTier[t].length) spawn.bossTierIndex[t] = 0
                     }
                 } else {
-                    spawn[options[Math.floor(bossRand() * options.length)]](x, y)
+                    const allowedOptions = options.filter(isAllowed)
+                    const pickFrom = allowedOptions.length ? allowedOptions : options
+                    spawn[pickFrom[Math.floor(bossRand() * pickFrom.length)]](x, y)
                 }
             } else {
-                powerUps.spawnBossPowerUp(x, y)
+                powerUps.spawnBossPowerUp(x, y, false)
             }
         }
     },
@@ -2277,11 +2282,11 @@ const spawn = {
                     const spawnY = where[i].y + row * spacing
                     if (col === gridX - 1) {
                         spawn.softSlicer(spawnX, spawnY, radius, softID);
-                        mob[mob.length - 1].damageReduction = 0.125
+                        mob[mob.length - 1].damageReduction = 0.1471
                         mob[mob.length - 1].accelMag = 0.0013 * spawn.fasterBoss(1.2); //faster mobs only speeds up the head, the body is dragged behind it
                     } else {
                         spawn.softBody(spawnX, spawnY, radius, Math.random());
-                        mob[mob.length - 1].damageReduction = 0.1125
+                        mob[mob.length - 1].damageReduction = 0.1324
                         mob[mob.length - 1].isInvulnerable = false
                         mob[mob.length - 1].onDeath = function () { }
                     }
@@ -2299,10 +2304,11 @@ const spawn = {
         spawn.softBossGrid(x, y, gridX, gridY, 25, flipHead, 3, (col, x, y) => {
             if (col === gridX - 1) {
                 spawn.softStinger(x, y, radius, softID);
+                mob[mob.length - 1].damageReduction = 0.1529
                 mob[mob.length - 1].accelMag = 0.0025 * spawn.fasterBoss(1.2) //faster mobs only speeds up the head, the body is dragged behind it
             } else {
                 spawn.softBody(x, y, radius, softID);
-                mob[mob.length - 1].damageReduction = 0.15
+                mob[mob.length - 1].damageReduction = 0.1765
             }
         })
     },
@@ -4336,7 +4342,7 @@ const spawn = {
             me.foundPlayer();
         }
 
-        me.damageReduction = 0.23
+        me.damageReduction = 0.2556
         mobs.statusInvincible(me, 30 + simulation.difficulty)
 
         me.onHit = function () { //run this function on hitting player
@@ -4459,7 +4465,7 @@ const spawn = {
         me.frictionAir = 0.01;
         me.restitution = 0;
         me.damageReduction /= 1.5;
-        me.collisionFilter.mask &= ~cat.body;
+        me.collisionFilter.mask &= ~(cat.body | cat.mob); //rolls past blocks and other mobs
         me.zoomSpeed = speed;
         me.dir = Math.random() < 0.5 ? 1 : -1;
         me.surfaceOffset = radius * Math.cos(Math.PI / sides);
@@ -4503,7 +4509,7 @@ const spawn = {
                 this.do = this.fall;
                 return;
             }
-            const speedScale = this.isStunned ? 0 : (this.isSlowed ? 0.4 : 1);
+            const speedScale = this.isStunned || this.isStabbing ? 0 : (this.isSlowed ? 0.4 : 1);
             if (speedScale > 0) {
                 const step = this.zoomSpeed * speedScale;
                 this.follower.travel(step);
@@ -4563,14 +4569,84 @@ const spawn = {
         spawn.shield(me, x, y);
         spawn.setupZoomer(me, sides, radius, 6 * spawn.fasterMobs(1.2), "healthBar1");
     },
-    zoomer3(x, y, radius = 32 + Math.ceil(Math.random() * 14)) {
+    zoomer2(x, y, radius = 32 + Math.ceil(Math.random() * 14)) {
         const sides = 8;
         mobs.spawn(x, y, sides, radius, "rgb(215, 45, 70)");
+        let me = mob[mob.length - 1];
+        me.tier = 2;
+        Matter.Body.setDensity(me, 0.0012); //normal is 0.001
+        spawn.shield(me, x, y);
+        spawn.setupZoomer(me, sides, radius, 15.5 * spawn.fasterMobs(1.2), "healthBar2");
+        spawn.setupZoomerJump(me, radius);
+    },
+    zoomer3(x, y, radius = 32 + Math.ceil(Math.random() * 14)) { //a zoomer2 that stops to stab when it gets close to the player
+        const sides = 8;
+        mobs.spawn(x, y, sides, radius, "rgb(130, 20, 85)");
         let me = mob[mob.length - 1];
         me.tier = 3;
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001
         spawn.shield(me, x, y);
         spawn.setupZoomer(me, sides, radius, 15.5 * spawn.fasterMobs(1.2), "healthBar3");
+        spawn.setupZoomerJump(me, radius);
+        const swordRadiusMax = 350;
+        const stabRange = 300; //from its center, so the swords reach past the player
+        const growCycles = 10; //to go out, and to come back in
+        const stabCycles = 30 + 2 * growCycles; //half a second all the way out
+        me.isStabbing = false; //crawl waits while this is true
+        me.stabCycle = 0;
+        me.nextStab = 0;
+        me.swordDamage = 0.03 * me.damageScale();
+        me.spearColor = ["rgba(130, 20, 85, 0.2)", "rgba(130, 20, 85, 0.85)"];
+        me.swordDirection = function (vertex) { //straight out from the center, null if it would go into the surface it's on
+            const sub = Vector.sub(vertex, this.position);
+            return Vector.dot(sub, this.smoothNormal) > -0.2 * radius ? Vector.normalise(sub) : null;
+        };
+        me.canSwordsHit = function () { //would any sword reach the player at full length, without a wall or block in the way
+            return this.vertices.some(vertex => {
+                const direction = this.swordDirection(vertex);
+                if (!direction) return false;
+                const end = Vector.add(vertex, Vector.mult(direction, swordRadiusMax));
+                const who = vertexCollision(this.position, end, [map, body, [playerBody, playerHead]]).who; //from the center, in case the vertex is poking into a wall
+                return who === playerBody || who === playerHead;
+            });
+        };
+        me.stab = function () { //a sword from each vertex that isn't against the surface it's on, out, held, and then back in
+            if (this.isStunned || ++this.stabCycle >= stabCycles) {
+                this.isStabbing = false;
+                return;
+            }
+            Matter.Body.setAngularVelocity(this, 0); //a hit can't swing the swords around
+            this.swordRadius = swordRadiusMax * Math.min(1, this.stabCycle / growCycles, (stabCycles - this.stabCycle) / growCycles);
+            for (const vertex of this.vertices) {
+                const direction = this.swordDirection(vertex);
+                if (direction) this.laserSpear(vertex, Math.atan2(direction.y, direction.x));
+            }
+        };
+        const zoomerCrawl = me.crawl;
+        me.crawl = function () {
+            zoomerCrawl.call(this);
+            if (this.do !== this.crawl) { //the map it was on is gone
+                this.isStabbing = false;
+            } else if (this.isStabbing) {
+                this.stab();
+            } else if (
+                this.nextStab < simulation.cycle &&
+                !((simulation.cycle + this.idlePhase) % 6) && //canSwordsHit is slow, and a wall can block it for a long time
+                !this.isStunned &&
+                !m.isCloak &&
+                this.distanceToPlayer2() < stabRange * stabRange &&
+                this.canSwordsHit()
+            ) {
+                Matter.Body.setVelocity(this, { x: 0, y: 0 }); //stop right here, so the swords go where canSwordsHit looked
+                Matter.Body.setAngularVelocity(this, 0);
+                this.isStabbing = true;
+                this.stabCycle = 0;
+                this.nextStab = simulation.cycle + stabCycles + 120; //rolls for at least 2 seconds between stabs
+            }
+        };
+    },
+    setupZoomerJump(me, radius) { //zoomer2 and zoomer3
+        const color = me.fill;
         me.isCeilingJumpReady = true; //once, below half durability, even from a killing hit, heal to half, jump to another surface, and be immune for half a second
         me.onDamage = function () {
             if (!this.isCeilingJumpReady || !(this.health < 0.5) || !this.alive) return
@@ -4593,6 +4669,7 @@ const spawn = {
             const follower = level.mapEdgeFollower(hit.x + hit.nx, hit.y + hit.ny, this.dir)
             if (!follower.body) return
             this.isCeilingJumpReady = false
+            this.isStabbing = false //zoomer3 pulls its swords in to jump
             this.health = 0.5
             mobs.statusInvincible(this, 30) //immune to harm for half a second after the jump
             const from = { x: this.position.x, y: this.position.y }
@@ -4619,8 +4696,10 @@ const spawn = {
                     ctx.lineTo(to.x, to.y)
                     ctx.lineWidth = 2 * radius * this.count / 10
                     ctx.lineCap = "round"
-                    ctx.strokeStyle = `rgba(215, 45, 70, ${0.6 * this.count / 10})`
+                    ctx.strokeStyle = color
+                    ctx.globalAlpha = 0.6 * this.count / 10
                     ctx.stroke()
+                    ctx.globalAlpha = 1
                     ctx.lineCap = "butt"
                     if (!simulation.paused && --this.count < 1) simulation.removeEphemera(this)
                 },
@@ -4651,7 +4730,7 @@ const spawn = {
             this.hop()
         };
     },
-    hopperBaby(x, y, radius = 20 + Math.ceil(Math.random() * 15)) {
+    hopperBaby(x, y, radius = 20 + Math.ceil(Math.random() * 15), canShield = true) {
         mobs.spawn(x, y, 5, radius, "rgba(0, 220, 198, 1)");
         let me = mob[mob.length - 1];
         me.tier = 2
@@ -4668,7 +4747,7 @@ const spawn = {
         const bigHopDelay = 120 * spawn.fasterMobs(0.5)
         const hopLift = Math.sqrt(spawn.fasterMobs(1.3)) //hops at the player go 1.3x higher with faster mobs, 0.85x without, height goes with the square of the push
         Matter.Body.rotate(me, Math.random() * Math.PI);
-        spawn.shield(me, x, y);
+        if (canShield) spawn.shield(me, x, y);
         me.doHop = function (angle, lift, normalY, bigDelay) { //every 7th hop is a big hop
             this.hopCount++;
             if (this.hopCount > 6) { //big hop
@@ -4702,6 +4781,379 @@ const spawn = {
                     this.randomHopFrequency = Math.max(80, this.randomHopFrequency + (0.5 - Math.random()) * 150);
                     this.doHop(this.idleHopAngle(), 1, 0.1, 120);
                 }
+            }
+        };
+    },
+    AStarBoss(x, y, radius = 75, options = {}) { //stays in place and launches AStars from its vertices, wherever the player is
+        const o = {
+            tier: 2, color: "rgb(255,110,0)", density: 0.003, damageReduction: 0.05,
+            sides: 5,
+            burst: 1, //AStars per launch, 2 come from opposite vertices, so it needs an even number of sides
+            delay: 90, //cycles between launches
+            isMover: false, //at half health it flies to one of the level's other mob locations
+            isColorful: false, //wanders through random colors
+            ...options
+        }
+        mobs.spawn(x, y, o.sides, radius, o.color)
+        const me = mob[mob.length - 1]
+        me.tier = o.tier
+        me.isBoss = true
+        Matter.Body.setDensity(me, o.density) //normal is 0.001
+        me.damageReduction = o.damageReduction
+        me.frictionAir = 0.05
+        me.memory = 420
+        spawn.fixInPlace(me) //after a delay in case the level gets flipped left right
+        me.shots = [] //its AStars that are still alive
+        me.maxShots = 100
+        me.fireDelay = o.delay * spawn.fasterBoss(0.8)
+        me.charge = 0
+        me.nextVertex = 0
+        me.vertexIndex = function (i) { //where the next AStars launch from, in order
+            const len = this.vertices.length
+            return (this.nextVertex + (o.burst === 2 ? Math.floor(i / 2) + (i % 2) * len / 2 : i)) % len
+        }
+        me.nextLane = 0
+        me.shotColor = o.color //what its next AStars look like
+        const hues = [185, 202, 220, 270, 284, 305, 368, 403, 415] //cyan, blue, violet, red, and yellow, about the same change in color to the eye between each one, green is off the ends
+        me.hueAt = (hues.length - 1) * Math.random() //where it is in hues
+        me.hueTo = me.hueAt
+        me.wanderColor = function () {
+            const rate = 0.02 //about 7 seconds to go through every color
+            while (Math.abs(this.hueTo - this.hueAt) < rate) this.hueTo = (hues.length - 1) * Math.random()
+            this.hueAt += rate * Math.sign(this.hueTo - this.hueAt)
+            const i = Math.floor(this.hueAt)
+            this.fill = `hsl(${Math.round(hues[i] + (hues[i + 1] - hues[i]) * (this.hueAt - i)) % 360},100%,42%)`
+        }
+        me.trip = null //where it's flying to, corners and then the spot
+        me.isMoved = !o.isMover
+        if (o.isMover) { //the player can get to the places levels put mobs, and to the entrance and exit when none of those work
+            const { enter, exit } = level
+            const spots = spawn.randomMobPositions.map(({ x, y }) => ({ x, y }))
+            seededShuffle(spots, Math.random)
+            spots.push({ x: enter.x + 50, y: enter.y - 100 }, { x: exit.x + 50, y: exit.y - 100 })
+            me.escapes = spots.filter(where => Vector.magnitude(Vector.sub(where, me.position)) > 1000)
+            me.onLevelFlip = function (axis, offset) {
+                for (const where of this.escapes) where[axis] = -where[axis] + offset
+                if (this.trip) for (const where of this.trip) where[axis] = -where[axis] + offset
+            }
+        }
+        me.onDamage = function () {
+            if (this.isMoved || this.health > 0.5 || !this.alive) return
+            this.isMoved = true
+            this.health = 0.49
+            this.isInvulnerable = true
+            this.damageReduction = 0
+        }
+        me.onDeath = function () {
+            powerUps.spawnBossPowerUp(this.position.x, this.position.y)
+            for (const who of this.shots) if (who.alive) who.death()
+        }
+        me.launch = function () {
+            const open = []
+            for (let i = 0, len = this.vertices.length; i < len; i++) { //skip any that are against a wall
+                const index = this.vertexIndex(i)
+                const out = Vector.normalise(Vector.sub(this.vertices[index], this.position))
+                const where = Vector.add(this.vertices[index], Vector.mult(out, 10))
+                if (!Matter.Query.rayAny(map, this.position, where)) open.push({ index, out, where })
+            }
+            if (!open.length) return
+            const volley = []
+            for (let i = 0; i < o.burst; i++) {
+                const { out, where } = open[i % open.length]
+                spawn.AStar(where.x, where.y, this.tier)
+                const who = mob[mob.length - 1]
+                Matter.Body.setVelocity(who, Vector.mult(out, 20))
+                who.coast = 25 + Math.floor(20 * Math.random())
+                if (o.burst > 1) { //every lane gets some, and they try to arrive together
+                    who.lane = this.nextLane
+                    this.nextLane = (this.nextLane + 1) % pathFinding.lanes
+                    who.volley = volley
+                    volley.push(who)
+                }
+                this.shots.push(who)
+            }
+            this.nextVertex = (open[0].index + 1) % this.vertices.length
+            this.charge = 0
+        }
+        me.pin = function () { //done flying
+            this.trip = null
+            this.isInvulnerable = false
+            this.damageReduction = o.damageReduction
+            this.charge = 0
+        }
+        me.fly = function () {
+            if (!this.trip) {
+                if (!this.constraint) return //not pinned yet, the level could still get flipped
+                this.trip = pathFinding.toPlaces(this.position, this.radius, this.escapes)
+                if (!this.trip) {
+                    this.pin()
+                    return
+                }
+                let distance = 0
+                this.trip.forEach((corner, i) => distance += Vector.magnitude(Vector.sub(corner, i ? this.trip[i - 1] : this.position)))
+                this.tripSpeed = Math.max(13 * spawn.fasterBoss(1.2), distance / 360) //at most about 6 seconds
+                Composite.remove(engine.world, this.constraint)
+                cons.splice(cons.indexOf(this.constraint), 1)
+                this.constraint = null
+                this.pinnedMask = this.collisionFilter.mask
+                this.collisionFilter.mask = 0 //nothing can stop it
+            }
+            const sub = Vector.sub(this.trip[0], this.position)
+            if (Vector.magnitude(sub) > this.tripSpeed) {
+                Matter.Body.setVelocity(this, Vector.mult(Vector.normalise(sub), this.tripSpeed))
+            } else if (this.trip.length > 1) {
+                this.trip.shift()
+            } else {
+                Matter.Body.setPosition(this, this.trip[0])
+                Matter.Body.setVelocity(this, { x: 0, y: 0 })
+                this.collisionFilter.mask = this.pinnedMask
+                spawn.fixInPlace(this, 1, 1, 1)
+                this.pin()
+                return
+            }
+            ctx.beginPath() //show where it's going
+            ctx.moveTo(this.position.x, this.position.y)
+            for (const corner of this.trip) ctx.lineTo(corner.x, corner.y)
+            ctx.lineWidth = 6
+            ctx.strokeStyle = this.fill
+            ctx.globalAlpha = 0.4
+            ctx.stroke()
+            ctx.globalAlpha = 1
+        }
+        me.do = function () {
+            if (this.seePlayer.recall) this[`healthBar${o.tier}`]()
+            this.seePlayerCheck()
+            this.checkStatus()
+            if (o.isColorful) {
+                if (!((simulation.cycle + this.idlePhase) % pathFinding.refresh)) {
+                    const route = pathFinding.toPlayer(this.position, 8)
+                    if (route) this.shotColor = pathFinding.lengthColor(pathFinding.routeLength(this.position, route, player.position))
+                }
+                this.wanderColor()
+            }
+            if (this.isPhaseInvulnerable) {
+                this.fly()
+                this.drawPhaseOutline()
+                Matter.Body.setAngularVelocity(this, 0.05)
+                return
+            }
+            if (this.isStunned) return
+            Matter.Body.setAngularVelocity(this, 0.01)
+            if (this.charge < this.fireDelay) {
+                this.charge++
+            } else if (!m.isCloak && !(simulation.cycle % 6)) {
+                this.shots = this.shots.filter(who => who.alive)
+                if (this.shots.length + o.burst <= this.maxShots && pathFinding.toPlayer(this.position, 8)) this.launch()
+            }
+            //the next AStars grow on their vertices
+            const size = 12 * this.charge / this.fireDelay
+            ctx.beginPath()
+            for (let i = 0; i < o.burst; i++) {
+                const vertex = this.vertices[this.vertexIndex(i)]
+                ctx.moveTo(vertex.x + size, vertex.y)
+                ctx.arc(vertex.x, vertex.y, size, 0, 2 * Math.PI)
+            }
+            ctx.fillStyle = this.shotColor
+            ctx.fill()
+        }
+    },
+    AStarBoss3(x, y) { //launches pairs of faster AStars from opposite vertices that arrive together, and moves once at half health
+        spawn.AStarBoss(x, y, 70, { tier: 3, color: pathFinding.lengthColor(Infinity), isColorful: true, damageReduction: 0.08, sides: 6, burst: 2, delay: 85, isMover: true })
+        mob[mob.length - 1].mobName = "AStarBoss3" //for the death summary, or it would say AStarBoss
+    },
+    hopperBoss(x, y) { //chases the player's path with aimed hops, like a flea bullet, stabs in every direction when it lands a big hop, and tosses out eggs while it's invulnerable, every 1/4 of its health
+        spawn.hopperBaby(x, y, 35, false) //same body, without a shield, but it hops like a flea bullet
+        const me = mob[mob.length - 1];
+        me.mobName = "hopperBoss" //for the death summary, or it would say hopperBaby
+        me.isBoss = true;
+        me.fill = "rgba(0,120,140,0.45)" //see-through, to show the eggs inside
+        Matter.Body.setDensity(me, 0.003); //normal is 0.001, hops are per mass so this doesn't change them
+        me.damageReduction = 0.0422 //effective health of 140
+        me.startingDamageReduction = me.damageReduction
+        me.isInvulnerable = false
+        me.nextHealthThreshold = 0.75
+        me.invulnerableCount = 0
+        const bigHopDelay = 120 * spawn.fasterMobs(0.5)
+        const phaseCycles = 60
+        const phaseEggs = 9
+        me.eggsToThrow = 0
+        me.isBigHop = false //true from the start of a big hop until it lands
+        me.isAirborne = false
+        me.isStabbing = false
+        me.isClimbing = false //true during a hop up to something higher, until the next hop
+        me.lastHop = { x, y } //where the last hop started
+        me.g = 0.002 //same as fleas
+        me.frictionAir = 0 //so hops land where they're aimed
+        me.seePlayerFreq = 20 //hops need to know where the player is now
+        me.memory = 360
+        const freeFriction = me.frictionAir
+        const maxPush = 0.045 * spawn.fasterMobs(1.2) //limits how fast it goes sideways
+        me.stabFriction = 0.5 //slows moving, like the swords are stuck in the walls
+        me.swordRadiusInitial = me.radius / 2;
+        me.swordRadius = me.swordRadiusInitial;
+        me.swordRadiusMax = 467;
+        me.swordHold = 0 //cycles left to stay all the way out
+        me.swordRadiusGrowRateInitial = 1.35 //11 cycles out, a hold, and 11 back
+        me.isRetracting = false
+        me.swordDamage = 0.03 * me.damageScale()
+        me.spearColor = ["rgba(0,130,130,0.2)", "rgba(0,115,115,0.85)"] //dark teal, close to its skin
+        me.onDamage = function () {
+            if (this.health < this.nextHealthThreshold && this.nextHealthThreshold > 0 && this.alive) {
+                this.health = this.nextHealthThreshold - 0.01
+                this.nextHealthThreshold = Math.floor(this.health * 4) / 4
+                this.isInvulnerable = true
+                this.damageReduction = 0
+                this.invulnerableCount = phaseCycles
+                this.eggsToThrow = phaseEggs
+            }
+        };
+        me.onDeath = function () {
+            powerUps.spawnBossPowerUp(this.position.x, this.position.y)
+        };
+        me.eggsLeft = function () { //the ones it's throwing now, and the ones for later phases
+            return this.eggsToThrow + phaseEggs * 4 * this.nextHealthThreshold
+        }
+        me.drawDetails = function () { //the eggs it has left
+            ctx.beginPath()
+            for (let i = 0, len = this.eggsLeft(); i < len; i++) { //packed in a spiral from the middle out, so the outer ones are thrown first
+                const r = 0.125 * this.radius * Math.sqrt(i + 0.5)
+                const angle = this.angle + 2.4 * i //about the golden angle
+                const x = this.position.x + r * Math.cos(angle)
+                const y = this.position.y + r * Math.sin(angle)
+                ctx.moveTo(x + 0.1 * this.radius, y)
+                ctx.arc(x, y, 0.1 * this.radius, 0, 2 * Math.PI)
+            }
+            ctx.fillStyle = "rgb(190,255,240)"
+            ctx.fill()
+        }
+        me.throwEgg = function () { //tossed up and to alternating sides
+            this.eggsToThrow--
+            const side = this.eggsToThrow % 2 ? 1 : -1
+            spawn.hopEgg(this.position.x, this.position.y, this.tier, { x: side * (2 + 12 * Math.random()), y: -4 - 8 * Math.random() })
+        }
+        me.findFloor = function () { //the direction into the floor it's touching, isOnGround also counts walls and ceilings
+            for (const surfaces of [map, body]) {
+                for (const hit of Matter.Query.collides(this, surfaces)) {
+                    const sign = hit.bodyA === this ? -1 : 1
+                    if (sign * hit.normal.y > 0.5) return { x: sign * hit.normal.x, y: sign * hit.normal.y }
+                }
+            }
+            return null
+        }
+        me.checkLanding = function () {
+            const floor = this.findFloor()
+            if (!floor) {
+                this.isAirborne = true
+            } else if (this.isAirborne) {
+                this.isBigHop = false
+                this.cd = 0 //hop again right after the stab, a big hop's long cooldown only stops it from hopping off walls and ceilings
+                this.isClimbing = false
+                this.isStabbing = true
+                this.floor = floor
+                Matter.Body.setVelocity(this, { x: 0, y: 0 }) //lands hard, without sliding
+                this.frictionAir = this.stabFriction
+                this.swordRadius = this.swordRadiusInitial
+                this.swordHold = 30 //half a second
+                this.isRetracting = false
+            }
+        }
+        me.stickToFloor = function () { //slam the closest side flat onto the floor, and hold it there
+            const side = 2 * Math.PI / this.vertices.length
+            let turn = Math.atan2(this.floor.y, this.floor.x) - this.angle
+            turn -= side * Math.round(turn / side)
+            Matter.Body.setAngle(this, this.angle + Math.max(-0.2, Math.min(0.2, turn))) //at most 4 cycles, turning toward a flat side never pushes it into the floor
+            Matter.Body.setAngularVelocity(this, 0)
+            this.force.x += this.mass * this.g * this.floor.x //turn gravity to point into the floor, so it doesn't slide down slopes
+            this.force.y += this.mass * this.g * (this.floor.y - 1)
+        }
+        me.stab = function () { //a sword from every vertex and the middle of every face, out, held, and then back in
+            if (this.isStunned) {
+                this.isStabbing = false
+                this.frictionAir = freeFriction
+                return
+            }
+            this.stickToFloor()
+            const sides = this.vertices.length
+            for (let i = 0; i < sides; i++) {
+                const vertex = this.vertices[i]
+                const next = this.vertices[(i + 1) % sides]
+                this.laserSpear(vertex, this.angle + (2 * i + 1) * Math.PI / sides)
+                this.laserSpear({ x: 0.5 * (vertex.x + next.x), y: 0.5 * (vertex.y + next.y) }, this.angle + (2 * i + 2) * Math.PI / sides)
+            }
+            if (this.swordRadius > this.swordRadiusMax && !this.isRetracting) { //all the way out
+                if (this.swordHold-- > 0) return
+                this.isRetracting = true
+            }
+            if (this.isRetracting) this.swordRadius /= this.swordRadiusGrowRateInitial //not swordRadiusGrowRate, laserSpear reverses that after a hit, which would skip the hold
+            else this.swordRadius *= this.swordRadiusGrowRateInitial
+            if (this.swordRadius < this.swordRadiusInitial) {
+                this.isStabbing = false
+                this.frictionAir = freeFriction
+            }
+        }
+        me.startHop = function (pushX, up) { //pushes are per mass, like b.flea()
+            this.isBigHop = this.hopCount > 5 //every 7th hop
+            this.hopCount = this.isBigHop ? 0 : this.hopCount + 1
+            if (this.isBigHop) up = Math.max(up, 0.075)
+            this.cd = simulation.cycle + (this.isBigHop ? bigHopDelay : this.delay)
+            this.isAirborne = false
+            this.isClimbing = false
+            this.lastHop.x = this.position.x
+            this.lastHop.y = this.position.y
+            Matter.Body.setVelocity(this, { x: 0, y: 0 }) //so it can hop off walls, and out of a fall
+            this.force.x = pushX * this.mass
+            this.force.y = -up * this.mass
+            return up
+        }
+        me.hopToPlayer = function () { //aimed to come down where it last saw the player
+            const dx = this.seePlayer.position.x - this.position.x
+            const rise = this.position.y - this.seePlayer.position.y //negative when the player is lower
+            const isFar = dx * dx + rise * rise > 500 * 500
+            const isStuck = Math.abs(dx) > 100 && Vector.magnitudeSquared(Vector.sub(this.position, this.lastHop)) < 40 * 40
+            let up = isFar ? 0.05 + 0.02 * Math.random() : 0.02 + 0.01 * Math.random()
+            if (isStuck) up = 0.08 + 0.04 * Math.random() //over whatever is in the way
+            if (rise > 0) up = Math.max(up, 0.085 * Math.sqrt(this.g * (rise + 80))) //80 higher, to clear the edge of a ledge
+            up = this.startHop(0, Math.min(0.16, up))
+            let cycles = (up + Math.sqrt(Math.max(0, up * up - 0.0072 * this.g * rise))) / this.g //in the air until it comes down to the player's height
+            if (rise > 60) {
+                this.isClimbing = true
+                cycles *= 0.5 //get out from under a ledge on the way up, it slows down once it's near
+            }
+            this.force.x = Math.max(-maxPush, Math.min(maxPush, 0.0036 * dx / cycles)) * this.mass
+        }
+        me.move = function () {
+            this.gravity()
+            if (this.isClimbing) { //drift toward the player, so it can get over a wall it hopped up beside
+                const speed = Math.max(-12, Math.min(12, 0.05 * (this.seePlayer.position.x - this.position.x)))
+                const cap = 0.75 * this.g
+                this.force.x += Math.max(-cap, Math.min(cap, 0.0036 * (speed - this.velocity.x))) * this.mass
+            }
+            if (this.isStabbing) return //the swords hold it in place
+            if (this.seePlayer.recall) {
+                if (this.cd < simulation.cycle && this.isOnGround()) this.hopToPlayer()
+            } else {
+                this.checkHopTargets(60)
+                if (this.randomHopCD < simulation.cycle && this.isOnGround()) {
+                    this.randomHopCD = simulation.cycle + 80 + Math.floor(160 * Math.random())
+                    this.startHop(0.03 * Math.cos(this.idleHopAngle()), 0.03 + 0.03 * Math.random())
+                }
+            }
+        }
+        me.do = function () {
+            if (this.isBigHop) this.checkLanding() //before move, so it can't hop on the cycle it lands
+            if (this.seePlayer.recall) this.healthBar2()
+            this.seePlayerByHistory(60) //follows the player's path around corners
+            this.checkStatus()
+            this.move()
+            if (this.isStabbing) this.stab()
+            if (this.isPhaseInvulnerable) {
+                this.invulnerableCount--
+                if (this.eggsToThrow && this.eggsToThrow > phaseEggs * this.invulnerableCount / phaseCycles) this.throwEgg() //one at a time, spread evenly over the phase
+                if (this.invulnerableCount < 0) {
+                    this.isInvulnerable = false
+                    this.damageReduction = this.startingDamageReduction
+                }
+                this.drawPhaseOutline()
             }
         };
     },
@@ -4746,7 +5198,7 @@ const spawn = {
             this.hop(() => this.dropEgg(), () => { if (Math.random() < 0.2) this.dropEgg() })
         };
     },
-    hopEgg(x, y, tier) {
+    hopEgg(x, y, tier, velocity = null) { //with a velocity it's thrown, and sticks to the map where it lands
         mobs.spawn(x, y, 10, 9 + Math.floor(3 * Math.random()), "rgba(50, 150, 150,0.3)"); //"rgb(100,170,150)" //"rgb(61, 125, 121)"
         let me = mob[mob.length - 1];
         me.tier = tier
@@ -4769,8 +5221,22 @@ const spawn = {
         me.countDown = Math.ceil(4 * Math.random())
         me.hatchTimer = (440 + Math.floor(120 * Math.random())) * spawn.fasterMobs(0.5)
         me.isInvulnerable = true //not actually invulnerable, just prevents block + ice-9 interaction
+        if (velocity) {
+            me.isThrown = true
+            me.g = 0.0015
+            me.frictionAir = 0.03 //falls at up to 14 per cycle, slow enough to not pass through thin platforms
+            me.collisionFilter.mask |= cat.map
+            Matter.Body.setVelocity(me, velocity)
+        }
         me.do = function () {
             this.checkStatus();
+            if (this.isThrown) {
+                this.gravity()
+                if (Matter.Query.collides(this, map).length) {
+                    this.isThrown = false
+                    this.frictionAir = 1
+                }
+            }
             this.hatchTimer--
             if (this.hatchTimer < 1) {
                 spawn.hopBullet(this.position.x, this.position.y, this.tier)
@@ -6908,7 +7374,7 @@ const spawn = {
         me.isBoss = true;
         me.damageReduction = 0.38  // me.damageReductionGoal
         me.delayLimit = 60 + Math.floor(30 * Math.random());
-        me.followDelay = 600 - Math.floor(90 * Math.random())
+        me.followDelay = 390 - Math.floor(90 * Math.random()) //well short of the end of m.history, so it doesn't start out about to run
         me.stroke = "transparent";
         me.collisionFilter.mask = cat.bullet | cat.body
         me.memory = Infinity
@@ -6929,82 +7395,290 @@ const spawn = {
             })
         };
         me.warpIntensity = 0
+        me.pose = { hip: {}, knee: {}, foot: {} }
+        //Only the legs need a private history. Follow the real path even if the boss spawned mid-level.
+        const poses = new Array(600)
+        const standing = { isShip: m.isShipMode, onGround: true, flipLegs: 1, legPhase: 0, stepSize: 0, legSlope: 0, legGap: 0, legEdgeShift: 0, legStrideScale: 1, legTuck: 0 }
+        const spawnCycle = simulation.cycle
+        const spawnPlayerCycle = m.cycle
+        let firstSlot = m.history[0]
+        let settling = false
+        let entrance = null
+        function recordPose() {
+            //resetHistory replaces every slot at level start and after a rewind.
+            if (firstSlot !== m.history[0]) {
+                firstSlot = m.history[0]
+                poses.fill(undefined)
+                standing.isShip = m.isShipMode
+                entrance = null
+                settling = simulation.cycle === spawnCycle //level.start resets history just after spawning the boss
+            }
+            const index = simulation.cycle % 600
+            if (settling) {
+                const age = m.cycle - spawnPlayerCycle
+                if (age > 120) {
+                    settling = false
+                } else if (age > 20 && m.onGround && !m.crouch && Math.abs(m.yOff - m.yOffGoal) < 0.5 && m.mapDepth() < 1) {
+                    entrance = m.history[index] //use this standing position only for times before the level began
+                    settling = false
+                }
+            }
+            const pose = poses[index] ??= {}
+            pose.cycle = simulation.cycle
+            pose.isShip = m.isShipMode
+            pose.onGround = m.onGround
+            pose.flipLegs = m.flipLegs
+            pose.legPhase = m.legPhase
+            pose.stepSize = m.stepSize
+            pose.legSlope = m.legSlope
+            pose.legGap = m.legGap
+            pose.legEdgeShift = m.legEdgeShift
+            pose.legStrideScale = m.legStrideScale
+            pose.legTuck = m.legTuck
+        }
+        function poseAt(cycle) {
+            const pose = poses[cycle % 600]
+            return pose?.cycle === cycle ? pose : standing
+        }
+        me.onLevelFlip = function (axis) {
+            if (axis !== "y") return
+            function mirrorLegs(pose) {
+                pose.flipLegs *= -1
+                pose.legSlope *= -1
+                pose.legEdgeShift *= -1
+            }
+            for (const pose of poses) if (pose) mirrorLegs(pose)
+            if (this.pose.scale) { //drawn once before the next replay step
+                mirrorLegs(this.pose)
+                this.legFacing *= -1
+                this.pose.standAngle = m.wrapAngle(Math.PI - this.pose.standAngle)
+                this.updateHitbox()
+            }
+        }
+        me.drawLeg = function (cycleOffset, offset) {
+            const { hip, knee, foot, legSlope, flipLegs, onGround } = this.pose
+            m.calcLeg(cycleOffset, offset, this.pose)
+            ctx.beginPath()
+            ctx.moveTo(hip.x, hip.y)
+            ctx.lineTo(knee.x, knee.y)
+            ctx.lineTo(foot.x, foot.y)
+            //toes lie along a slope, and droop in the air
+            const angle = onGround ? Math.atan(legSlope * flipLegs) : 0
+            const toeX = onGround ? 14 : 12, toeY = onGround ? 5 : 8
+            const cos = Math.cos(angle), sin = Math.sin(angle)
+            ctx.moveTo(foot.x - toeX * cos - toeY * sin, foot.y - toeX * sin + toeY * cos)
+            ctx.lineTo(foot.x, foot.y)
+            ctx.lineTo(foot.x + toeX * cos - toeY * sin, foot.y + toeX * sin + toeY * cos)
+            //joints
+            ctx.moveTo(hip.x + 9, hip.y)
+            ctx.arc(hip.x, hip.y, 9, 0, 2 * Math.PI)
+            ctx.moveTo(knee.x + 5, knee.y)
+            ctx.arc(knee.x, knee.y, 5, 0, 2 * Math.PI)
+            ctx.moveTo(foot.x + 4, foot.y + 1)
+            ctx.arc(foot.x, foot.y + 1, 4, 0, 2 * Math.PI)
+            ctx.stroke()
+        }
+        me.legFacing = 1 //1 or -1, the side the eye looks toward
+        me.drawLegs = function (stroke) {
+            const side = (m.pos.x - this.position.x) * Math.cos(this.pose.standAngle) + (m.pos.y - this.position.y) * Math.sin(this.pose.standAngle)
+            if (Math.abs(side) > 10) this.legFacing = Math.sign(side) //no flickering when the player is straight above or below
+            if (this.pose.flipLegs !== this.legFacing) { //the player faced the other way here, mirror the step so the feet still land where theirs did
+                this.pose.flipLegs = this.legFacing
+                this.pose.legPhase = Math.PI - this.pose.legPhase
+            }
+            ctx.save()
+            ctx.translate(this.position.x, this.position.y)
+            ctx.rotate(this.pose.standAngle)
+            ctx.scale(this.pose.flipLegs * this.pose.scale, this.pose.scale)
+            ctx.strokeStyle = stroke
+            ctx.lineWidth = 3
+            ctx.globalAlpha = 0.6 //the far leg
+            this.drawLeg(Math.PI, -3)
+            ctx.globalAlpha = 1
+            this.drawLeg(0, 0)
+            ctx.restore()
+        }
+        me.eye = function () { //looks at the player
+            return Vector.add(this.position, Vector.mult(Vector.normalise(Vector.sub(m.pos, this.position)), this.radius / 2))
+        }
+        me.drawBody = function () { //the head, eye, and legs, the hitbox is a simpler shape around them
+            let fill = this.fill, stroke = this.stroke
+            if (this.do === this.awake) { //status effects change its color, instead of outlining the hitbox
+                if (simulation.cycle < this.statusImmuneUntilCycle) {
+                    fill = "rgba(255,255,255,0.4)"
+                    stroke = "rgba(255,255,255,0.9)"
+                } else if (this.isRunning) { //at double speed, immune to stuns and slows
+                    fill = "rgba(255,0,40,0.25)"
+                    stroke = "rgba(255,0,40,0.8)"
+                } else if (this.isSlowed) {
+                    fill = "rgba(80,60,255,0.2)"
+                    stroke = "rgba(80,60,255,0.65)"
+                }
+            }
+            ctx.beginPath()
+            ctx.arc(this.position.x, this.position.y, this.radius, 0, 2 * Math.PI)
+            ctx.fillStyle = fill
+            ctx.fill()
+            ctx.lineWidth = 2
+            ctx.strokeStyle = stroke
+            ctx.stroke()
+            const eye = this.eye()
+            const x = eye.x - this.position.x, y = eye.y - this.position.y //half the head's radius long
+            ctx.beginPath()
+            ctx.arc(eye.x, eye.y, this.radius * 2 / 15, 0, 2 * Math.PI)
+            ctx.moveTo(this.position.x + 4 / 3 * x, this.position.y + 4 / 3 * y)
+            ctx.lineTo(this.position.x + 2 * x, this.position.y + 2 * y)
+            ctx.stroke()
+            if (this.pose.scale && !this.pose.isShip) this.drawLegs(stroke) //no pose until it first follows the player
+            ctx.lineWidth = 2 //mobs.draw() sets it once for every mob
+        }
+        me.passesSlowBlocks = true //the legs don't kick loose blocks around, thrown blocks still hit
+        me.hitboxHeight = 0 //from the center of the head to the bottom of the hitbox
+        me.hitboxScale = 0
+        me.updateHitbox = function () { //about the player's hitbox, shorter when they were crouched
+            const { yOff, scale, isShip } = this.pose
+            const standAngle = isShip ? 0 : this.pose.standAngle
+            this.radius = radius * scale //the head is as small or big as the player was
+            const height = isShip ? this.radius : Math.max(this.radius, (yOff + m.height - 4) * scale) //a little above the ground
+            if (Math.abs(height - this.hitboxHeight) > 2 * scale || scale !== this.hitboxScale) {
+                this.hitboxHeight = height
+                this.hitboxScale = scale
+                const points = []
+                for (let i = 0; i < 9; i++) points.push({ x: -this.radius * Math.cos(Math.PI * i / 8), y: -this.radius * Math.sin(Math.PI * i / 8) }) //top of the head, left to right
+                points.push({ x: 25 * scale, y: height }, { x: -25 * scale, y: height })
+                const center = Matter.Vertices.centre(points)
+                const mass = this.mass
+                Matter.Body.setAngle(this, 0) //setVertices() doesn't rotate
+                Matter.Body.setVertices(this, points)
+                Matter.Vertices.translate(this.vertices, center) //setVertices() centers the shape, this keeps this.position at the center of the head
+                Matter.Bounds.update(this.bounds, this.vertices, this.velocity)
+                Matter.Body.setMass(this, mass) //mass changes how much damage it takes
+                Matter.Body.setInertia(this, Infinity) //only turns with the pose
+            }
+            if (this.angle !== standAngle) Matter.Body.setAngle(this, standAngle)
+        }
+        me.isRunning = false
+        me.burst = function () { //shoves everything nearby as it starts to run
+            const range = 2 * this.laserRange
+            this.pushAway(0.1, 0.05, range)
+            const { x, y } = this.position
+            const duration = 24
+            let count = 0
+            simulation.ephemera.push({
+                do() { //red rings spreading out to the edge of the push
+                    if (!m.isTimeDilated) count++
+                    if (count > duration) {
+                        simulation.removeEphemera(this)
+                        return
+                    }
+                    const fade = 1 - count / duration
+                    ctx.beginPath()
+                    ctx.arc(x, y, range * (1 - fade * fade), 0, 2 * Math.PI)
+                    ctx.fillStyle = `rgba(255,0,40,${0.2 * fade})`
+                    ctx.fill()
+                    ctx.strokeStyle = `rgba(255,0,40,${0.3 * fade})`
+                    ctx.lineWidth = 40 * fade + 2
+                    ctx.stroke()
+                    ctx.strokeStyle = `rgba(255,0,40,${0.9 * fade})`
+                    ctx.lineWidth = 10 * fade + 1
+                    ctx.stroke()
+                }
+            })
+        }
+        me.updateFollowDelay = function () { //how many cycles behind the player it is, stuns send it back, slows make it fall behind, otherwise it catches up
+            const limit = 598 //the end of m.history
+            if (!this.isRunning && (this.isStunned || this.isSlowed) && this.followDelay > limit - 3) { //no history left, so as a last resort it runs all the way back to the player
+                this.isRunning = true
+                this.burst()
+            }
+            if (this.isRunning) { //double speed
+                this.followDelay--
+                if (this.followDelay <= this.delayLimit) this.isRunning = false
+            } else if (this.isStunned) { //above 1 it goes backwards along the player's path
+                this.followDelay += 3 * Math.min(1, Math.max(0, limit - this.followDelay) / 120) //weaker near the limit
+            } else if (this.isSlowed) { //follows the player's path at 1/3 speed
+                this.followDelay += 2 / 3
+            } else if (this.followDelay > this.delayLimit) {
+                this.followDelay -= 0.15 * spawn.fasterBoss(1.2)
+            }
+            this.followDelay = Math.min(this.followDelay, limit)
+        }
         me.awake = function () {
+            recordPose()
             if (this.seePlayer.recall) this.healthBar3()
             this.checkStatus();
-            //health bar needs to be here because the position is being set
-            // const h = this.radius * 0.3;
-            // const w = this.radius * 2;
-            // const x = this.position.x - w / 2;
-            // const y = this.position.y - w * 0.7;
-            // ctx.fillStyle = "rgba(100, 100, 100, 0.3)";
-            // ctx.fillRect(x, y, w, h);
-            // ctx.fillStyle = "rgba(150,0,255,0.7)";
-            // ctx.fillRect(x, y, w * this.health, h);
-
-            //draw eye
-            const unit = Vector.normalise(Vector.sub(m.pos, this.position))
-            const eye = Vector.add(Vector.mult(unit, 15), this.position)
-            ctx.beginPath();
-            ctx.arc(eye.x, eye.y, 4, 0, 2 * Math.PI);
-            ctx.moveTo(this.position.x + 20 * unit.x, this.position.y + 20 * unit.y);
-            ctx.lineTo(this.position.x + 30 * unit.x, this.position.y + 30 * unit.y);
-            ctx.strokeStyle = this.stroke;
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
+            if (this.isRunning) this.isStunned = this.isSlowed = false //immune
+            const eye = this.eye()
             ctx.setLineDash([125 * Math.random(), 125 * Math.random()]); //the dashed effect is not set back to normal, because it looks neat for how the player is drawn
             // ctx.lineDashOffset = 6*(simulation.cycle % 215);
             if (this.distanceToPlayer() < this.laserRange) {
-                if (m.immuneCycle < m.cycle) {
-                    if (m.energy > 0.002) {
-                        m.energy -= 0.004
-                    } else {
-                        m.takeDamage(0.0004 * this.damageScale())
+                if (!this.isStunned) {
+                    if (m.immuneCycle < m.cycle) {
+                        if (m.energy > 0.002) {
+                            m.energy -= 0.004
+                        } else {
+                            m.takeDamage(0.0004 * this.damageScale())
+                        }
                     }
+                    this.warpIntensity += 0.0004
+                    simulation.nextStep(() => {
+                        if (!simulation.paused && m.alive) {
+                            ctx.transform(1, this.warpIntensity * (Math.random() - 0.5), this.warpIntensity * (Math.random() - 0.5), 1, 0, 0); //ctx.transform(Horizontal scaling. A value of 1 results in no scaling,  Vertical skewing,   Horizontal skewing,   Vertical scaling. A value of 1 results in no scaling,   Horizontal translation (moving),   Vertical translation (moving)) //https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setTransform
+                            // ctx.transform(1 - scale * (Math.random() - 0.5), skew * (Math.random() - 0.5), skew * (Math.random() - 0.5), 1 - scale * (Math.random() - 0.5), translation * (Math.random() - 0.5), translation * (Math.random() - 0.5)); //ctx.transform(Horizontal scaling. A value of 1 results in no scaling,  Vertical skewing,   Horizontal skewing,   Vertical scaling. A value of 1 results in no scaling,   Horizontal translation (moving),   Vertical translation (moving)) //https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setTransform
+                        }
+                    })
+                    ctx.beginPath();
+                    ctx.moveTo(eye.x, eye.y);
+                    ctx.lineTo(m.pos.x, m.pos.y);
+                    ctx.lineTo(m.pos.x + (Math.random() - 0.5) * 3000, m.pos.y + (Math.random() - 0.5) * 3000);
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = "rgb(150,0,255)";
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(m.pos.x, m.pos.y, 40, 0, 2 * Math.PI);
+                    ctx.fillStyle = "rgba(150,0,255,0.1)";
+                    ctx.fill();
                 }
-                this.warpIntensity += 0.0004
-                simulation.nextStep(() => {
-                    if (!simulation.paused && m.alive) {
-                        ctx.transform(1, this.warpIntensity * (Math.random() - 0.5), this.warpIntensity * (Math.random() - 0.5), 1, 0, 0); //ctx.transform(Horizontal scaling. A value of 1 results in no scaling,  Vertical skewing,   Horizontal skewing,   Vertical scaling. A value of 1 results in no scaling,   Horizontal translation (moving),   Vertical translation (moving)) //https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setTransform
-                        // ctx.transform(1 - scale * (Math.random() - 0.5), skew * (Math.random() - 0.5), skew * (Math.random() - 0.5), 1 - scale * (Math.random() - 0.5), translation * (Math.random() - 0.5), translation * (Math.random() - 0.5)); //ctx.transform(Horizontal scaling. A value of 1 results in no scaling,  Vertical skewing,   Horizontal skewing,   Vertical scaling. A value of 1 results in no scaling,   Horizontal translation (moving),   Vertical translation (moving)) //https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setTransform
-                    }
-                })
-                ctx.beginPath();
-                ctx.moveTo(eye.x, eye.y);
-                ctx.lineTo(m.pos.x, m.pos.y);
-                ctx.lineTo(m.pos.x + (Math.random() - 0.5) * 3000, m.pos.y + (Math.random() - 0.5) * 3000);
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = "rgb(150,0,255)";
-                ctx.stroke();
-                ctx.beginPath();
-                ctx.arc(m.pos.x, m.pos.y, 40, 0, 2 * Math.PI);
-                ctx.fillStyle = "rgba(150,0,255,0.1)";
-                ctx.fill();
             } else {
                 this.warpIntensity = 0;
             }
 
-            //several ellipses spinning about the same axis
-            const rotation = simulation.cycle * 0.015
-            const phase = simulation.cycle * 0.021
-            ctx.lineWidth = 1;
-            ctx.fillStyle = "rgba(150,0,255,0.05)"
-            ctx.strokeStyle = "#70f"
-            for (let i = 0, len = 6; i < len; i++) {
-                ctx.beginPath();
-                ctx.ellipse(this.position.x, this.position.y, this.laserRange * Math.abs(Math.sin(phase + i / len * Math.PI)), this.laserRange, rotation, 0, 2 * Math.PI);
-                ctx.fill();
-                ctx.stroke();
+            //several ellipses spinning about the same axis, showing its range
+            if (!this.isStunned) {
+                const rotation = simulation.cycle * 0.015
+                const phase = simulation.cycle * 0.021
+                ctx.lineWidth = 1;
+                ctx.fillStyle = "rgba(150,0,255,0.05)"
+                ctx.strokeStyle = "#70f"
+                for (let i = 0, len = 6; i < len; i++) {
+                    ctx.beginPath();
+                    ctx.ellipse(this.position.x, this.position.y, this.laserRange * Math.abs(Math.sin(phase + i / len * Math.PI)), this.laserRange, rotation, 0, 2 * Math.PI);
+                    ctx.fill();
+                    ctx.stroke();
+                }
             }
 
-            if (!this.isStunned && !this.isSlowed) {
-                if (this.followDelay > this.delayLimit) this.followDelay -= 0.15 * spawn.fasterBoss(1.2); //how fast it catches up to you
-                let history = m.history[(simulation.cycle - Math.floor(this.followDelay)) % 600]
-                Matter.Body.setPosition(this, m.historyPos(history)) //bullets move with player
-            }
+            this.updateFollowDelay()
+            const delay = Math.floor(this.followDelay)
+            const cycle = simulation.cycle - delay
+            const history = entrance && cycle < spawnCycle ? entrance : m.history[cycle % 600]
+            const older = entrance && cycle - 1 < spawnCycle ? entrance : m.history[(cycle - 1) % 600]
+            const legs = poseAt(cycle)
+            const olderLegs = poseAt(cycle - 1)
+            const position = m.historyPos(history)
+            const move = Vector.sub(m.historyPos(older), position)
+            const between = Vector.magnitudeSquared(move) < 10000 ? this.followDelay - delay : 0 //blends 2 cycles of history so slow motion is smooth, but not across a teleport
+            Matter.Body.setPosition(this, Vector.add(position, Vector.mult(move, between))) //bullets move with player
+            if (this.isStunned || this.isSlowed || this.isRunning) Matter.Body.setVelocity(this, { x: 0, y: 0 }) //stuns make mobs fall
+            Object.assign(this.pose, legs) //drawing changes the pose, keep the recording intact
+            this.pose.scale = history.scale
+            this.pose.standAngle = history.standAngle
+            this.pose.yOff = history.yOff + between * (older.yOff - history.yOff)
+            if (legs !== standing && olderLegs !== standing && olderLegs.flipLegs === legs.flipLegs) this.pose.legPhase += between * (olderLegs.legPhase - legs.legPhase)
+            this.updateHitbox()
         }
         me.do = function () {
+            recordPose()
             if (!this.isWaking && (this.seePlayer.recall || (!(simulation.cycle % this.seePlayerFreq) && this.distanceToPlayer2() < this.seeAtDistance2 && !m.isCloak))) {
                 this.isWaking = true
                 spawn.afterDelay(120, () => { //wake up 2 seconds after noticing the player
@@ -8002,7 +8676,7 @@ const spawn = {
             if (this.seePlayer.recall) this.healthBar2()
         };
     },
-    snakeSetup(me, o) { //shared by snakeBoss and kingSnakeBoss: blinks toward power ups or the player, eats blocks and power ups to heal and grow its tail
+    snakeSetup(me, o) { //shared by snakeBoss and kingSnakeBoss: blinks around walls to every power up, then toward the player, eats blocks and power ups to heal and grow its tail
         me.stroke = "transparent";
         me.isUnblockable = true;
         me.isBoss = true;
@@ -8070,9 +8744,9 @@ const spawn = {
                 },
             })
         }
-        me.move = function (target = this.seePlayer.position) { //blink toward the target, eat nearby blocks
+        me.move = function (target = this.seePlayer.position, farthest = Infinity) { //blink toward the target, eat nearby blocks
             this.force = { x: 0, y: 0 }
-            Matter.Body.translate(this, Vector.mult(Vector.normalise(Vector.sub(target, this.position)), this.JumpDistance));
+            Matter.Body.translate(this, Vector.mult(Vector.normalise(Vector.sub(target, this.position)), Math.min(farthest, this.JumpDistance)));
             Matter.Body.setVelocity(this, { x: 0, y: 0 });
             Matter.Body.setAngularVelocity(this, 0)
             //track previous locations for the tail
@@ -8123,20 +8797,30 @@ const spawn = {
             if (this.nextBlinkCycle < simulation.cycle) { //teleport towards the player
                 this.nextBlinkCycle = simulation.cycle + this.delay;
                 if (this.isSlowed || this.isStunned) this.nextBlinkCycle += this.delay
-                //look for close power ups in line of sight
-                let close = { dist: Infinity, target: null, index: null }
-                for (let i = 0; i < powerUp.length; i++) {
-                    if (!Matter.Query.rayAny(map, this.position, powerUp[i].position)) {
+                const path = pathFinding.toPowerUp(this.position, this.goalRadius) || pathFinding.toPowerUp(this.position, o.blueRadius) //squeeze through a tight gap if it's the only way
+                let close = { dist: Infinity, target: null }
+                if (path) {
+                    close = { dist: Vector.magnitude(Vector.sub(this.position, path.who.position)), target: path.who }
+                } else { //look for close power ups in line of sight
+                    for (let i = 0; i < powerUp.length; i++) {
                         const dist = Vector.magnitude(Vector.sub(this.position, powerUp[i].position))
-                        if (dist < close.dist) close = { dist: dist, target: powerUp[i], index: i }
+                        if (dist < Math.min(3000, close.dist) && !Matter.Query.rayAny(map, this.position, powerUp[i].position)) close = { dist: dist, target: powerUp[i] }
                     }
                 }
-                if (close.dist < 3000) { //chase power ups if they are near
-                    this.move(close.target.position)
-                    if (close.dist < this.JumpDistance + 2 * this.radius) { //eat it
+                if (close.target) { //chase power ups
+                    const isTurning = path && path.route.length > 0
+                    if (isTurning) {
+                        const sub = Vector.sub(path.route[0], this.position)
+                        const dist = Vector.magnitude(sub)
+                        pathFinding.easeOffWalls(this.position, sub)
+                        this.move(Vector.add(this.position, sub), dist) //stop at the corner
+                    } else {
+                        this.move(close.target.position)
+                    }
+                    if (close.dist < this.JumpDistance + 2 * this.radius && !(isTurning && Matter.Query.rayAny(map, this.position, close.target.position))) { //eat it
                         this.powerUpNames.push(close.target.name) //save name to return power ups after this mob dies
                         Matter.Composite.remove(engine.world, close.target);
-                        powerUp.splice(close.index, 1);
+                        powerUp.splice(powerUp.indexOf(close.target), 1);
                         this.health = o.isFullHealOnEat ? 1 : Math.min(1, this.health + 0.25)
                         if (this.history.length < 200) for (let i = 0; i < 4; i++) this.history.unshift(this.history[0]) //add more segments to tail
                         //draw pickup for a single cycle
@@ -8343,8 +9027,8 @@ const spawn = {
             }
         };
     },
-    quasarBoss(x, y, radius = 50, isNonCollide = false) {
-        mobs.spawn(x, y, 3, radius, "#a0f");
+    quasarBoss(x, y, radius = 50, isNonCollide = false) { //the opposite of pulsarBoss, its blast hits the whole level except a circle around where the player was when it locked on
+        mobs.spawn(x, y, 3, radius, "#f60");
         let me = mob[mob.length - 1];
         me.tier = 4
         if (isNonCollide) me.collisionFilter.mask = cat.bullet | cat.player
@@ -8356,11 +9040,17 @@ const spawn = {
         me.radius *= 1.5
         me.vertices[1].x = me.position.x + Math.cos(me.angle) * me.radius; //make one end of the triangle longer
         me.vertices[1].y = me.position.y + Math.sin(me.angle) * me.radius;
-        me.fireCycle = 0
-        me.fireTarget = { x: 0, y: 0 }
-        me.pulseRadius = 290
-        me.fireDelay = 110 * spawn.fasterBoss(0.5) //the blast goes off sooner after it locks on, aiming isn't changed
+        me.isAwake = false
         me.isFiring = false
+        me.fireCycle = 0
+        me.fireDelay = 144 * spawn.fasterBoss(0.5) //3 seconds from locking on to the blast, 1.8 with faster mobs, aiming isn't changed
+        me.cooldown = 240 //cycles after a blast before it can start to lock on again
+        me.flashCount = 0
+        me.safeSpot = { x: 0, y: 0 }
+        me.safeRadius = 580
+        me.onLevelFlip = function (axis, offset) { //a shield or immunity can prevent the flip's stun from canceling the blast
+            this.safeSpot[axis] = -this.safeSpot[axis] + offset
+        }
         Matter.Body.setDensity(me, 0.03); //extra dense //normal is 0.001 //makes effective life much larger
 
         me.damageReduction = 0.3
@@ -8371,12 +9061,6 @@ const spawn = {
         me.onDeath = function () {
             powerUps.spawnBossPowerUp(this.position.x, this.position.y)
         };
-        // me.teleportLocations = []
-        // requestAnimationFrame(() => {
-        //     for (let i = 0; i < mob.length; i++) {
-        //         me.teleportLocations.push(mob[i].position)
-        //     }
-        // });
         me.onDamage = function () {
             if (this.health < this.nextHealthThreshold && this.alive) {
                 this.health = this.nextHealthThreshold - 0.01
@@ -8385,125 +9069,91 @@ const spawn = {
             }
         };
         me.onHit = function () { };
-        me.do = function () {
-            if (player.speed > 5) this.do = this.fire //don't attack until player moves
+        me.drawBlast = function (alpha) { //the whole level but the circle
+            const size = 30000 //past the edges of any level
+            ctx.beginPath();
+            ctx.rect(this.safeSpot.x - size, this.safeSpot.y - size, 2 * size, 2 * size);
+            ctx.arc(this.safeSpot.x, this.safeSpot.y, this.safeRadius, 0, 2 * Math.PI, true); //the other way around, to leave a hole
+            ctx.fillStyle = `rgba(255,90,0,${alpha})`;
+            ctx.fill();
         }
-        me.fire = function () {
-            let unit
-            if (this.seePlayer.recall) this.healthBar4()
-            this.checkStatus();
-            if (this.isStunned) {
-                this.isFiring = false
-            } else {
-                if (this.isFiring) {
-                    if (this.fireCycle > this.fireDelay) { //fire
-                        this.isFiring = false
-                        this.fireCycle = 0
-                        this.torque += (0.00008 + 0.00007 * Math.random()) * this.inertia * (Math.round(Math.random()) * 2 - 1) //randomly spin around after firing
-                        //is player in beam path
-                        if (Matter.Query.rayAny([player], this.fireTarget, this.position)) {
-                            unit = Vector.mult(Vector.normalise(Vector.sub(this.vertices[1], this.position)), this.distanceToPlayer() - 100)
-                            this.fireTarget = Vector.add(this.vertices[1], unit)
-                        }
-
-                        const dmgScale = this.damageScale()
-                        simulation.ephemera.push({
-                            count: 360,
-                            position: this.fireTarget,
-                            level: level.levelsCleared,
-                            radius: this.pulseRadius,
-                            do() {
-                                this.count--
-                                if (this.count < 180) this.radius *= 0.983
-                                if (this.count < 0 || this.level !== level.levelsCleared) simulation.removeEphemera(this);
-
-                                //hitting player
-                                if (Vector.magnitude(Vector.sub(player.position, this.position)) < this.radius && m.immuneCycle < m.cycle) {
-                                    m.immuneCycle = m.cycle + m.collisionImmuneCycles + 30; //player is immune to damage
-                                    m.takeDamage(0.045 * dmgScale);
-                                }
-
-                                //vibrate
-                                const unit = Vector.rotate({ x: 1, y: 0 }, Math.random() * 6.28)
-                                this.position = Vector.add(this.position, Vector.mult(unit, 10))
-
-                                //draw
-                                ctx.beginPath();
-                                ctx.arc(this.position.x, this.position.y, this.radius, 0, 2 * Math.PI); //* this.fireCycle / this.fireDelay
-                                ctx.fillStyle = `rgba(120,0,255,${0.5 + 0.2 * Math.random()})`;
-                                ctx.fill();
-                            },
-                        })
-
-                        //damage player if in range
-                        if (Vector.magnitude(Vector.sub(player.position, this.fireTarget)) < this.pulseRadius && m.immuneCycle < m.cycle) {
-                            m.immuneCycle = m.cycle + m.collisionImmuneCycles; //player is immune to damage
-                            m.takeDamage(0.045 * this.damageScale());
-                        }
-                        // simulation.drawList.push({
-                        //     x: this.fireTarget.x,
-                        //     y: this.fireTarget.y,
-                        //     radius: this.pulseRadius,
-                        //     color: "rgba(120,0,255,0.6)",
-                        //     time: simulation.drawTime
-                        // });
-                        ctx.beginPath();
-                        ctx.moveTo(this.vertices[1].x, this.vertices[1].y)
-                        ctx.lineTo(this.fireTarget.x, this.fireTarget.y)
-                        ctx.lineWidth = 20;
-                        ctx.strokeStyle = "rgba(120,0,255,0.3)";
-                        ctx.stroke();
-                        ctx.lineWidth = 5;
-                        ctx.strokeStyle = "rgba(120,0,255,1)";
-                        ctx.stroke();
-                    } else { //delay before firing
-                        this.fireCycle++
-                        //draw explosion outline
-                        ctx.beginPath();
-                        ctx.arc(this.fireTarget.x, this.fireTarget.y, this.fireCycle / this.fireDelay * this.pulseRadius, 0, 2 * Math.PI); //* this.fireCycle / this.fireDelay
-                        ctx.fillStyle = "rgba(120,0,255,0.09)";
-                        ctx.fill();
-                        //draw path from mob to explosion
-                        ctx.setLineDash([40 * Math.random(), 200 * Math.random()]);
-                        ctx.lineWidth = 2;
-                        ctx.strokeStyle = "rgba(120,0,255,0.4)";
-
-                        ctx.beginPath();
-                        ctx.arc(this.fireTarget.x, this.fireTarget.y, this.pulseRadius, 0, 2 * Math.PI); //* this.fireCycle / this.fireDelay
-                        // ctx.strokeStyle = "rgba(255,0,100,1)";
-                        // ctx.lineWidth = 1
-                        ctx.stroke();
-
-                        ctx.beginPath();
-                        ctx.moveTo(this.vertices[1].x, this.vertices[1].y)
-                        ctx.lineTo(this.fireTarget.x, this.fireTarget.y)
-                        ctx.stroke();
-                        ctx.setLineDash([]);
-                    }
-                } else { //aim at player
-                    this.fireCycle++
-                    //if cloaked, aim at player's history from 3 seconds ago
-                    const whereIsPlayer = m.isCloak ? m.history[(simulation.cycle - 180) % 600].position : m.pos
-                    this.fireDir = Vector.normalise(Vector.sub(whereIsPlayer, this.position)); //set direction to turn to fire
-                    //rotate towards fireAngle
-                    const angle = this.angle + Math.PI / 2;
-                    const c = Math.cos(angle) * this.fireDir.x + Math.sin(angle) * this.fireDir.y;
-                    const threshold = 0.04;
-                    if (c > threshold) {
-                        this.torque += 0.0000015 * this.inertia;
-                    } else if (c < -threshold) {
-                        this.torque -= 0.0000015 * this.inertia;
-                    } else if (this.fireCycle > 45) { //fire
-                        unit = Vector.mult(Vector.normalise(Vector.sub(this.vertices[1], this.position)), this.distanceToPlayer() - 100)
-                        this.fireTarget = Vector.add(this.vertices[1], unit)
-                        if (Vector.magnitude(Vector.sub(whereIsPlayer, this.fireTarget)) < 1000) { //if's possible for this to be facing 180 degrees away from the player, this makes sure that doesn't occur
-                            Matter.Body.setAngularVelocity(this, 0)
-                            this.fireLockCount = 0
-                            this.isFiring = true
-                            this.fireCycle = 0
-                        }
-                    }
+        me.drawCountdown = function () {
+            const { x, y } = this.safeSpot
+            this.drawBlast(0.15)
+            ctx.beginPath();
+            ctx.arc(x, y, this.safeRadius, 0, 2 * Math.PI);
+            ctx.fillStyle = "rgba(255,255,255,0.3)";
+            ctx.fill();
+            //shrinks onto the safe circle, the blast goes off when they match
+            ctx.strokeStyle = "rgba(255,90,0,0.8)";
+            ctx.setLineDash([40 * Math.random(), 200 * Math.random()]);
+            ctx.beginPath();
+            ctx.arc(x, y, this.safeRadius * (3 - 2 * this.fireCycle / this.fireDelay), 0, 2 * Math.PI);
+            ctx.lineWidth = 8;
+            ctx.stroke();
+            //dotted lines from the tip that just touch the sides of the safe circle
+            const tip = this.vertices[1]
+            const distance = Vector.magnitude(Vector.sub(tip, this.safeSpot))
+            if (distance > this.safeRadius) { //a tip inside the circle has no tangents
+                const toTip = Math.atan2(tip.y - y, tip.x - x)
+                const spread = Math.acos(this.safeRadius / distance)
+                ctx.beginPath();
+                for (const angle of [toTip + spread, toTip - spread]) {
+                    ctx.moveTo(tip.x, tip.y)
+                    ctx.lineTo(x + this.safeRadius * Math.cos(angle), y + this.safeRadius * Math.sin(angle))
                 }
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+        }
+        me.aim = function () {
+            this.fireCycle++
+            if (m.isCloak) return
+            //rotate towards the player
+            const direction = Vector.normalise(Vector.sub(player.position, this.position))
+            const facing = { x: Math.cos(this.angle), y: Math.sin(this.angle) }
+            const turn = Vector.cross(facing, direction)
+            if (Math.abs(turn) > 0.04 || Vector.dot(facing, direction) < 0) {
+                this.torque += (turn < 0 ? -1 : 1) * 0.0000015 * this.inertia;
+            } else if (this.fireCycle > 45) { //lock on
+                Matter.Body.setAngularVelocity(this, 0)
+                this.isFiring = true
+                this.fireCycle = 0
+                this.safeSpot = { x: player.position.x, y: player.position.y }
+                this.safeRadius = 580 * (0.6 + 0.4 * this.health) //smaller as it loses health
+            }
+        }
+        me.fireBlast = function () {
+            this.isFiring = false
+            this.fireCycle = -this.cooldown
+            this.flashCount = 15
+            if (Vector.magnitude(Vector.sub(player.position, this.safeSpot)) > this.safeRadius && m.immuneCycle < m.cycle) {
+                m.immuneCycle = m.cycle + m.collisionImmuneCycles; //player is immune to damage
+                m.takeDamage(0.0675 * this.damageScale());
+            }
+        }
+        me.do = function () {
+            this.alwaysSeePlayer()
+            this.healthBar4()
+            this.checkStatus();
+            if (player.speed > 5) this.isAwake = true //don't attack until player moves
+            if (this.isStunned || !this.isAwake) {
+                this.fireCycle = this.isFiring ? -this.cooldown : Math.min(this.fireCycle, 0) //a stun doesn't skip the cooldown
+                this.isFiring = false
+                this.flashCount = 0
+            } else if (this.flashCount > 0) { //the blast fades
+                this.drawBlast(0.03 * this.flashCount)
+                this.flashCount--
+            } else if (this.isFiring) {
+                this.fireCycle++
+                if (this.fireCycle > this.fireDelay) {
+                    this.fireBlast()
+                } else {
+                    this.drawCountdown()
+                }
+            } else {
+                this.aim()
             }
         };
     },
@@ -11916,9 +12566,9 @@ const spawn = {
                 this.isStunned = false;
             }
             this.gravity();
-            this.seePlayerByHistory(55);
+            this.seePlayerByPath(55);
             this.checkStatus();
-            if (this.alpha > 0.8) this.attraction();
+            if (this.alpha > 0.8) this.pathAttraction();
             //draw
             if (this.seePlayer.recall) {
                 if (this.alpha < 1) this.alpha += 0.005 + 0.003 / simulation.CDScale;
@@ -11964,9 +12614,9 @@ const spawn = {
         me.do = function () {
             this.sneakRecover()
             this.gravity();
-            this.seePlayerByHistory(25);
+            this.seePlayerByPath(25);
             this.checkStatus();
-            this.attraction();
+            this.pathAttraction();
             //draw
             this.sneakDraw(() => { if (this.seePlayer.recall) this.healthBar3() })
         };
@@ -13919,7 +14569,7 @@ const spawn = {
         me.tier = 3
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.0045); //normal is 0.001 //makes effective life much larger
-        me.damageReduction = 0.39
+        me.damageReduction = 0.325
         me.stroke = color.map;
         me.fill = color.map;
         me.cycle = 0
@@ -13989,7 +14639,7 @@ const spawn = {
         spawn.spawnOrbitals(me, radius + 50 + 100 * Math.random())
 
         Matter.Body.setDensity(me, 0.0025); //extra dense //normal is 0.001 //makes effective life much larger
-        me.damageReduction = 0.07
+        me.damageReduction = 0.0778
         me.startingDamageReduction = me.damageReduction
         me.isInvulnerable = false
         me.onDeath = function () {
@@ -14055,7 +14705,7 @@ const spawn = {
             isPushedWhole: true,
         })
         me.isBoss = true;
-        me.damageReduction = 0.08
+        me.damageReduction = 0.0941
         me.memory = 60 //1 to 2 seconds after it can't see the player's trail
         me.accelMag = 0.0007 * spawn.fasterBoss(1.2) //top speed is a little slower than the player runs
         me.turnRate = 0.01
@@ -14218,6 +14868,59 @@ const spawn = {
             if (this.timeLeft < 90) this.fill = `rgba(255,0,255,${0.3 + 0.7 * Math.min(90, this.timeLeft) / 90})`
             this.alwaysSeePlayer()
             this.attraction();
+            this.timeLimit();
+        };
+    },
+    AStar(x, y, tier = 2, radius = 8, sides = 6) { //a seeker that flies around walls and never runs out of time, unless it can't find the player for 4 seconds, from tier 3 it's 1.5x faster and its color shows how far it still has to fly
+        const isTier3 = tier > 2
+        mobs.spawn(x, y, sides, radius, "rgba(255,110,0,1)");
+        let me = mob[mob.length - 1];
+        me.tier = tier
+        me.stroke = "transparent";
+        me.onHit = function () {
+            this.explode(this.mass * 20);
+        };
+        Matter.Body.setDensity(me, 0.000015); //normal is 0.001
+        me.health = 0.05 //dies to almost anything
+        const speed = spawn.fasterBoss(1.2) * (isTier3 ? 1.5 : 1)
+        me.frictionAir = 0.025 * speed
+        const topAccel = 20 * me.frictionAir / simulation.delta ** 2 //a top speed of 20, so it can't pass through thin platforms
+        me.accelMag = Math.min(topAccel, 0.000425 * simulation.accelScale * speed ** 2) //2.5x the push and air friction of a seeker, the same top speed with tighter turns
+        me.friction = 0 //slides off corners instead of getting stuck on them
+        me.frictionStatic = 0
+        me.restitution = 0.5;
+        me.leaveBody = false;
+        me.isDropPowerUp = false;
+        me.isBadTarget = true;
+        me.isMobBullet = true;
+        me.collisionFilter.category = cat.mobBullet;
+        me.collisionFilter.mask = cat.player | cat.map | cat.body | cat.bullet | cat.mobBullet; //bounces off other AStars so they don't clump, other mob bullets don't have mobBullet in their mask
+        me.timeLeft = 240
+        me.seePlayer.yes = true //so it doesn't wake nearby mobs
+        me.locatePlayer()
+        me.lane = Math.floor(Math.random() * pathFinding.lanes) //some take the fastest way, some wander
+        me.route = pathFinding.toPlayer(me.position, radius) //the fastest way until it starts looking, so a launch doesn't need every lane at once
+        me.coast = 0 //cycles before it starts steering, set after launching it
+        me.volley = null //AStars launched together, the ones with less far to go slow down so they all arrive at about the same time
+        me.pathLength = pathFinding.routeLength(me.position, me.route, me.playerTarget())
+        if (isTier3) me.fill = pathFinding.lengthColor(me.pathLength)
+        const accelMag = me.accelMag
+        me.pace = function () {
+            let longest = this.pathLength
+            for (const who of this.volley) if (who.alive && who.route) longest = Math.max(longest, who.pathLength)
+            this.accelMag = longest ? accelMag * Math.max(0.5, this.pathLength / longest) : accelMag
+        }
+        me.do = function () {
+            this.findRoute()
+            if (isTier3 && this.route && !((simulation.cycle + this.idlePhase) % 12)) {
+                this.pathLength = pathFinding.routeLength(this.position, this.route, this.routeEnd())
+                if (this.volley) this.pace()
+            }
+            if (this.route && !m.isCloak) this.timeLeft = 240
+            const alpha = 0.3 + 0.7 * Math.min(90, this.timeLeft) / 90
+            this.fill = isTier3 ? pathFinding.lengthColor(this.pathLength, alpha) : `rgba(255,110,0,${alpha})`
+            if (this.coast > 0) this.coast--
+            else this.pathAttraction()
             this.timeLimit();
         };
     },
@@ -15311,6 +16014,7 @@ const spawn = {
         me.isBadTarget = true;
         me.isUnstable = true; //dies when blocked
         me.isOrbital = true;
+        me.extraOrbitCycles = 0
         speed *= spawn.fasterBoss(1.2) //faster mobs: every orbital spins 1.1x faster, 0.9x without
         // me.isShielded = true
         me.collisionFilter.category = cat.mobBullet;
@@ -15322,7 +16026,8 @@ const spawn = {
                 return
             }
             //set orbit
-            const time = simulation.cycle * speed + phase
+            this.extraOrbitCycles = who.extraOrbitCycles || 0 //a host can spin its orbitals faster, passed on to orbitals of orbitals
+            const time = (simulation.cycle + this.extraOrbitCycles) * speed + phase
             const orbit = {
                 x: Math.cos(time),
                 y: Math.sin(time)
@@ -15380,7 +16085,9 @@ const spawn = {
         me.onDeath = function () {
             powerUps.spawnBossPowerUp(this.position.x, this.position.y)
         };
+        me.extraOrbitCycles = 0 //added to the orbit time of every orbital, so they speed up without jumping
         me.do = function () {
+            this.extraOrbitCycles += 2 * Math.max(0, 1 - this.health) //orbitals spin 2x faster at half health, up to 3x near death
             if (this.seePlayer.recall) this.healthBar1()
             this.seePlayerByHistory();
             this.checkStatus();
@@ -16044,7 +16751,7 @@ const spawnNonMobHelpers = new Set([ //geometry, constraint, scaling, and intern
     "tier5Mob", "usesFullMobPool", "levelMobPool", "groupTier", "setSpawnList", "isPacifistStarters", "randomizeSpawnList",
     "afterDelay", "springLegs", "fixInPlace", "removeBlock", "iceZone", "spawnChance", "allowedPickList", "nextAllowedBoss",
     "higherTierMobPick", "winRun", "blockBossSetup", "connectSoftGrid", "softBossGrid", "softSegmentAwareness", "wormSetup",
-    "softSegmentDeath", "setupZoomer", "spiderLegSync", "tendrilSetup", "hydraSetup", "snakeSetup", "zoomerBossSetup",
+    "softSegmentDeath", "setupZoomer", "setupZoomerJump", "spiderLegSync", "tendrilSetup", "hydraSetup", "snakeSetup", "zoomerBossSetup",
     "rigidShell", "stingrayBossSetup", "mirrorBossSetup", "zoomBulletTier", "shieldCycleSetup", "constrainAllMobCombos", "constrain2AdjacentMobs",
     "constraintPB", "constraintBB", "wireHead", "wireKnee", "wireKneeLeft", "wireFoot", "wireFootLeft", "boost", "blockDoor",
     "debris", "bodyRect", "bodyVertex", "mapRect", "mapVertex", "bodyRectCornerVector", "bodyRectCorner", "mapRectNow",

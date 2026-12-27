@@ -156,29 +156,38 @@ td {
 
 /* lines never wrap, a menu too narrow for them scrolls sideways */
 .control-drawer,
-.pause-details.pause-control-drawer {
+#pause-control-table {
     overflow-x: auto;
     white-space: nowrap;
 }
 
-.pause-details.pause-control-drawer {
-    overflow-y: hidden;
+#controls-menu {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    min-width: min(42ch, calc(100vw - 24px)); /* fits the longer hint while a key is picked, so the menu doesn't change size */
+    max-height: calc(100vh - 36px);
+    box-sizing: border-box;
+    padding: 0 12px 10px;
+    border: 1px solid var(--le-ink);
+    background-color: var(--card-color);
 }
 
 /* styled this way the scrollbar always shows when there's more to see, macOS hides the standard one until you scroll */
 .control-drawer::-webkit-scrollbar,
-.pause-control-drawer::-webkit-scrollbar {
+#pause-control-table::-webkit-scrollbar {
     width: 8px;
     height: 8px;
 }
 
 .control-drawer::-webkit-scrollbar-thumb,
-.pause-control-drawer::-webkit-scrollbar-thumb {
+#pause-control-table::-webkit-scrollbar-thumb {
     background-color: var(--le-on);
 }
 
-.control-drawer .le-code,
-.pause-control-drawer .le-code {
+.control-drawer .le-code {
     width: max-content;
     min-width: 100%;
 }
@@ -225,7 +234,7 @@ wide enough for the longest name, fullscreen:, next to a one letter key */
 }
 
 #control-testing[style*="hidden"],
-#pause-control-testing[style*="hidden"] {
+#pause-control-table #pause-control-testing[style*="hidden"] {
     display: none;
 }
 
@@ -663,6 +672,45 @@ summary {
     flex: 0 0 auto;
     padding: 4px 3px;
     font-size: 0.56em;
+}
+
+/* the same triangle and font size as the details menus on the left side */
+#pause-grid-right #pause-tech-columns {
+    padding: 0 2px 0 5px;
+    font-size: 0.75em;
+    line-height: 1;
+}
+
+#pause-tech-columns > span {
+    display: list-item;
+    list-style: inside disclosure-closed;
+    font-size: 1.2em; /* like summary */
+}
+
+#pause-tech-columns[aria-expanded="true"] > span {
+    list-style-type: disclosure-open;
+}
+
+/* one column of tech by default, the triangle button wraps it into more columns under a wider search bar, sized in build.layoutPauseTech() */
+.pause-tech-list {
+    display: contents;
+}
+
+#pause-grid-right.is-columns {
+    grid-template-columns: auto;
+}
+
+.is-columns > .pause-tech-list {
+    display: flex;
+    flex-flow: column wrap;
+    align-content: flex-start;
+}
+
+.is-columns > .pause-tech-list > * {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: var(--pause-column-width);
+    margin-right: -1px;
 }
 
 #pause-sort-input {
@@ -1147,6 +1195,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
         font-size: 0.68em;
     }
 
+    #pause-grid-right #pause-tech-columns {
+        font-size: 0.68em;
+    }
+
     .research-cancel {
         font-size: 0.9em;
     }
@@ -1186,6 +1238,10 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     .choose-grid-module,
     .pause-grid-module {
         line-height: 139%;
+        font-size: 0.58em;
+    }
+
+    #pause-grid-right #pause-tech-columns {
         font-size: 0.58em;
     }
 
@@ -1598,6 +1654,13 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
     font-style: italic;
 }
 
+/* the whole line toggles, see clickBoolRow() */
+.le-prop:has(> .le-code-bool) {
+    cursor: pointer;
+    user-select: none;
+}
+
+.le-prop:has(> .le-code-bool):hover,
 .le-code-bool:hover,
 .le-code-opt:hover,
 .le-code-call:hover {
@@ -1854,8 +1917,7 @@ body:not(.sideways-descriptions) .experiment-grid-module[id^="tech-"] {
         line-height: 1.4;
     }
 
-    #info .control-drawer {
-        padding: 6px 10px 8px;
+    #controls-menu {
         font-size: 14px;
         line-height: 1.55;
     }
@@ -3409,7 +3471,7 @@ button [data-help] {
     padding: 0 12px 12px;
     border: 1px solid var(--le-ink);
     border-radius: 0;
-    background-color: var(--le-paper);
+    background-color: var(--card-color);
     color: #000;
     font-family: var(--font-mono);
     font-size: 14px;
@@ -3439,7 +3501,7 @@ button [data-help] {
 }
 
 .level-code-menu .le-comment {
-    color: var(--le-label);
+    color: var(--le-code-comment);
     font-style: italic;
     font-size: 0.92em;
 }
@@ -3457,16 +3519,9 @@ button [data-help] {
     position: sticky;
     top: 0;
     z-index: 1;
-    margin: 0 -12px 12px;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--le-rule);
-    background-color: var(--le-paper);
-}
-
-.level-menu-title > .color-var {
-    color: var(--le-ink);
-    font-size: 1.15em;
-    font-weight: 700;
+    margin: 0 -12px 4px;
+    padding: 8px 12px 6px;
+    background-color: var(--card-color);
 }
 
 .level-menu-bar {
@@ -3485,10 +3540,6 @@ button [data-help] {
     margin-left: auto;
 }
 
-.level-menu-site {
-    margin-left: 2ch;
-}
-
 .level-menu-site-link {
     color: var(--le-link);
 }
@@ -3503,9 +3554,9 @@ button [data-help] {
     justify-content: center;
     align-self: stretch;
     width: 40px;
-    margin: -10px -12px -10px 0;
+    min-height: 36px;
+    margin: -8px -12px -6px 0;
     padding: 0;
-    border-left: 1px solid var(--le-rule);
     border-radius: 0;
     color: var(--le-label);
     font-family: var(--font-ui);
@@ -3518,24 +3569,21 @@ button [data-help] {
     color: var(--le-ink);
 }
 
+/* indented like the seed forecast, names 2ch and what's in them 4ch */
 .training-picker-title,
 .level-pool-header {
-    margin: 18px 0 6px;
+    margin: 6px 0 3px;
+    padding-left: 2ch;
 }
 
-.level-menu-header + .training-picker-title,
-.level-menu-header + .level-pool-header {
-    margin-top: 12px;
-}
-
-.training-picker-title .color-var,
-.level-pool-header .color-var {
-    color: var(--le-ink);
-    font-weight: 600;
+.level-menu-end {
+    margin-top: 2px;
+    padding-left: 2ch;
 }
 
 .training-picker-levels,
 .level-pool-zone {
+    margin-left: 4ch;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
@@ -3808,36 +3856,52 @@ the gaps show the border color through, so the lines are only between options an
     color: var(--le-code-comment);
 }
 
-.pause-details.pause-control-drawer {
-    font-size: 0.95em;
+/* controls() opens into an object inside the pause menu's settings */
+#pause-controls-details > summary {
+    width: fit-content;
+    margin-left: calc(-1 * var(--le-code-pad));
+    font-size: inherit;
+    list-style: none;
+}
+
+#pause-controls-details > summary::-webkit-details-marker {
+    display: none;
+}
+
+#pause-controls-details[open] .pause-controls-comma,
+#pause-controls-details:not([open]) .pause-controls-open {
+    display: none;
+}
+
+#pause-control-table {
     line-height: 1.75;
 }
 
-.pause-details.pause-control-drawer .le-prop {
-    padding-left: 0.8ch;
+#pause-control-table .le-prop {
+    padding-left: 1.2ch;
 }
 
-.pause-control-drawer .control-bind {
+#pause-control-table .control-bind {
     gap: 0.5ch;
     min-width: calc(11.5ch + 1.8125em);
 }
 
-.pause-control-drawer .control-key .le-comment {
+#pause-control-table .control-key .le-comment {
     margin-left: 0.7ch;
 }
 
-.pause-details.pause-control-drawer .le-prop.control-key {
+#pause-control-table .le-prop.control-key {
     display: flex;
     align-items: baseline;
-    margin: 0 -3px;
-    padding: 0 3px 0 calc(0.8ch + 3px);
+    margin: 0;
+    padding: 0 3px 0 1.2ch;
 }
 
-.pause-details.pause-control-drawer .le-comment {
+#pause-controls-details .le-comment {
     font-size: 0.82em;
 }
 
-.pause-details.pause-control-drawer .key-input {
+#pause-control-table .key-input {
     min-width: 1.8125em;
     height: 1.65em;
     padding: 0 0.44em;
@@ -5468,6 +5532,10 @@ body.level-editor.le-invincible #level-editor-left {
     cursor: help;
 }
 
+.le-prop:has(> .le-code-bool) .color-var {
+    cursor: pointer;
+}
+
 /* a number's name drags left or right to change it, see scrubStart() */
 .le-prop .color-var.le-scrub,
 body.le-scrubbing,
@@ -6081,6 +6149,12 @@ button.le-history-line:hover {
 
 :root.rounded-corners .le-details {
     --le-inner-radius: 5px;
+}
+
+:root.rounded-corners #choose-grid:has(.training-picker),
+:root.rounded-corners #level-pool,
+:root.rounded-corners #controls-menu {
+    border-radius: 6px;
 }
 
 :root.rounded-corners .experiment-menu {

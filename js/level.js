@@ -24,6 +24,7 @@ const level = {
     pendingTransfers: null,
     start() {
         saveGame.autosave() //the previous level is already cleared, so this is the state a loaded save starts from
+        pathFinding.clear()
         level.exit.isWaitingToLeave = false
         level.trainingMobTier = null
         spawn.randomMobPositions.length = 0
@@ -52,8 +53,8 @@ const level = {
                 // m.couplingChange(100)
                 //1 standing wave  2 perfect diamagnetism  3 negative mass  4 molecular assembler  5 plasma torch
                 // 6 time dilation  7 metamaterial cloaking  8 pilot wave  9 wormhole 10 grappling hook 11 portal
-                m.setField(2)
-                // simulation.molecularMode = 4;
+                m.setField(8)
+                // simulation.molecularMode = 2; //0 spores, 1 missiles, 2 ice IX, 3 drones, 4 needles
                 // m.energy = m.maxEnergy = 10
                 // m.damageDone *= 30
 
@@ -64,35 +65,30 @@ const level = {
 
                 // 0 nail gun  1 shotgun  2 super balls 3 wave 4 missiles 5 grenades  6 spores
                 // 7 drones  8 foam  9 harpoon  10 mine  11 laser 12 sword
+                b.giveGuns(6) //the first gun is the active one
+                b.guns[6].ammo = 1000000
                 b.giveGuns(5)
                 b.guns[5].ammo = 1000000
                 b.giveGuns(1)
                 b.guns[1].ammo = 1000000
 
-                // tech.giveTech("gravity well")
-                tech.giveTech("wave packet")
-                tech.giveTech("impulse")
-                // tech.giveTech("empty set")
-                // tech.giveTech("adhesion")
-                // tech.giveTech("triboelectric effect")
-                // tech.giveTech("square-cube law")
-                // tech.giveTech("shape-memory")
-                // tech.giveTech("pseudoelasticity")
-                // tech.giveTech("ray")
-                // tech.giveTech("optimal stopping")
-                // tech.giveTech("needle gun")
-                // tech.addJunkTechToPool(0.5)
-                // tech.giveTech("stress concentration")
-                // for (let i = 0; i < 3; i++) tech.giveTech("nail-bot")
-                // level.constraint.find(c => c.description === "slow bots").effect()
-                // for (let i = 0; i < 1; ++i) tech.giveTech("optical resonator")
-                // tech.giveTech("delamination")
-                // tech.giveTech("quantum immortality")
-                // tech.giveTech("self-locating uncertainty") //dying rewinds to the checkpoint, so clear the first level before testing it
+                powerUps.research.changeRerolls(5)
 
+                // for (let i = 0; i < 25; i++) tech.giveTech() //random tech, to fill the pause menu
+                tech.giveTech("hydrostatic equilibrium")
+                tech.giveTech("chemotaxis")
+                tech.giveTech("siphonaptera")
+                // tech.giveTech("ice-VII")
+                // tech.giveTech("nail-bot")
+                // tech.giveTech("replication")
+                // tech.giveTech("scrap bots")
+                // tech.giveTech("quantum Zeno effect")
+                // tech.giveTech("renormalization")
+                // tech.giveTech("empty set")
+                // level.constraint.find(c => c.description === "slow bots").effect()
                 // simulation.isHorizontalFlipped = true
                 // localSettings.levelsClearedLastGame = 5 //triggers tech to spawn on initial level
-                // level.load("initial")
+                // level.load("superstructure")
                 level.maps.testing()
 
                 // spawn.starter(870, -60, 42)
@@ -101,15 +97,24 @@ const level = {
                 // requestAnimationFrame(() => { powerUps.spawnDelay("tech", 4); });
                 // spawn.randomGroup(1300, -200, Infinity);
                 // spawn.nodeGroup(1300, -200, 'starter');
-                // for (let i = 0; i < 1; i++) spawn.stentorBoss(1300 + 10 * i, -400)
+                // spawn.quasarBoss(1300, -500)
+                for (let i = 0; i < 1; i++) spawn.roundwormBoss(1300 + 10 * i, -400)
                 // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
-                // for (let i = 0; i < 3; i++) spawn.zoomer3(1300 + 300 * i, -200)
+                // for (const [x, y] of [[1300, -150], [3000, -600], [4000, -450]]) spawn.starter(x, y) //out of sight from the entrance
+                // for (let i = 0; i < 1; i++) spawn.sucker(1300 + 300 * i, -200)
 
-                spawn.metronomeBoss(1300, -500)
+                // for (let i = 0; i < 3; i++) spawn.sneaker(1300 + 250 * i, -500)
+                // for (const x of [600, 3000, 4000, 5000]) powerUps.directSpawn(x, -400, "ammo", false); spawn.snakeBoss(2300, -600) //or kingSnakeBoss
+                // spawn.AStarBoss3(2300, -600)
+                // spawn.AStarBoss(2300, -600)
+                // spawn.sneakBoss(1500, -500)
+                // spawn.hopperBoss(1300, -500)
+                // spawn.metronomeBoss(1300, -500)
                 // spawn.mirrorBoss2(1300, -500)
                 // spawn.mirrorBoss(1300, -500)
                 // spawn.zoomer(2300, -500)
-                spawn.floodFillBoss(1300, -500)
+                // spawn.floodFillBoss(1300, -500)
+                // spawn.historyBoss(1300, -500)
                 // spawn.stingrayBoss3(1300, -500)
                 // level.constraint.find(c => c.description === "mobs regenerate").effect()
                 // level.defaultZoom = 600 //zoom in close
@@ -379,6 +384,7 @@ const level = {
         if (isTitle) {
             if (typeof seedRng !== "undefined") seedRng.closeInspector()
             if (typeof levelPoolMenu !== "undefined") levelPoolMenu.close()
+            if (typeof controlsMenu !== "undefined") controlsMenu.close()
             if (level.isTrainingMenuOpen()) return level.closeTrainingMenu() //the community button again closes it
             for (const details of document.querySelectorAll('details[name="front-page-group"]')) details.open = false //one title page menu at a time
         } else {
@@ -395,15 +401,13 @@ const level = {
         const local = names.filter(name => Object.hasOwn(level.localMaps, name))
         const community = names.filter(name => !Object.hasOwn(level.localMaps, name))
         levelPoolMenu.localThumbnails = {} //local levels can change in the level editor
-        const section = (label, list, { showThumbnails = true, action = "" } = {}) => {
-            if (!list.length && !action) return ""
-            const heading = `<div class="training-picker-title"><span class="color-var">${label}</span>${action}</div>`
+        const section = (label, list, { showThumbnails = true, note = "" } = {}) => {
+            const heading = `<div class="training-picker-title"><span><span class="color-var">${label}</span><span class="color-symbol">${list.length ? ": [" : ": [],"}</span>${note ? ` <span class="le-comment">// ${note}</span>` : ""}</span></div>`
             if (!list.length) return heading
             const buttons = list.map(name => `<button type="button" class="training-picker-level" data-level="${name}">${showThumbnails ? levelPoolMenu.thumbnail(name) : ""}<span class="level-chip-name">${name}</span></button>`)
-            return `${heading}<div class="training-picker-levels${showThumbnails ? "" : " training-picker-tutorial-levels"}">${buttons.join("")}</div>`
+            return `${heading}<div class="training-picker-levels${showThumbnails ? "" : " training-picker-tutorial-levels"}">${buttons.join("")}</div><div class="level-menu-end color-symbol">],</div>`
         }
         const importButton = `<button type="button" class="le-code-call training-picker-import">import()</button>`
-        const randomButton = `<button type="button" class="le-code-call training-picker-random"${names.length ? "" : " disabled"}>random()</button>`
         const exitButton = isTitle
             ? `<button type="button" class="le-code-call level-menu-close training-picker-close" title="close (Esc)" aria-label="close">×</button>`
             : `<button type="button" class="le-code-call training-picker-exit">exit()</button>`
@@ -414,16 +418,18 @@ const level = {
         grid.innerHTML = `<div class="training-picker level-code-menu">
             <div class="level-menu-header">
                 <div class="level-menu-bar">
-                    <span class="level-menu-title"><span class="color-var">community</span>${levelPoolMenu.siteLink}</span>
+                    <span class="level-menu-title"><span class="color-var">community</span> <span class="color-symbol">{</span> ${levelPoolMenu.siteLink}</span>
                     <span class="level-menu-bar-right">
+                        ${importButton}
                         ${exitButton}
                     </span>
                 </div>
             </div>
-            ${section("tutorial", level.trainingLevels, { showThumbnails: false })}
-            ${section("local", local, { action: importButton })}
-            ${section("community training", community, { action: randomButton })}
-            ${section("community progression", level.communityProgressionLevels)}
+            ${section("local", local)}
+            ${section("communityTraining", community, { note: "single play, scripted, puzzles, linear path, set tech/guns/field" })}
+            ${section("communityProgression", level.communityProgressionLevels, { note: levelPoolMenu.progressionNote })}
+            ${section("trainingTutorial", level.trainingLevels, { showThumbnails: false })}
+            <div class="color-symbol">}</div>
         </div>`
         const play = name => {
             if (isTitle) level.closeTrainingMenu()
@@ -440,7 +446,6 @@ const level = {
             door.isWaitingToLeave = true //the door doesn't reopen the menu while the run fades out
             level.trainingFadeOut(500)
         })
-        grid.querySelector(".training-picker-random").addEventListener("click", () => play(names[Math.floor(Math.random() * names.length)]))
         for (const button of grid.querySelectorAll(".training-picker-level")) button.addEventListener("click", () => play(button.dataset.level))
         grid.scrollTop = 0
         grid.style.transitionDuration = isTitle ? "0s" : "0.25s" //pops up like the title page's other menus, fades in over a paused level
@@ -1080,8 +1085,9 @@ const level = {
                                         const onLevel = level.onLevel //prevent explosions in the next level
                                         Matter.Composite.remove(engine.world, body[i]);
                                         body.splice(i, 1);
+                                        i--;
                                         simulation.nextStep(() => {
-                                            if (onLevel === level.onLevel) b.explosion({ x: x, y: y }, size);
+                                            if (onLevel === level.onLevel) b.explosionHostile({ x: x, y: y }, size);
                                         })
                                     }
                                 }
@@ -1218,6 +1224,7 @@ const level = {
                                 const heal = Math.min(who.regenRate, who.regenPool)
                                 who.regenPool -= heal
                                 if (who.health < 1) who.health = Math.min(1, who.health + heal)
+                                if (who.drawBody) continue //its hitbox isn't what it looks like
                                 //green outline while healing
                                 ctx.beginPath();
                                 const v = who.vertices;
@@ -4403,6 +4410,10 @@ const level = {
                 ctx.lineWidth = 2
                 for (let i = mob.length - 1; i > -1; i--) { //mobs, last to first like mobs.drawDefault()
                     if (!isNear(mob[i])) continue
+                    if (mob[i].drawBody) {
+                        mob[i].drawBody()
+                        continue
+                    }
                     ctx.beginPath()
                     addShape(mob[i])
                     ctx.fillStyle = mob[i].fill
@@ -4411,6 +4422,7 @@ const level = {
                         ctx.strokeStyle = mob[i].stroke
                         ctx.stroke()
                     }
+                    if (mob[i].drawDetails) mob[i].drawDetails()
                 }
                 ctx.beginPath() //blocks
                 for (let i = 0; i < body.length; i++) if (isNear(body[i])) addShape(body[i])
@@ -12097,7 +12109,7 @@ const level = {
                                     if (simulation.difficultyMode > 1 || level.levelsCleared > 1) {
                                         spawn.hopMotherBoss(x + 800, y + -2200)
                                     } else {
-                                        powerUps.spawnBossPowerUp(2800, -1400)
+                                        powerUps.spawnBossPowerUp(2800, -1400, false)
                                     }
                                     for (let i = 0; i < 4; ++i) spawn.hopBullet(x + 150 + 750 * Math.random(), y + -1600)
                                     for (let i = 0; i < 4; ++i) spawn.hopBullet(x + 1100 + 750 * Math.random(), y + -1600)
@@ -13152,6 +13164,7 @@ const level = {
                     m.history[i].position.y *= -1
                     m.history[i].angle *= -1
                     m.history[i].velocity.y *= -1
+                    m.flipHistoryPose(m.history[i])
                 }
                 for (let i = 0; i < mob.length; i++) {
                     //stun to wipe history of all mobs, so they don't get confused about player position vertical swap
@@ -13593,6 +13606,7 @@ const level = {
                     m.history[i].position.y *= -1
                     m.history[i].angle *= -1
                     m.history[i].velocity.y *= -1
+                    m.flipHistoryPose(m.history[i])
                 }
                 for (let i = 0; i < mob.length; i++) {
                     //stun to wipe history of all mobs, so they don't get confused about player position vertical swap
@@ -16077,7 +16091,7 @@ const level = {
                     spawn.laserBoss(600 + 200 * Math.random(), -2150 + 250 * Math.random());
                 }
             } else {
-                powerUps.spawnBossPowerUp(2800, -1400)
+                powerUps.spawnBossPowerUp(2800, -1400, false)
             }
 
             spawn.secondaryBossChance(3950, -850)
@@ -16504,7 +16518,7 @@ const level = {
                     spawn.suckerBoss(4500, -400);
                 }
             } else {
-                powerUps.spawnBossPowerUp(2800, -1400)
+                powerUps.spawnBossPowerUp(2800, -1400, false)
             }
 
             spawn.secondaryBossChance(5350, -325)
@@ -16810,7 +16824,7 @@ const level = {
             spawn.mapRect(-2500, 1000, 3500, 3375);//ground
             // spawn.mapRect(-2125, -175, 400, 1062);//left wall
             // spawn.mapVertex(-1925, 360, "225 -500  225 500  200 525  -200 525  -225 500  -225 -500  -200 -525  200 -525");
-            spawn.bodyRectCorner(-1925, 360, 500, 1050, 50)
+            spawn.bodyRectCorner(-1924.44, 358.78, 500, 1050, 50, [false, true, true, true]) //square top right, so running off the ledge starts flat. x,y is the center of mass, not the middle
 
             //left tower
             spawn.mapRect(-2125, 990, 400, 100); //tunnel
@@ -16879,7 +16893,7 @@ const level = {
             spawn.bodyRect(2100, -2125, 100, 75);
 
             //far left tower
-            spawn.mapVertex(-2114, -975, "387 -350  387 500  -387 500   -387 -425    312 -425");
+            spawn.mapRect(-2500, -1439, 775, 925); //square top right, so running off the ledge starts flat
             spawn.bodyRect(-2175, -1425, 125, 75, 0.7);
             spawn.mapVertex(-2350, -1500, "150 -225  150 175  -150 175   -150 -225  -125 -250    125 -250");
             // spawn.mapVertex(-1850, -1925, "150 -100  150 100  125 125  -125 125  -150 100  -150 -100  -125 -125  125 -125");
@@ -17793,7 +17807,7 @@ const level = {
                     spawn.randomLevelBoss(2200, -450)
                 }
             } else {
-                powerUps.spawnBossPowerUp(2800, -1400)
+                powerUps.spawnBossPowerUp(2800, -1400, false)
             }
 
             spawn.secondaryBossChance(1875, -675)

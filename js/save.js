@@ -5,6 +5,7 @@ const saveGame = {
     version: 1,
     storageKey: "n-gon-autosave",
     latest: null, //the most recent level start save, kept in memory even when local storage is blocked
+    unsaved: null, //the level start checkpoint in experiment runs, only for rewinding, never stored or exported
     baseline: null, //saveable values right after simulation.startGame resets the run, used to only save what changed
     pendingMessage: "", //shown when the loaded level starts
     isResuming: false, //true until the loaded level starts
@@ -16,9 +17,13 @@ const saveGame = {
         level: ["levels", "onLevel", "levelsCleared", "constraintIndex"],
         spawn: ["mobTypeSpawnOrder", "mobTierSpawnOrder", "pickList", "tier", "bossTier", "bossTierIndex", "fullPickList", "fullPickIndex", "randomBossList", "randomBossIndex"],
     },
-    renamedTech: { "quantum non-demolition": "localization", "tunable laser": "acousto-optic modulator", "kinetic bombardment": "observer effect" }, //old name: new name, so older saves keep tech that were renamed
+    renamedTech: { "quantum non-demolition": "localization", "tunable laser": "acousto-optic modulator", "kinetic bombardment": "observer effect", "replication": "prion" }, //old name: new name, so older saves keep tech that were renamed
     renameTech(save) {
-        const rename = name => saveGame.renamedTech[name] ?? name
+        const known = new Set(save.techOrder) //every tech name when it was saved
+        const rename = name => {
+            const newName = saveGame.renamedTech[name]
+            return newName && !known.has(newName) ? newName : name //replication was renamed to prion, then its name was reused, so skip saves that already have prion
+        }
         const renameKeys = obj => {
             if (!obj || typeof obj !== "object") return obj
             const result = {}
@@ -166,7 +171,7 @@ const saveGame = {
             plasmaBall: m.plasmaBall ? saveGame.pick(m.plasmaBall, ["circleRadius", "alpha", "isAttached", "isOn", "drain", "radiusLimit", "damage", "effectRadius"]) : null,
             //Match the block that clearMap normally carries between levels; don't serialize Matter references.
             heldBlock: held ? {
-                ...saveGame.pick(held, ["friction", "frictionAir", "frictionStatic", "collisionMask", "isKey", "isImmutable"]),
+                ...saveGame.pick(held, ["friction", "frictionAir", "frictionStatic", "density", "collisionMask", "isKey", "isImmutable", "isBall", "isCompressing"]),
                 vertices: held.vertices.map(vertex => ({ x: vertex.x, y: vertex.y })),
             } : null,
             effects: (simulation.ephemera || []).filter(effect => effect.saveType).map(effect => saveGame.props(effect)),
@@ -238,6 +243,7 @@ const saveGame = {
         //a save only has what changed from the baseline, so it needs the same baseline when it's loaded in a new tab
         if (!saveGame.baseline) saveGame.baseline = saveGame.state()
         saveGame.latest = null //a new run has no save until its first level starts
+        saveGame.unsaved = null
     },
     create() {
         const state = saveGame.state()
@@ -288,9 +294,14 @@ const saveGame = {
             simulation.inGameConsole(saveGame.pendingMessage)
             saveGame.pendingMessage = ""
         }
-        if (level.levelsCleared < 1 || simulation.isTraining || build.isExperimentRun || !m.alive || levelEditor.isActive) return //the level editor sets levelsCleared to test mobs
+        if (level.levelsCleared < 1 || simulation.isTraining || !m.alive || levelEditor.isActive) return //the level editor sets levelsCleared to test mobs
         if (level.levels[level.onLevel] === "null") return //the run was already won on final, and the save was cleared
         try {
+            if (build.isExperimentRun) {
+                saveGame.unsaved = saveGame.create()
+                saveGame.unsaved.isExperimentRun = true
+                return
+            }
             saveGame.latest = saveGame.create()
             if (localSettings.isAllowed) localStorage.setItem(saveGame.storageKey, JSON.stringify(saveGame.latest))
             if (!saveGame.isResuming) simulation.inGameConsole(`<em>//checkpoint saved</em>`) //a loaded level already says checkpoint loaded
@@ -299,6 +310,8 @@ const saveGame = {
         }
     },
     clearAutosave() { //called when a run ends
+        saveGame.unsaved = null
+        if (build.isExperimentRun) return //the stored checkpoint belongs to a normal run
         saveGame.latest = null
         try {
             localStorage.removeItem(saveGame.storageKey)
@@ -355,6 +368,7 @@ const saveGame = {
         const missing = []
         await simulation.startGame()
         if (simulation.onTitlePage) return //startGame failed
+        if (save.isExperimentRun) build.isExperimentRun = true
 
         //side effects of rebuilding tech the normal way
         const saved = {
@@ -448,7 +462,8 @@ const saveGame = {
         simulation.updateGunHUD()
         simulation.updateTechHUD()
         m.displayHealth()
-        saveGame.latest = save
+        if (save.isExperimentRun) saveGame.unsaved = save
+        else saveGame.latest = save
         saveGame.isResuming = true //level.start skips run stats that were already counted when this level first started
         const missingText = missing.join(", ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         saveGame.pendingMessage = missing.length ? `<em>//checkpoint loaded, but these no longer exist: ${missingText}</em>` : `<em>//checkpoint loaded</em>`
@@ -459,12 +474,12 @@ const saveGame = {
         if (save) saveGame.load(save)
     },
     isRewindable() { //the latest checkpoint is from the start of the current level
-        const save = saveGame.latest
+        const save = saveGame.latest || saveGame.unsaved
         return Boolean(save && m.alive && save.state.level.levelsCleared === level.levelsCleared && save.state.level.onLevel === level.onLevel)
     },
     rewind(onLoad = () => { }) { //fine-tuned universe and self-locating uncertainty, load the checkpoint from the start of this level without going to the title page
         if (!saveGame.isRewindable()) return
-        const save = JSON.parse(JSON.stringify(saveGame.latest)) //load keeps the save it's given, so the game can't change the stored copy
+        const save = JSON.parse(JSON.stringify(saveGame.latest || saveGame.unsaved)) //load keeps the save it's given, so the game can't change the stored copy
         simulation.paused = true //the running game loop stops on its next frame, startGame starts a new one
         requestAnimationFrame(() => { //after any game loop frame already requested
             if (!m.alive) return

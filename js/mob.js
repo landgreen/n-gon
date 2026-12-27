@@ -66,10 +66,12 @@ const mobs = {
             who.idlePerchNextScan = 0;
             if (who.idleLookTarget) who.idleLookTarget[axis] = -who.idleLookTarget[axis] + offset;
             if (who.alertPosition) who.alertPosition[axis] = -who.alertPosition[axis] + offset;
+            who.onLevelFlip?.(axis, offset)
         }
         if (typeof powerUp !== "undefined") {
             for (const p of powerUp) p.stashedBy = null;
         }
+        for (const where of spawn.randomMobPositions) where[axis] = -where[axis] + offset; //a boss can spawn after the flip and store these
         spawn.flipPenroseGroups(axis, offset) //the level only moves its tile mobs
     },
     canScavenge(p) {
@@ -124,6 +126,10 @@ const mobs = {
         ctx.lineWidth = 2;
         let i = mob.length;
         while (i--) {
+            if (mob[i].drawBody) { //looks different from its hitbox
+                mob[i].drawBody()
+                continue
+            }
             ctx.beginPath();
             const vertices = mob[i].vertices;
             ctx.moveTo(vertices[0].x, vertices[0].y);
@@ -135,6 +141,7 @@ const mobs = {
                 ctx.strokeStyle = mob[i].stroke;
                 ctx.stroke();
             }
+            if (mob[i].drawDetails) mob[i].drawDetails() //on top of the hitbox, drawn even while time is stopped
         }
     },
     statusInvincible(who, cycles = 30) {
@@ -153,7 +160,7 @@ const mobs = {
             type: "immune",
             endCycle,
             effect() {
-                if (!who.alive || who.isPhaseInvulnerable || simulation.cycle >= this.endCycle) return;
+                if (!who.alive || who.drawBody || who.isPhaseInvulnerable || simulation.cycle >= this.endCycle) return;
                 // Scripted boss phases retain their own outline until migrated.
                 ctx.beginPath();
                 const vertices = who.vertices;
@@ -184,6 +191,7 @@ const mobs = {
         });
     },
     statusSlow(who, cycles = 60) {
+        if (tech.isIceVII) cycles *= 1.5
         applySlow(who)
         //look for mobs near the target
         if (tech.isAoESlow) {
@@ -228,7 +236,6 @@ const mobs = {
                         time: 16
                     });
                 }
-                if (whom.isBoss) cycles = Math.floor(cycles * 0.25)
                 let i = whom.status.length
                 while (i--) {
                     if (whom.status[i].type === "slow") whom.status.splice(i, 1); //remove other "slow" effects on this mob
@@ -244,6 +251,7 @@ const mobs = {
                             });
                         }
                         Matter.Body.setAngularVelocity(whom, 0);
+                        if (whom.drawBody) return //its hitbox isn't what it looks like
                         ctx.beginPath();
                         ctx.moveTo(whom.vertices[0].x, whom.vertices[0].y);
                         for (let j = 1, len = whom.vertices.length; j < len; ++j) {
@@ -261,7 +269,7 @@ const mobs = {
                         whom.isSlowed = false;
                     },
                     type: "slow",
-                    endCycle: simulation.cycle + cycles,
+                    endCycle: simulation.cycle + (whom.isBoss ? Math.floor(cycles * 0.25) : cycles),
                 })
             }
         }
@@ -328,6 +336,7 @@ const mobs = {
                         });
                     }
                     if (who.velocity.y < 2) who.force.y += who.mass * 0.0004 //extra gravity
+                    if (who.drawBody) return //its hitbox isn't what it looks like
 
                     //draw health bar
                     // const h = who.radius * 0.3;
@@ -1221,6 +1230,56 @@ const mobs = {
                     this.seePlayerByLookingAt()
                 }
             },
+            route: undefined, //corners on the way to the player, null when there's no way, undefined when it's asleep, see pathFinding.toPlayer()
+            lane: 0, //which way to go around, see pathFinding.lanes
+            pathTurn: undefined, //a cycle it looks for a route on, idlePhase picks one until it has to move, see pathFinding.isTurn()
+            goal: null, //where the player was when it found its route, or when it last saw them
+            isInSight: false, //can it see the player, see lookForPlayer()
+            isStraight: false, //can it see the player and fly straight to them
+            lastSeen: -1, //the last cycle it could see the player
+            lookForPlayer() {
+                this.isInSight = !m.isCloak && pathFinding.canReach(this.position, player.position, 1)
+                this.isStraight = false
+                if (!this.isInSight) return
+                this.lastSeen = simulation.cycle
+                this.seePlayer.position.x = player.position.x
+                this.seePlayer.position.y = player.position.y
+                this.goal = { x: player.position.x, y: player.position.y }
+                if (this.lane && this.distanceToPlayer2() > 250000) return //slower lanes keep wandering until they're close
+                const need = pathFinding.needFor(this.radius)
+                if (need > 1 && !pathFinding.canReach(this.position, player.position, need)) return //it can see through a gap that it can't fit in
+                this.isStraight = true
+                if (!this.route || this.route.length) this.route = []
+            },
+            routeEnd() { //where to go after the last corner, the player if it can see them, if not where they were
+                return (this.isInSight && !m.isCloak) || !this.goal ? this.playerTarget() : this.goal
+            },
+            findRoute() { //look for a new way to the player every pathFinding.refresh cycles, and right after waking up
+                const isTurn = this.route === undefined || pathFinding.isTurn(this, this.idlePhase)
+                if (isTurn || !((simulation.cycle + this.idlePhase) % 6)) this.lookForPlayer()
+                if (!isTurn) return
+                if (this.isStraight) { //no need for a route
+                    pathFinding.update(pathFinding.refresh) //a door could close
+                    this.foundPlayer()
+                    return
+                }
+                if (m.isCloak) { //routes go to the last place this mob saw the player
+                    pathFinding.target.x = this.seePlayer.position.x
+                    pathFinding.target.y = this.seePlayer.position.y
+                }
+                pathFinding.isLate = false
+                const route = pathFinding.toPlayer(this.position, this.radius, this.lane)
+                if (pathFinding.isLate) this.pathTurn = simulation.cycle + 1 //take the next cycle from now on, or a mob of another size on the same cycle could always go first
+                if (route && this.route && this.lastSeen > pathFinding.goal.cycle) return //it saw the player after that, so keep going there
+                this.route = route
+                this.goal = { x: pathFinding.goal.x, y: pathFinding.goal.y }
+                if (this.route && !m.isCloak) this.foundPlayer()
+            },
+            seePlayerByPath(depth = 30) { //awake: always know about where the player is while there's a way to reach them, asleep, cloaked, or no way through: seePlayerByHistory, move with pathAttraction()
+                if (this.seePlayer.recall) this.findRoute()
+                else this.route = undefined
+                if (!this.route || m.isCloak) this.seePlayerByHistory(depth)
+            },
             seePlayerByLookingAtForStrike() { //asleep: look around with a cone like seePlayerByLookingAt, awake: seePlayerForStrike
                 if (this.seePlayer.recall) {
                     this.seePlayerForStrike()
@@ -1509,6 +1568,43 @@ const mobs = {
                     this.pushToward(Vector.sub(this.seePlayer.position, this.position), 1);
                 } else {
                     this.idleScavenge();
+                }
+            },
+            pathAttraction() { //attraction for seePlayerByPath, goes around walls
+                if (!((simulation.cycle + this.idlePhase) % 15)) this.passBlocks()
+                if (!this.route) {
+                    this.attraction()
+                    return
+                }
+                this.pushToward(pathFinding.follow(this, this.route, this.routeEnd()), 1)
+            },
+            blockedCount: 0, //about how many checks it's been touching a block, see passBlocks()
+            passBlocks() { //routes ignore blocks, so when one is in the way for 45 cycles, go through until it's out the other side
+                if (this.collisionFilter.mask & cat.body) {
+                    let isBlocked = false
+                    if (!this.isStunned && !this.isSlowed && this.route && this.distanceToPlayer() > 200) {
+                        const pad = 6
+                        const minX = this.bounds.min.x - pad, minY = this.bounds.min.y - pad
+                        const maxX = this.bounds.max.x + pad, maxY = this.bounds.max.y + pad
+                        for (let i = 0, len = body.length; i < len; i++) {
+                            const who = body[i]
+                            if (pathFinding.isWall(who)) continue //doors and moving walls stay solid
+                            const { min, max } = who.bounds
+                            if (max.x < minX || min.x > maxX || max.y < minY || min.y > maxY) continue
+                            if (this.speed < 1 || Matter.Query.collides(this, [who]).length) {
+                                isBlocked = true
+                                break
+                            }
+                        }
+                    }
+                    this.blockedCount = isBlocked ? this.blockedCount + 1 : Math.max(0, this.blockedCount - 0.5) //it can bounce on the block
+                    if (this.blockedCount > 2) this.collisionFilter.mask &= ~cat.body
+                } else {
+                    for (let i = 0, len = body.length; i < len; i++) {
+                        if (!pathFinding.isWall(body[i]) && Matter.Query.collides(this, [body[i]]).length) return
+                    }
+                    this.collisionFilter.mask |= cat.body
+                    this.blockedCount = 0
                 }
             },
             repulsionRange: 500000, //squared
@@ -2083,14 +2179,22 @@ const mobs = {
             },
             pushAway(magX = 0.13, magY = 0.05, range = 2000) { //shove nearby blocks, bullets, power ups, and the player away sideways and up
                 const range2 = range * range
+                const isNear = (who) => !who.isStatic && Vector.magnitudeSquared(Vector.sub(who.position, this.position)) < range2
                 const push = (who) => {
-                    if (!who.isStatic && Vector.magnitudeSquared(Vector.sub(who.position, this.position)) < range2) {
+                    if (isNear(who)) {
                         who.force.x += magX * who.mass * (who.position.x > this.position.x ? 1 : -1)
                         who.force.y -= magY * who.mass
                     }
                 }
                 for (let i = 0, len = body.length; i < len; ++i) push(body[i])
-                for (let i = 0, len = bullet.length; i < len; ++i) push(bullet[i])
+                const step2 = simulation.delta * simulation.delta //turns a one cycle force into the same change in velocity
+                for (let i = 0, len = bullet.length; i < len; ++i) { //homing bullets, like ice IX, replace their force after mobs run, so change their velocity
+                    const who = bullet[i]
+                    if (isNear(who)) Matter.Body.setVelocity(who, {
+                        x: who.velocity.x + magX * step2 * (who.position.x > this.position.x ? 1 : -1),
+                        y: who.velocity.y - magY * step2
+                    })
+                }
                 for (const who of b.bubbles()) push(who)
                 for (let i = 0, len = powerUp.length; i < len; ++i) push(powerUp[i])
                 push(player)
@@ -2165,6 +2269,7 @@ const mobs = {
                 return ((spawn.mobDmgDoneByTier[this.tier] && level.levelsCleared < 14) ? spawn.mobDmgDoneByTier[this.tier] : spawn.dmgToPlayerByLevelsCleared())
             },
             damageFlash(count, fill, stroke, lineWidth = 3, isStrokeFirst = false) { //draws over the mob for a few cycles when a tech boosts the damage it takes
+                if (this.drawBody) return //its hitbox isn't what it looks like
                 const vertices = this.vertices
                 simulation.ephemera.push({
                     count: count, //cycles before it self removes
@@ -2517,8 +2622,7 @@ const mobs = {
                 }
                 if (tech.isVerlet && !m.isTimeDilated) {
                     if (tech.isBarycenter) {
-                        b.orbitBot(player.position, false);
-                        bullet[bullet.length - 1].endCycle = simulation.cycle + 1200
+                        b.constructBot("orbit", player.position, 1200)
                     }
 
                     simulation.nextStep(() => {
@@ -2581,8 +2685,7 @@ const mobs = {
                     b.targetedNail(this.position, tech.nailsDeathMob, 39 + 6 * Math.random())
                 }
                 if (Math.random() < tech.botSpawner) {
-                    b.randomBot(this.position, false)
-                    bullet[bullet.length - 1].endCycle = simulation.cycle + 900 //15 seconds
+                    b.randomBot(this.position, 900) //15 seconds
                     this.leaveBody = false; // no body since it turned into the bot
                 }
                 if (tech.energyLossCount) {

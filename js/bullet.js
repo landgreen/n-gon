@@ -785,7 +785,31 @@ const b = {
         // Reuse explosion visuals and forces without damage or damaging tech effects.
         b.explosion(where, radius, color, reducedKnock, true);
     },
-    explosion(where, radius, color = "rgba(255,25,0,0.6)", reducedKnock = 1, isKnockbackOnly = false, dmgScale = 1) { // typically explode is used for some bullets with .onEnd
+    explosionHostile(where, radius, color = "rgba(255,25,0,0.6)") {
+        // Explosions meant to hurt the player, wave packet doesn't turn these into harmless waves.
+        b.explosion(where, radius, color, 1, false, 1, true);
+    },
+    explosionWaveDamageScale() {
+        return 0.9 * tech.explosiveRadius * (tech.isSmallExplosion ? 1.7 : 1)
+    },
+    explosionWave(where, radius, dmgScale = 1) { //wave packet: one isotropic wave that ends at the edge of the explosion it replaces
+        if (radius <= 0) return
+        const range = radius * b.explosionRange()
+        const dmg = 0.0098 * radius * dmgScale * b.explosionWaveDamageScale()
+        b.isoWave360Solo(
+            { x: where.x, y: where.y },
+            (range - 25) / 10 * Math.sqrt(tech.bulletsLastLonger), //waves start with a radius of 25 and grow by 10 each cycle
+            tech.waveBeamSpeed,
+            tech.isStun ? 30 : 0,
+            dmg
+        )
+        if (tech.isBlockExplode) b.chainWaveBlocks(where, radius)
+    },
+    explosion(where, radius, color = "rgba(255,25,0,0.6)", reducedKnock = 1, isKnockbackOnly = false, dmgScale = 1, isHostile = false) { // typically explode is used for some bullets with .onEnd
+        if (tech.isWavePacket && !isKnockbackOnly && !isHostile) {
+            b.explosionWave(where, radius, dmgScale)
+            return
+        }
         radius *= tech.explosiveRadius
 
         let knock;
@@ -1097,7 +1121,7 @@ const b = {
                 const unit = Vector.rotate({ x: 1, y: 0 }, 6.28 * Math.random())
                 const pos = Vector.add(where, Vector.mult(unit, size * (count * 0.0045 + 0.04 * Math.random())))
                 if (tech.isWavePacket) {
-                    b.grenadeWave(pos, 1.6 * sizeScale, 2.15 * sizeScale)
+                    b.grenadeWave(pos, 1.6 * sizeScale, 1.47 * sizeScale)
                 } else {
                     b.explosion(pos, size * (0.45 + Math.random() * 0.5), `hsla(${360 * Math.random()},100%,66%,0.6)`, 0.2); //makes bullet do explosive damage at end
                 }
@@ -1116,7 +1140,7 @@ const b = {
                 const unit = Vector.rotate({ x: 1, y: 0 }, curl * 6.28 * count / 27 + off)
                 const pos = Vector.add(where, Vector.mult(unit, size * 0.7))
                 if (tech.isWavePacket) {
-                    b.grenadeWave(pos, 1.5 * sizeScale, 1.2 * sizeScale)
+                    b.grenadeWave(pos, 1.5 * sizeScale, 0.88 * sizeScale)
                 } else {
                     b.explosion(pos, size * 0.65, color, 0.5); //makes bullet do explosive damage at end
                 }
@@ -1130,7 +1154,7 @@ const b = {
         b.delayedExplosions(count => {
             if (count === 0) {
                 if (tech.isWavePacket) {
-                    b.grenadeWave(where, 1.6 * sizeScale, 0.75 * sizeScale)
+                    b.grenadeWave(where, 1.6 * sizeScale, 0.36 * sizeScale)
                 } else {
                     const color = `hsla(${360 * Math.random()},100%,66%,0.6)`
                     b.explosion(where, size, color, 0.5);
@@ -1142,7 +1166,7 @@ const b = {
                     const unit = Vector.rotate({ x: 1, y: 0 }, 6.28 * i / len)
                     const pos = Vector.add(where, Vector.mult(unit, 1.1 * range))
                     if (tech.isWavePacket) {
-                        b.grenadeWave(pos, 1.6 * sizeScale, 0.45 * sizeScale)
+                        b.grenadeWave(pos, 1.6 * sizeScale, 0.21 * sizeScale)
                     } else {
                         b.explosion(pos, size * 0.65, color, 0.5); //makes bullet do explosive damage at end
                     }
@@ -1154,7 +1178,7 @@ const b = {
                     const unit = Vector.rotate({ x: 1, y: 0 }, 6.28 * i / len)
                     const pos = Vector.add(where, Vector.mult(unit, 1.3 * range))
                     if (tech.isWavePacket) {
-                        b.grenadeWave(pos, 1.5 * sizeScale, 0.35 * sizeScale)
+                        b.grenadeWave(pos, 1.5 * sizeScale, 0.17 * sizeScale)
                     } else {
                         b.explosion(pos, size * 0.5, color, 0.5); //makes bullet do explosive damage at end
                     }
@@ -1245,7 +1269,7 @@ const b = {
                     this.bouncesLeft--
                     if (tech.isWavePacket) {
                         const size = (0.8 * this.explodeRad) / 300
-                        b.grenadeWave(this.position, 2.25 * size, 2.1 * size)
+                        b.grenadeWave(this.position, 2.25 * size, 2.94 * size)
                     } else {
                         b.explosion(this.position, 0.8 * this.explodeRad) //no fireworks, fragments, or other grenade end effects
                     }
@@ -4897,12 +4921,53 @@ const b = {
         if (m.solidifyThrownBlock) m.solidifyThrownBlock(mine);
         return mine;
     },
+    seekAroundWalls(who) { //steers a flying bullet around walls to where one of the closest mobs was, false when it can see its target or there's no way to a mob
+        let isTurn = who.path === undefined ? !((simulation.cycle + who.id) % 12) : pathFinding.isTurn(who, who.id) //the first look is sooner
+        if (isTurn || !((simulation.cycle + who.id) % 6)) {
+            const target = who.lockedOn || who.path?.who
+            const isTarget = target && pathFinding.isMobTarget(target)
+            const isFar = isTarget && Vector.magnitudeSquared(Vector.sub(who.position, target.position)) > 2250000
+            if (isFar && !isTurn) return b.followPath(who) //past 1500 it only checks on its turn
+            if (isTarget && pathFinding.canReach(who.position, target.position, 1)) { //go straight to it
+                who.lockedOn = target
+                who.lastSeen = simulation.cycle
+                if (isTurn) pathFinding.update(pathFinding.refresh) //a door could close
+            } else {
+                if (who.lockedOn) { //go to where it last saw it
+                    who.path = { who: target, route: [], where: { x: target.position.x, y: target.position.y } }
+                    who.lockedOn = null
+                }
+                if (target && !isTarget) isTurn = true //look for another one now
+                if (isTurn) {
+                    who.lockedOn = null
+                    if (who.path === undefined) who.pathTurn = simulation.cycle
+                    who.mobGroup ??= Math.floor(pathFinding.mobGroups * Math.random()) //so they don't all go to the same mob
+                    pathFinding.isLate = false
+                    const path = pathFinding.toMob(who.position, who.mobGroup)
+                    if (pathFinding.isLate) who.pathTurn = simulation.cycle + 1
+                    else if (!path) who.pathTurn = simulation.cycle + 12
+                    if (!isTarget || !path || !(who.lastSeen > path.cycle)) who.path = path //unless it saw its target after that
+                    if (path && !path.route.length && pathFinding.canReach(who.position, path.who.position, 1)) {
+                        who.lockedOn = path.who
+                        who.lastSeen = simulation.cycle
+                    }
+                }
+            }
+        }
+        return b.followPath(who)
+    },
+    followPath(who) { //false when it's going straight to a target it can see, or it has no path
+        if (who.lockedOn || !who.path) return false
+        who.force = Vector.mult(Vector.normalise(pathFinding.follow(who, who.path.route, who.path.where)), who.mass * who.thrust)
+        return true
+    },
     worm(where, isFreeze = tech.isSporeFreeze) { //used with the tech upgrade in mob.death()
         const bIndex = bullet.length;
         const wormSize = 6 + tech.wormSize * 4.2 * Math.random()
         bullet[bIndex] = Bodies.polygon(where.x, where.y, 3, 3, {
             inertia: Infinity,
             isFreeze: isFreeze,
+            isChemotaxis: tech.isChemotaxis,
             restitution: 0.5,
             // angle: Math.random() * 2 * Math.PI,
             friction: 0,
@@ -4963,6 +5028,7 @@ const b = {
                 ctx.strokeStyle = "#000";
                 ctx.stroke();
 
+                if (this.isChemotaxis && b.seekAroundWalls(this)) return
                 if (this.lockedOn && this.lockedOn.alive) {
                     this.force = Vector.mult(Vector.normalise(Vector.sub(this.lockedOn.position, this.position)), this.mass * this.thrust)
                 } else {
@@ -5026,6 +5092,7 @@ const b = {
             // density: 0.0015,			//frictionAir: 0.01,
             inertia: Infinity,
             isFreeze: tech.isSporeFreeze,
+            isChemotaxis: tech.isChemotaxis,
             restitution: 0.5,
             angle: Math.random() * 2 * Math.PI,
             friction: 0,
@@ -5055,6 +5122,7 @@ const b = {
                 b.refundMutualism(this)
             },
             do() {
+                if (this.isChemotaxis && b.seekAroundWalls(this)) return
                 if (this.lockedOn && this.lockedOn.alive) {
                     this.force = Vector.mult(Vector.normalise(Vector.sub(this.lockedOn.position, this.position)), this.mass * this.thrust)
                 } else {
@@ -5345,7 +5413,7 @@ const b = {
                                 //friction
                                 Matter.Body.setVelocity(who, { x: who.velocity.x * 0.98, y: who.velocity.y * 0.98 });
                                 //draw vibes
-                                if (!(m.cycle % 3)) {
+                                if (!(m.cycle % 3) && !who.drawBody) {
                                     let vertices = who.vertices;
                                     const vibe = 50 + who.radius * 0.15
                                     ctx.moveTo(vertices[0].x + vibe * (Math.random() - 0.5), vertices[0].y + vibe * (Math.random() - 0.5));
@@ -5435,10 +5503,10 @@ const b = {
     },
     grenadeWave(where, radiusScale = 1, dmgScale = 1) { //one isotropic wave scaled by grenade explosive tech
         const radius = tech.explosiveRadius * (tech.isSmallExplosion ? 0.7 : 1) * Math.sqrt(tech.bulletsLastLonger)
-        const dmg = dmgScale * tech.explosiveRadius * (tech.isSmallExplosion ? 1.7 : 1)
+        const dmg = dmgScale * b.explosionWaveDamageScale()
         b.isoWave360Solo(
             { x: where.x, y: where.y },
-            28 * radiusScale * radius,
+            23.8 * radiusScale * radius,
             tech.waveBeamSpeed,
             tech.isStun ? 30 : 0,
             dmg
@@ -5490,13 +5558,12 @@ const b = {
     wavePacketBurst(where, explodeRad = 300, isChain = false) {
         const size = explodeRad / 300;
         const radiusScale = tech.explosiveRadius * (tech.isSmallExplosion ? 0.7 : 1);
-        const dmgScale = tech.explosiveRadius * (tech.isSmallExplosion ? 1.7 : 1);
-        const scatterScale = (tech.isSmallExplosion ? 0.75 : 1) * Math.min(1.25, Math.sqrt(size));
+        const scatterScale = 0.85 * (tech.isSmallExplosion ? 0.75 : 1) * Math.min(1.25, Math.sqrt(size));
         const stunCycles = tech.isStun ? 30 : 0;
         const baseCount = isChain ? 6 : 11;
         const count = Math.max(4, Math.round(baseCount * Math.sqrt(Math.min(1, size))));
-        const waveEnd = 28 * size * radiusScale * Math.sqrt(tech.bulletsLastLonger);
-        const waveDmg = 0.3 * size * dmgScale;
+        const waveEnd = 23.8 * size * radiusScale * Math.sqrt(tech.bulletsLastLonger);
+        const waveDmg = 0.207 * Math.sqrt(size) * b.explosionWaveDamageScale(); //sqrt because bigger bursts also land more of their waves
         const baseAngle = 2 * Math.PI * Math.random();
         for (let i = 0; i < count; i++) {
             const angle = baseAngle + (2 * Math.PI * i) / count + 0.25 * (Math.random() - 0.5);
@@ -5557,7 +5624,8 @@ const b = {
         const me = bullet.length;
         const THRUST = 0.0018
         const RADIUS = 18
-        const SCALE = 1 - 0.11 / tech.bulletsLastLonger
+        const iceDuration = tech.isIceVII ? 1.5 : 1
+        const SCALE = 1 - 0.11 / (tech.bulletsLastLonger * iceDuration)
         const dmg = 1.5
         bullet[me] = Bodies.polygon(where.x, where.y, 3, RADIUS, {
             angle: dir - Math.PI,
@@ -5568,7 +5636,7 @@ const b = {
             restitution: 0.9,
             dmg: dmg, //damage done in addition to the damage from momentum
             lookFrequency: 14 + Math.floor(8 * Math.random()),
-            endCycle: simulation.cycle + 65 * tech.bulletsLastLonger + Math.floor(25 * Math.random()),
+            endCycle: simulation.cycle + (65 * tech.bulletsLastLonger + Math.floor(25 * Math.random())) * iceDuration,
             classType: "bullet",
             collisionFilter: {
                 category: cat.bullet,
@@ -5641,6 +5709,7 @@ const b = {
         const me = bullet.length;
         bullet[me] = Bodies.polygon(where.x, where.y, 5, radius, {
             isFlea: true,
+            isChemotaxis: tech.isChemotaxis,
             angle: 0.5 * Math.random(),
             friction: 1,
             frictionStatic: 1,
@@ -5652,7 +5721,7 @@ const b = {
             classType: "bullet",
             collisionFilter: {
                 category: cat.bullet,
-                mask: cat.map | cat.body | cat.mob | cat.mobBullet | cat.mobShield
+                mask: cat.map | (tech.isChemotaxis ? 0 : cat.body) | cat.mob | cat.mobBullet | cat.mobShield //the way around walls ignores blocks
             },
             minDmgSpeed: 0,
             lockedOn: null,
@@ -5666,7 +5735,7 @@ const b = {
                 Matter.Body.setVelocity(this, Vector.mult(Vector.normalise(Vector.sub(this.position, who.position)), 10 + 10 * Math.random())); //push away from target
                 this.cd = simulation.cycle + this.delay;
                 if (!who.isInvulnerable && this.dmg !== 0) {
-                    this.endCycle -= 110
+                    this.endCycle -= this.isChemotaxis ? 220 : 110 //fleas that can find a path to mobs get a lot more hits
                     if (tech.isSporeFreeze) mobs.statusSlow(who, 90)
                     if (tech.isSpawnBulletsOnDeath && who.alive && who.isDropPowerUp) {
                         setTimeout(() => {
@@ -5692,9 +5761,28 @@ const b = {
                 b.refundMutualism(this)
             },
             gravity: 0.002 + 0.002 * tech.isSporeFollow,
+            path: null,
+            findPath() { //the way around walls to where one of the closest mobs was, or to the mob if it can see it, aim is the farthest corner it can see
+                this.mobGroup ??= Math.floor(pathFinding.mobGroups * Math.random()) //so they don't all go to the same mob
+                this.path = pathFinding.toMob(this.position, this.mobGroup)
+                if (!this.path) return
+                const { who, route, where } = this.path
+                const stops = [...route, pathFinding.canReach(this.position, who.position, 1) ? who.position : where]
+                let i = 0
+                while (i < stops.length - 1 && !Matter.Query.rayAny(pathFinding.grid.walls, this.position, stops[i + 1])) i++
+                const { x, y } = stops[i]
+                const extra = i < stops.length - 1 ? Math.max(0, radius - 4) : 0 //big fleas need to go farther past an edge, or they land on it
+                this.path.aim = { x: x + extra * pathFinding.openSide(stops[i]), y }
+            },
             do() {
                 this.force.y += this.gravity * this.mass
-                if (this.cd < simulation.cycle && (Matter.Query.collides(this, map).length || Matter.Query.collides(this, body).length)) { //if on the ground and not on jump cooldown //
+                if (this.path && !((simulation.cycle + this.id) % 12) && (pathFinding.isTurn(this, this.id) || Math.abs(this.path.aim.x - this.position.x) < 100)) this.findPath() //sooner when it's close to a corner, so it doesn't land on it
+                if (this.path) { //drift toward the next corner, so it can get over a wall it jumped up beside
+                    const speed = Math.max(-15, Math.min(15, 0.05 * (this.path.aim.x - this.position.x)))
+                    const cap = 0.75 * this.gravity
+                    this.force.x += Math.max(-cap, Math.min(cap, 0.0036 * (speed - this.velocity.x))) * this.mass
+                }
+                if (this.cd < simulation.cycle && (Matter.Query.collides(this, map).length || Matter.Query.collides(this, body).some(hit => Matter.Detector.canCollide(hit.bodyA.collisionFilter, hit.bodyB.collisionFilter)))) { //if on the ground and not on jump cooldown //
                     this.cd = simulation.cycle + this.delay;
                     this.lockedOn = null; //find a target
                     let closeDist = Infinity;
@@ -5706,7 +5794,7 @@ const b = {
                             this.position.y - mob[i].position.y < 1500 && //this is about how high fleas can jump with  capMaxY = 0.12 + 0.04 * Math.random()
                             this.position.y - mob[i].position.y > -300 && //not too far below the flea (note that fleas should be on the ground most of the time when doing this check)
                             !Matter.Query.rayAny(map, this.position, mob[i].position) &&
-                            !Matter.Query.rayAny(body, this.position, mob[i].position)
+                            !Matter.Query.rayAny(this.isChemotaxis ? pathFinding.grid.walls : body, this.position, mob[i].position)
                         ) {
                             const TARGET_VECTOR = Vector.sub(this.position, mob[i].position)
                             const DIST = Vector.magnitude(TARGET_VECTOR);
@@ -5716,12 +5804,21 @@ const b = {
                             }
                         }
                     }
+                    this.path = null
+                    if (this.isChemotaxis && !this.lockedOn) {
+                        this.findPath()
+                        if (this.path) {
+                            const { aim, route } = this.path
+                            this.lockedOn = { position: { x: aim.x, y: aim.y - (route.length ? 50 : 0) }, velocity: { x: 0, y: 0 } } //a bit above corners, so there's time to drift onto a ledge
+                        }
+                    }
                     if (tech.isSporeFollow && !this.lockedOn && !Matter.Query.rayAny(map, this.position, m.pos)) {
                         this.lockedOn = { //make target player if there are no mobs to target
                             position: m.pos,
                             velocity: { x: 0, y: 0 }
                         }
                     }
+                    this.gravity = 0.002 + 0.002 * (tech.isSporeFollow && !this.path) //lighter on the way to a corner, so flagella don't stop it from getting up there
                     if (this.lockedOn) { //hop towards mob target
                         const where = Vector.add(this.lockedOn.position, Vector.mult(this.lockedOn.velocity, 5)) //estimate where the mob will be in 5 cycles
                         const Dy = Math.max(0, this.position.y - where.y) //can't be negative because you can't hop down
@@ -5729,10 +5826,16 @@ const b = {
                         const Vx = -0.06 * Dx / Math.sqrt(2 * Dy / this.gravity) //calibrated to hit target, don't mess with this
                         const Vy = 0.085 * Math.sqrt(this.gravity * Dy) //calibrated to hit target, don't mess with this
                         const capX = 0.07 + 0.02 * tech.isSporeFollow
-                        const capMaxY = 0.12 + 0.04 * Math.random() + 0.05 * tech.isSporeFollow
+                        const capMaxY = this.path ? 0.2 : 0.12 + 0.04 * Math.random() + 0.05 * tech.isSporeFollow //corners can be very high up
                         const capMinY = closeDist > 500 ? 0.05 + 0.02 * Math.random() : 0.02 + 0.01 * Math.random() //don't jump super low, unless you are very close to mob target
                         this.force.x = Math.max(-capX, Math.min(capX, Vx)) * this.mass;
-                        this.force.y = -Math.max(capMinY, Math.min(capMaxY, Vy)) * this.mass
+                        const up = Math.max(capMinY, Math.min(capMaxY, Vy))
+                        this.force.y = -up * this.mass
+                        if (this.path) { //come down on the target instead of jumping past it when it's level or below
+                            let cycles = (up + Math.sqrt(Math.max(0, up * up - 0.0072 * this.gravity * Dy))) / this.gravity
+                            if (Dy > 60) cycles *= 0.5 //get out from under a ledge on the way up, it slows down once it's near
+                            this.force.x = Math.max(-capX, Math.min(capX, -0.0036 * Dx / cycles)) * this.mass
+                        }
                     } else { //random hops
                         if (Math.random() < 0.5) { //chance to continue in the same horizontal direction
                             this.force.x = (0.01 + 0.03 * Math.random()) * this.mass * (this.velocity.x > 0 ? 1 : -1); //random move
@@ -7261,7 +7364,7 @@ const b = {
                     const radius = mob.radius;
                     const stroke = mob.stroke && mob.stroke !== "transparent" ? mob.stroke : "#000";
                     mob.damage(Infinity);
-                    if (mob.alive) return;
+                    if (mob.alive || mob.drawBody) return; //drawBody means its hitbox isn't what it looks like
 
                     const dir = { x: Math.cos(angle), y: Math.sin(angle) };
                     const perp = { x: -dir.y, y: dir.x };
@@ -7753,7 +7856,8 @@ const b = {
     hasBotUpgrade() {
         return tech.isNailBotUpgrade + tech.isFoamBotUpgrade + tech.isBoomBotUpgrade + tech.isLaserBotUpgrade + tech.isOrbitBotUpgrade + tech.isDynamoBotUpgrade + tech.isSoundBotUpgrade
     },
-    convertBotsTo(type) { //type can be a string like "dynamoBotCount"
+    isConvertingBots: false,
+    convertBotsTo(type) { //tech name, e.g. "dynamo-bot"
         const totalPermanentBots = b.totalBots()
         //remove all bots techs and convert them to the new type so that tech refunds work correctly
         let totalTechToConvert = 0 //count how many tech need to be converted
@@ -7766,19 +7870,16 @@ const b = {
         //remove all bots
         b.zeroBotCount()
         b.clearPermanentBots()
-        for (let i = 0; i < totalTechToConvert; i++) tech.giveTech(type) //spawn tech for the correct bot type
-
-        //find index of new bot type tech effect
-        let index = null
-        for (let i = 0; i < tech.tech.length; i++) {
-            if (tech.tech[i].name === type) {
-                index = i
-                break
-            }
+        //Rebuild the same fleet, including bots without a tech to refund.
+        b.isConvertingBots = true
+        try {
+            const botTech = tech.tech.find(t => t.name === type)
+            for (let i = 0; i < totalTechToConvert; i++) tech.giveTech(type)
+            for (let i = totalTechToConvert; i < totalPermanentBots; i++) botTech.effect()
+        } finally {
+            b.isConvertingBots = false
         }
-        for (let i = 0, len = totalPermanentBots - totalTechToConvert; i < len; i++) tech.tech[index].effect(); //also convert any permanent bots that didn't come from a tech
-        //in experiment mode set the unselect color for bot tech that was converted
-        // if (build.isExperimentSelection) {        }
+        tech.tech.find(t => t.name === "Klemperer rosette").botType = type === "orbital-bot" ? "orbit" : type.replace("-bot", "") //so ejecting it removes the converted bots
     },
     clearPermanentBots() {
         for (let i = 0; i < bullet.length; i++) {
@@ -7889,76 +7990,49 @@ const b = {
             }
         }
     },
-    randomBot(where = player.position, isKeep = true, isLaser = true) {
-        if (Math.random() < 0.5) { //chance to match bot to your upgrade
-            if (tech.isNailBotUpgrade) { //check for upgrades first
-                b.nailBot(where, isKeep)
-                if (isKeep) tech.nailBotCount++;
-            } else if (tech.isFoamBotUpgrade) {
-                b.foamBot(where, isKeep)
-                if (isKeep) tech.foamBotCount++;
-            } else if (tech.isSoundBotUpgrade) {
-                b.soundBot(where, isKeep)
-                if (isKeep) tech.soundBotCount++;
-            } else if (tech.isBoomBotUpgrade) {
-                b.boomBot(where, isKeep)
-                if (isKeep) tech.boomBotCount++;
-            } else if (tech.isLaserBotUpgrade) {
-                b.laserBot(where, isKeep)
-                if (isKeep) tech.laserBotCount++;
-            } else if (tech.isOrbitBotUpgrade) {
-                b.orbitBot(where, isKeep);
-                if (isKeep) tech.orbitBotCount++;
-            } else if (tech.isDynamoBotUpgrade) {
-                b.dynamoBot(where, isKeep)
-                if (isKeep) tech.dynamoBotCount++;
-            } else if (Math.random() < 0.143) { //random
-                b.soundBot(where, isKeep)
-                if (isKeep) tech.soundBotCount++;
-            } else if (Math.random() < 0.166 && isLaser) {
-                b.laserBot(where, isKeep)
-                if (isKeep) tech.laserBotCount++;
-            } else if (Math.random() < 0.2) {
-                b.dynamoBot(where, isKeep)
-                if (isKeep) tech.dynamoBotCount++;
-            } else if (Math.random() < 0.25) {
-                b.orbitBot(where, isKeep);
-                if (isKeep) tech.orbitBotCount++;
-            } else if (Math.random() < 0.33) {
-                b.nailBot(where, isKeep)
-                if (isKeep) tech.nailBotCount++;
-            } else if (Math.random() < 0.5) {
-                b.foamBot(where, isKeep)
-                if (isKeep) tech.foamBotCount++;
-            } else {
-                b.boomBot(where, isKeep)
-                if (isKeep) tech.boomBotCount++;
+    constructBot(type, where, duration = Infinity) { //new bots only, respawns use the individual constructors
+        const make = b[`${type}Bot`]
+        const replicate = tech.isBotReplication && !b.isConvertingBots
+        if (duration === Infinity) {
+            //Random awards spawn at a position and use the previous fleet size for range and collision masks.
+            if (where) make(where)
+            tech[`${type}BotCount`]++
+            if (!where) make()
+            if (replicate) {
+                tech[`${type}BotCount`]++
+                make()
             }
-        } else { //else don't match bot to upgrade
-            if (Math.random() < 0.143) { //random
-                b.soundBot(where, isKeep)
-                if (isKeep) tech.soundBotCount++;
-            } else if (Math.random() < 0.166 && isLaser) { //random
-                b.laserBot(where, isKeep)
-                if (isKeep) tech.laserBotCount++;
-            } else if (Math.random() < 0.2) {
-                b.dynamoBot(where, isKeep)
-                if (isKeep) tech.dynamoBotCount++;
-            } else if (Math.random() < 0.25) {
-                b.orbitBot(where, isKeep);
-                if (isKeep) tech.orbitBotCount++;
-            } else if (Math.random() < 0.33) {
-                b.nailBot(where, isKeep)
-                if (isKeep) tech.nailBotCount++;
-            } else if (Math.random() < 0.5) {
-                b.foamBot(where, isKeep)
-                if (isKeep) tech.foamBotCount++;
-            } else {
-                b.boomBot(where, isKeep)
-                if (isKeep) tech.boomBotCount++;
+        } else {
+            const endCycle = simulation.cycle + duration
+            make(where, false)
+            bullet[bullet.length - 1].endCycle = endCycle
+            if (replicate) {
+                make({ x: where.x + 20 * (Math.random() - 0.5), y: where.y + 20 * (Math.random() - 0.5) }, false)
+                bullet[bullet.length - 1].endCycle = endCycle
             }
         }
-
+    },
+    randomBot(where = player.position, duration = Infinity, isLaser = true) {
+        let type
+        if (Math.random() < 0.5) { //chance to match bot to your upgrade
+            if (tech.isNailBotUpgrade) type = "nail"
+            else if (tech.isFoamBotUpgrade) type = "foam"
+            else if (tech.isSoundBotUpgrade) type = "sound"
+            else if (tech.isBoomBotUpgrade) type = "boom"
+            else if (tech.isLaserBotUpgrade) type = "laser"
+            else if (tech.isOrbitBotUpgrade) type = "orbit"
+            else if (tech.isDynamoBotUpgrade) type = "dynamo"
+        }
+        if (!type) {
+            if (Math.random() < 0.143) type = "sound"
+            else if (Math.random() < 0.166 && isLaser) type = "laser"
+            else if (Math.random() < 0.2) type = "dynamo"
+            else if (Math.random() < 0.25) type = "orbit"
+            else if (Math.random() < 0.33) type = "nail"
+            else if (Math.random() < 0.5) type = "foam"
+            else type = "boom"
+        }
+        b.constructBot(type, where, duration)
     },
     setDynamoBotDelay() {
         let total = 0
@@ -9544,9 +9618,9 @@ const b = {
                             x: m.pos.x + 30 * Math.cos(m.angle),
                             y: m.pos.y + 30 * Math.sin(m.angle)
                         };
-                        const speedScale = Math.pow(tech.rifling, -0.35);
-                        const waveEnd = (isCrouch ? 50 : 28) * Math.sqrt(tech.bulletsLastLonger);
-                        const waveDmg = (isCrouch ? 4.2 : 0.45) * (tech.isShotgunReversed ? 1.5 : 1) / Math.sqrt(Math.min(1, tech.rifling));
+                        const speedScale = 0.95 * Math.pow(tech.rifling, -0.35);
+                        const waveEnd = (isCrouch ? 59.4 : 33.3) * Math.sqrt(tech.bulletsLastLonger);
+                        const waveDmg = 0.9 * (isCrouch ? 4.2 : 0.45) * (tech.isShotgunReversed ? 1.5 : 1) / Math.sqrt(Math.min(1, tech.rifling));
                         const frictionAir = isCrouch ? 0.035 : 0.08;
                         for (let i = 0; i < number; i++) {
                             const angle = m.angle + spread * (Math.random() - 0.5);

@@ -171,6 +171,7 @@ window.onresize = () => {
     document.getElementById("health-bg").style.width = `${Math.floor(m.healthBarWidth(m.maxHealth))}px`
     m.displayHealth()
     m.lastCalculatedDefense = 0 //this triggers a redraw of the defense bar
+    build.layoutPauseTech()
 };
 
 //**********************************************************************
@@ -332,6 +333,15 @@ const settings = (() => {
             logCall("loadCheckpointFile")
             document.getElementById("import-save-file")?.click()
         },
+        controls() { //a pop up on the title page, a section inside settings in the pause menu
+            if (document.body.classList.contains("pause-open")) {
+                const details = document.getElementById("pause-controls-details")
+                details.open = !details.open
+            } else {
+                controlsMenu.toggle()
+            }
+            logCall("controls")
+        },
         levelPool() {
             levelPoolMenu.toggle()
             logCall("levelPool")
@@ -346,6 +356,13 @@ const settings = (() => {
         },
     }
 })()
+
+//clicking anywhere on a true/false line toggles it, in settings, the pause menu, autopilot, and the level editor
+function clickBoolRow(event) {
+    if (event.target.closest?.("button, input, select, textarea, a")) return //these do their own thing
+    event.target.closest?.(".le-prop")?.querySelector(":scope > .le-code-bool")?.click()
+}
+document.addEventListener("click", clickBoolRow, true) //capture, autopilot's settings stop clicks from bubbling
 
 const build = {
     defaultUiHue: 230,
@@ -527,19 +544,16 @@ const build = {
             <div class="le-code"><span class="color-symbol">{</span>
                 ${build.settingToggleHTML("show-num", "isDamageNumbers", "show in game combat text", localSettings.showDmgNumbers, "settings.isDamageNumbers = !settings.isDamageNumbers")}
                 ${build.settingToggleHTML("hide-hud", "isPerformanceMode", "hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks", localSettings.isHideHUD, "settings.isPerformanceMode = !settings.isPerformanceMode")}
-                ${build.settingToggleHTML("line-of-sight", "isLineOfSight", "walls block your view on every level, like on subway (low performance)", localSettings.isLineOfSight, "settings.isLineOfSight = !settings.isLineOfSight")}
+                ${build.settingToggleHTML("line-of-sight", "isLineOfSight", "walls block your view on every level, like on subway", localSettings.isLineOfSight, "settings.isLineOfSight = !settings.isLineOfSight")}
                 ${saveGame.exportHTML()}
                 ${build.settingToggleHTML("rounded-corners", "isRoundedCorners", "use rounded corners on menus, buttons, and power ups", localSettings.isRoundedCorners, "settings.isRoundedCorners = !settings.isRoundedCorners")}
                 ${build.uiThemeHTML()}
+                <details id="pause-controls-details" class="le-prop">
+                    <summary onclick="event.preventDefault(); settings.controls(); if (event.detail) this.blur()" title="see and change the keys"><span class="le-code-call">controls()</span><span class="color-symbol pause-controls-comma">,</span><span class="pause-controls-open"> <span class="color-symbol">{</span> <span id="pause-control-hint" class="le-comment">// click to rebind</span></span></summary>
+                    <div id="pause-control-table">${input.controlsHTML()}</div>
+                    <span class="color-symbol">},</span>
+                </details>
             <span class="color-symbol">}</span></div>
-        </div>
-    </details>
-</div>`
-        text += `<div class="pause-grid-module">
-    <details id="pause-controls-details" style="padding: 0 8px;line-height: 140%;">
-    <summary>controls</summary>
-        <div class="pause-details settings-code-drawer pause-control-drawer">
-            ${input.controlsHTML()}
         </div>
     </details>
 </div>`
@@ -577,16 +591,18 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         })
         pauseConsole.setup()
     },
-    pauseTechSort: "",
+    pauseTechSort: "", //an empty sort keeps the order of tech.tech, newest first
     generatePauseRight(search = document.getElementById("pause-sort-input")?.value ?? "") {
         const el = document.getElementById("pause-grid-right")
         const focusedSort = document.activeElement?.dataset.pauseSort
         let text = `<div class="sort">
+    <button type="button" id="pause-tech-columns" class="experiment-sort-btn" title="show tech in columns" aria-label="show tech in columns"><span></span></button>
     <button type="button" data-pause-sort="PAUSE" class="experiment-sort-btn" data-help="pause"><span class="color-paused">PAUSE</span></button>
+    <button type="button" data-pause-sort="" class="experiment-sort-btn" title="newest tech first">recent</button>
     <button type="button" data-pause-sort="guntech" class="experiment-sort-btn">${powerUps.orb.gunTech()}</button>
     <button type="button" data-pause-sort="fieldtech" class="experiment-sort-btn">${powerUps.orb.fieldTech()}</button>
     <input type="search" id="pause-sort-input" placeholder="search" spellcheck="false" autocomplete="off" />
-</div>`
+</div><div class="pause-tech-list">`
         const canEject = (tech.isPauseEjectTech || simulation.testing) && !simulation.isChoosing && m.immuneCycle < m.cycle
         for (const { entry, index } of build.pauseTechCards()) {
             if (entry.count > 0) {
@@ -598,7 +614,14 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
             }
         }
         el.style.display = "grid"
-        el.innerHTML = text
+        el.innerHTML = text + "</div>"
+        document.getElementById("pause-tech-columns").addEventListener("click", event => {
+            if (event.detail !== 0) event.currentTarget.blur()
+            localSettings.isPauseTechColumns = !localSettings.isPauseTechColumns
+            if (localSettings.isAllowed) localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
+            build.layoutPauseTech()
+            el.scrollTop = 0
+        })
         for (const button of el.querySelectorAll("[data-pause-sort]")) {
             button.addEventListener("click", event => {
                 if (event.detail !== 0) button.blur()
@@ -611,7 +634,7 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
 
         const searchBox = document.getElementById("pause-sort-input")
         searchBox.value = search
-        if (search) build.filterPause(search)
+        build.filterPause(search)
         searchBox.addEventListener("input", () => build.filterPause(searchBox.value))
         searchBox.addEventListener("keydown", event => {
             if (event.key === "Escape") {
@@ -648,6 +671,78 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         for (const card of document.querySelectorAll("#pause-grid-right .pause-grid-module")) {
             card.classList.toggle("search-filtered", find !== "" && !card.textContent.replace(/\s+/g, " ").toLowerCase().includes(find))
         }
+        build.layoutPauseTech()
+    },
+    layoutPauseTech() { //wraps tech into columns from left to right under the search bar
+        const el = document.getElementById("pause-grid-right")
+        const list = el.querySelector(".pause-tech-list")
+        if (!list || el.style.display === "none") return
+        const button = document.getElementById("pause-tech-columns")
+        button.setAttribute("aria-expanded", String(!!localSettings.isPauseTechColumns))
+        el.classList.remove("is-columns") //back to one column to measure the cards
+        for (const card of list.children) card.style.marginBottom = ""
+        if (!localSettings.isPauseTechColumns) return
+
+        const cards = Array.from(list.children).filter(card => card.offsetHeight > 0)
+        const bar = el.querySelector(".sort").getBoundingClientRect()
+        const { right, width } = bar
+        const pitch = width - 1 //neighbors share a 1px outline
+        //stay clear of the left side of the pause menu, and the cards in the middle if the player is choosing a power up
+        const choices = document.getElementById("choose-grid")
+        const leftEdge = (choices.style.visibility === "visible" ? choices : document.getElementById("pause-grid-left")).getBoundingClientRect().right
+        const maxColumns = Math.floor((right - leftEdge - 1) / pitch)
+        const bottoms = [bar.bottom, ...cards.map(card => card.getBoundingClientRect().bottom)]
+        const ends = build.balanceColumns(bottoms, maxColumns, window.innerHeight - bar.height)
+        if (ends.length < 2) return
+        const heights = ends.map((end, i) => bottoms[end] - bottoms[ends[i - 1] ?? 0])
+        const tallest = Math.max(...heights)
+        for (let i = 0; i < ends.length - 1; i++) { //pad short columns so the next card wraps
+            cards[ends[i] - 1].style.marginBottom = `${tallest - heights[i]}px`
+        }
+        list.style.setProperty("--pause-column-width", `${width}px`)
+        list.style.width = `${ends.length * pitch + 1}px`
+        list.style.height = `${tallest + 0.1}px` //room for rounding
+        el.classList.add("is-columns")
+    },
+    //splits cards, in order, into the fewest columns that fit on screen, or maxColumns if they can't, with heights as even as possible
+    //bottoms has the top of the first card, then the bottom of each card. returns how many cards come before the end of each column
+    balanceColumns(bottoms, maxColumns, screenHeight) {
+        const len = bottoms.length - 1
+        let columns = 1
+        for (let i = 1, start = 0; i <= len; i++) {
+            if (bottoms[i] - bottoms[start] > screenHeight && i - 1 > start) {
+                columns++
+                start = i - 1
+            }
+        }
+        const isFit = columns <= maxColumns
+        if (!isFit) columns = maxColumns
+        if (columns < 2) return [len]
+
+        //the smallest sum of squared heights is the most even split, solved from the last column back to the first
+        let costs = Array(len + 1).fill(Infinity) //cost of the cards from each index on
+        costs[len] = 0
+        const splits = []
+        for (let c = 0; c < columns; c++) {
+            const next = Array(len + 1).fill(Infinity)
+            const split = []
+            for (let start = 0; start < len; start++) {
+                for (let end = start + 1; end <= len; end++) {
+                    const height = bottoms[end] - bottoms[start]
+                    if (isFit && height > screenHeight && end > start + 1) break
+                    const cost = height * height + costs[end]
+                    if (cost < Infinity && cost <= next[start] + 0.01) { //ties go to the longer column on the left
+                        next[start] = cost
+                        split[start] = end
+                    }
+                }
+            }
+            costs = next
+            splits.unshift(split)
+        }
+        const ends = []
+        for (const split of splits) ends.push(split[ends.at(-1) ?? 0])
+        return ends
     },
     experimentFilter: "",
     filterExperiment(find) { //hides experiment cards (fields, guns, tech) that don't match, an empty search shows them all
@@ -999,6 +1094,7 @@ async function openExperimentMenu() {
     document.body.style.overflowX = "hidden";
     document.getElementById("info").style.display = 'none'
     levelPoolMenu.close()
+    controlsMenu.close()
     if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
     seedRng.closeInspector()
     await build.reset();
@@ -1102,8 +1198,7 @@ const input = {
             const hidden = testing && prefix && localSettings.loreCount === 0 ? ' style="visibility: hidden;"' : ""
             return `<div${testing} class="le-prop control-key${fixed ? " control-key-fixed" : ""}"${hidden}><span class="control-bind"><span><span class="color-var">${label}</span><span class="color-symbol">:</span></span><strong${id} data-control-key="${name}" class="key-input">${key}</strong></span><span class="color-symbol">,</span>${note ? ` <span class="le-comment">// ${note}</span>` : ""}</div>`
         }
-        return `<div id="${prefix}control-table" class="le-code"><span class="color-symbol">{</span> <span id="${prefix}control-hint" class="le-comment">// click to rebind</span>
-            ${row("jump", "up", "up arrow")}
+        return `${row("jump", "up", "up arrow")}
             ${row("crouch", "down", "down arrow")}
             ${row("left", "left", "left arrow")}
             ${row("right", "right", "right arrow")}
@@ -1115,8 +1210,7 @@ const input = {
             ${row("pause", "pause")}
             ${row("fullscreen", "fullscreen")}
             ${row("testing", "testing")}
-            <div class="le-prop"><button id="${prefix}control-reset" type="button" class="le-code-call" onclick="input.setDefault(); if (event.detail) this.blur()" title="restore default key bindings">resetControls()</button><span class="color-symbol">,</span></div>
-        <span class="color-symbol">}</span></div>`
+            <div class="le-prop"><button id="${prefix}control-reset" type="button" class="le-code-call" onclick="input.setDefault(); if (event.detail) this.blur()" title="restore default key bindings">resetControls()</button><span class="color-symbol">,</span></div>`
     },
     bindControlTable(tableEl) {
         if (!tableEl) return
@@ -1158,7 +1252,7 @@ const input = {
         }
         for (const hint of document.querySelectorAll("#control-hint, #pause-control-hint")) {
             const isListening = !!input.focus && !!hint.closest(".le-code")?.contains(input.focus)
-            hint.textContent = isListening ? "// press a new key, esc cancels" : "// click to rebind"
+            hint.textContent = isListening ? "// press key, esc cancels" : "// click to rebind"
             hint.classList.toggle("is-listening", isListening)
         }
     },
@@ -1201,12 +1295,39 @@ const input = {
     }
 }
 
-document.querySelector("#control-details .control-drawer").innerHTML = input.controlsHTML("")
+const controlsMenu = { //the title page's controls pop up, opened from settings
+    isOpen() {
+        return !document.getElementById("controls-menu").hidden
+    },
+    setOpen(isOpen) {
+        if (isOpen === controlsMenu.isOpen()) return
+        if (isOpen) { //one title page menu at a time
+            seedRng.closeInspector()
+            levelPoolMenu.close()
+            if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
+        }
+        input.endKeySensing()
+        document.getElementById("controls-menu").hidden = !isOpen
+        const button = document.getElementById("controls-button")
+        button.classList.toggle("is-on", isOpen)
+        button.setAttribute("aria-expanded", String(isOpen))
+    },
+    close() {
+        controlsMenu.setOpen(false)
+    },
+    toggle() {
+        controlsMenu.setOpen(!controlsMenu.isOpen())
+    },
+}
+document.getElementById("controls-menu").innerHTML = `<div id="control-table" class="le-code">
+    <div class="level-menu-header level-menu-bar">
+        <span><span class="color-var">controls</span> <span class="color-symbol">{</span> <span id="control-hint" class="le-comment">// click to rebind</span></span>
+        <button type="button" class="le-code-call level-menu-close" onclick="controlsMenu.close()" title="close (Esc)" aria-label="close">×</button>
+    </div>
+    ${input.controlsHTML("")}
+    <span class="color-symbol">}</span>
+</div>`
 input.bindControlTable(document.getElementById("control-table"))
-document.getElementById("control-details").addEventListener("toggle", function () {
-    input.controlTextUpdate()
-    input.endKeySensing();
-})
 
 window.addEventListener("blur", () => input.reset())
 window.addEventListener("keyup", function (event) {
@@ -1859,6 +1980,7 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         localSettings.techHistory = []
         localStorage.setItem("localSettings", JSON.stringify(localSettings)); //update local storage
     }
+    if (localSettings.isPauseTechColumns === undefined) localSettings.isPauseTechColumns = false
     if (localSettings.isExperimentShowAll === undefined) localSettings.isExperimentShowAll = true //saves from before the hide button start with it off
     if (localSettings.isTrainingBasicsDone === undefined) localSettings.isTrainingBasicsDone = false
     if (localSettings.isTrainingGunsAttempted === undefined) localSettings.isTrainingGunsAttempted = false
@@ -1898,6 +2020,7 @@ if (localSettings.isAllowed && !localSettings.isEmpty) {
         uiChroma: build.defaultUiChroma,
         musicService: "youtube",
         pauseMenuDetailsOpen: [true, false, false, true, false, false, false],
+        isPauseTechColumns: false, //pause menu's triangle button, true spreads tech over several columns
         techHistory: [],
     };
     input.setDefault()
@@ -1935,7 +2058,8 @@ if (simulation.isCommunityMaps) {
 // each level shows a zoomed out picture above its name, they only load while the menu is open
 //**********************************************************************
 const levelPoolMenu = {
-    siteLink: `<span class="le-comment level-menu-site">// upload, download on <a class="level-menu-site-link" href="https://whyisthisnotavalable.github.io/n-vote/" target="_blank" rel="noopener" title="n-vote, a fan site for sharing and rating n-gon maps">n-vote</a></span>`,
+    progressionNote: "repeatable, random, combat focus, tech upgrades, easy traversal along multiple paths", //also in the community menu
+    siteLink: `<span class="le-comment">// upload, download on <a class="level-menu-site-link" href="https://whyisthisnotavalable.github.io/n-vote/" target="_blank" rel="noopener" title="n-vote, a fan site for sharing and rating n-gon maps">n-vote</a></span>`,
     dragging: null, //name of the level being dragged
     thumbnailPath: "img/levels/", //made by tools/level-thumbnails.js, run "npm run level-thumbnails" after adding a level or changing how one looks
     thumbnailSize: [320, 160], //about twice the size they show at
@@ -2027,8 +2151,9 @@ const levelPoolMenu = {
         return canvas
     },
     collection(zoneName, label, names, emptyText, action = "", note = "") {
-        return `<div class="level-pool-header"><span><span class="color-var">${label}</span>${note}</span>${action}</div>
-            <div class="level-pool-zone level-pool-zone-${zoneName}" data-zone="${zoneName}">${names.length ? names.map(name => levelPoolMenu.chip(name)).join("") : `<span class="level-pool-empty">${emptyText}</span>`}</div>`
+        return `<div class="level-pool-header"><span><span class="color-var">${label}</span><span class="color-symbol">: [</span> ${note}</span>${action}</div>
+            <div class="level-pool-zone level-pool-zone-${zoneName}" data-zone="${zoneName}">${names.length ? names.map(name => levelPoolMenu.chip(name)).join("") : `<span class="level-pool-empty">${emptyText}</span>`}</div>
+            <div class="level-menu-end color-symbol">],</div>`
     },
     render(isOpening = false) {
         const menu = document.getElementById("level-pool")
@@ -2039,20 +2164,22 @@ const levelPoolMenu = {
         const local = level.poolableLevels(level.localLevels()).filter(name => !pool.includes(name))
         const resetBtn = `<button type="button" class="le-code-call" data-reset${isOpening ? " autofocus" : ""} title="every n-gon level, no community levels">reset()</button>`
         const addAll = (zoneName, names) => names.length ? `<button type="button" class="le-code-call" data-add-all="${zoneName}">addAll()</button>` : ""
-        const runComment = `<span class="le-comment level-menu-site">// [initial, 6× pool, reactor, 3× pool, reservoir | factory | interferometer, subway, final]</span>`
+        const runComment = `<span class="le-comment">// [initial, 6× pool, reactor, 3× pool, reservoir | factory | interferometer, subway, final]</span>`
         menu.innerHTML = `
             <div class="level-menu-header">
                 <div class="level-menu-bar">
-                    <span class="level-menu-title"><span class="color-var">levelPool</span></span>
+                    <span class="level-menu-title"><span class="color-var">levelPool</span> <span class="color-symbol">{</span></span>
                     <span class="level-menu-bar-right">
+                        ${resetBtn}
                         <button type="button" class="le-code-call level-menu-close" data-close title="close (Esc)" aria-label="close">×</button>
                     </span>
                 </div>
             </div>
-            ${levelPoolMenu.collection("pool", "pool", pool, "", resetBtn, runComment)}
-            ${levelPoolMenu.collection("local", "local", local, "// progression levels from local storage", addAll("local", local))}
-            ${levelPoolMenu.collection("community", "community", community, "// all community progression maps are in pool", addAll("community", community), levelPoolMenu.siteLink)}
-            ${levelPoolMenu.collection("banned", "banned", banned, "// none", addAll("banned", banned))}`
+            ${levelPoolMenu.collection("pool", "pool", pool, "", "", runComment)}
+            ${levelPoolMenu.collection("local", "local", local, "", addAll("local", local), local.length ? "" : `<span class="le-comment">// progression levels from local storage</span>`)}
+            ${levelPoolMenu.collection("community", "communityProgression", community, "// all community progression maps are in pool", "", `<span class="le-comment">// ${levelPoolMenu.progressionNote}</span>`)}
+            ${levelPoolMenu.collection("banned", "banned", banned, "// none", addAll("banned", banned))}
+            <div class="color-symbol">}</div>`
     },
     zoneUnder(event) { //the zone a dragged level goes to, other levels only drop on the pool, pool levels drop anywhere else on the page and go back where they came from
         if (!levelPoolMenu.dragging) return null
@@ -2084,6 +2211,7 @@ const levelPoolMenu = {
         const menu = document.getElementById("level-pool")
         if (!menu) return
         seedRng.closeInspector()
+        controlsMenu.close()
         if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
         if (typeof menu.showPopover === "function") {
             if (!menu.matches(":popover-open")) menu.showPopover()
@@ -2122,12 +2250,14 @@ const levelPoolMenu = {
         if (event.key !== "Escape") return
         if (seedRng.isInspectorOpen()) seedRng.closeInspector()
         else if (levelPoolMenu.isOpen()) levelPoolMenu.close()
+        else if (controlsMenu.isOpen()) controlsMenu.close()
         else if (level.isTrainingMenuOpen()) level.closeTrainingMenu()
     })
-    for (const details of document.querySelectorAll('details[name="front-page-group"]')) { //one title page menu at a time, toggling a menu closes the training menu, level pool, and seed popover
+    for (const details of document.querySelectorAll('details[name="front-page-group"]')) { //one title page menu at a time, toggling a menu closes the training menu, level pool, controls, and seed popover
         details.addEventListener("toggle", () => {
             if (details.open && level.isTrainingMenuOpen()) level.closeTrainingMenu()
             if (levelPoolMenu.isOpen()) levelPoolMenu.close()
+            controlsMenu.close()
             if (seedRng.isInspectorOpen()) seedRng.closeInspector()
             if (details.id === "settings-details" && details.open) {
                 seedRng.updateSeedButton()
@@ -2161,8 +2291,6 @@ const levelPoolMenu = {
             pool.added = []
         } else if (button.dataset.addAll === "banned") {
             pool.banned = []
-        } else if (button.dataset.addAll === "community") {
-            pool.added = pool.added.filter(name => !level.communityLevels.includes(name)).concat(level.poolableLevels(level.communityLevels))
         } else if (button.dataset.addAll === "local") {
             pool.added = pool.added.filter(name => !level.localLevels().includes(name)).concat(level.poolableLevels(level.localLevels()))
         }

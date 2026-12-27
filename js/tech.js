@@ -286,10 +286,10 @@ const tech = {
         return tech.haveGunCheck("foam") || tech.isFoamBotUpgrade || tech.isFoamShot || tech.isFoamBall || tech.isFoamMine
     },
     hasWaveSourceCheck(includeTransverse = true) { //the wave gun or tech that makes waves from other guns, bots, or skins
-        return (tech.haveGunCheck("wave") && (includeTransverse || !tech.isTransverse)) || tech.isSoundBotUpgrade || (tech.isWavePacket && (tech.haveGunCheck("shotgun") || tech.haveGunCheck("grenades"))) || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
+        return (tech.haveGunCheck("wave") && (includeTransverse || !tech.isTransverse)) || tech.isSoundBotUpgrade || (tech.isWavePacket && (tech.haveGunCheck("shotgun") || tech.hasExplosiveDamageCheck() || tech.isExplodeMob)) || (!!tech.isFallWave + !!tech.isNormalMode + !!tech.isEntanglement + !!tech.isCoyote > 1)
     },
-    hasExplosiveDamageCheck(includeWavePacket = true) {
-        return tech.hasMissileSourceCheck() || tech.isBoomBotUpgrade || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb && (includeWavePacket || !tech.isWavePacket))
+    hasExplosiveDamageCheck() {
+        return tech.hasMissileSourceCheck() || tech.isBoomBotUpgrade || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb)
     },
     damageAdjustments() {
         let dmg = m.damageDone * m.fieldDamage * powerUps.difficulty.damageDone
@@ -462,6 +462,18 @@ const tech = {
                 if (label) label.innerHTML = tech.reserveAmmo > 0 ? powerUps.orb.ammo(tech.reserveAmmo) : "<em>(empty)</em>"
             }
         },
+        restartLevel() {
+            if (!tech.isPauseMenu() || tech.levelRestarts < 1 || !saveGame.isRewindable()) return
+            const name = "Poincaré recurrence"
+            const entry = tech.tech.find(item => item.name === name)
+            const restarts = tech.levelRestarts - 1
+            build.unPauseGrid() //also stops a second click before the checkpoint loads
+            saveGame.rewind(() => {
+                if (!entry.count) tech.giveTech(name) //chosen after the checkpoint, so pay for it again
+                tech.levelRestarts = restarts //set after loading or the checkpoint would give the restart back
+                mouseMove.lock()
+            })
+        },
         inverse(el) {
             if (!tech.isPauseMenu()) return
             const val = Number(el.value);
@@ -510,6 +522,8 @@ const tech = {
         },
         shotgunShell(value) {
             if (!tech.isPauseMenu()) return
+            if (value === "wave packet" && !tech.tech.find(t => t.name === value).canSelect()) return
+            const keepWave = value === "wave packet" && tech.isWavePacket //already acquired for explosions while another shot type was active
             //remove current shotgun tech
             if (tech.isNeedles) tech.removeTech("needle gun", false)
             if (tech.isRivets) tech.removeTech("rivet gun", false)
@@ -517,13 +531,12 @@ const tech = {
             if (tech.isFoamShot) tech.removeTech("foam-shot", false)
             if (tech.isLaserShot) tech.removeTech("photonic crystal", false)
             if (tech.isIceShot) tech.removeTech("ice-shot", false)
-            if (tech.isWavePacket) tech.removeTech("wave packet", false)
-            // if (tech.isIncendiary) tech.removeTech("incendiary ammunition", false)
+            if (tech.isWavePacket && !keepWave) tech.removeTech("wave packet", false)
             if (tech.isSporeFlea) tech.removeTech("siphonaptera", false)
             if (tech.isSporeWorm) tech.removeTech("nematodes", false)
 
             //add new tech
-            tech.giveTech(value, true)
+            if (!keepWave) tech.giveTech(value, true)
             build.generatePauseRight()
             build.generatePauseLeft()
         },
@@ -1777,7 +1790,7 @@ const tech = {
     },
     {
         name: "scarcity",
-        description: `${powerUps.orb.ammo()} give <strong>20x</strong> <strong class='color-ammo'>ammo</strong><br>to your ${powerUps.orb.gun()} that have <strong>0</strong> <strong class='color-ammo'>ammo</strong>`,
+        description: `${powerUps.orb.ammo()} give <strong>25x</strong> <strong class='color-ammo'>ammo</strong><br>to your ${powerUps.orb.gun()} that have <strong>0</strong> <strong class='color-ammo'>ammo</strong>`,
         maxCount: 1,
         count: 0,
         frequency: 1,
@@ -2825,8 +2838,7 @@ const tech = {
         },
         requires: "",
         effect() {
-            tech.nailBotCount++;
-            b.nailBot();
+            b.constructBot("nail")
         },
         remove() {
             if (this.count) {
@@ -2883,8 +2895,7 @@ const tech = {
         },
         requires: "",
         effect() {
-            tech.foamBotCount++;
-            b.foamBot();
+            b.constructBot("foam")
         },
         remove() {
             if (this.count) {
@@ -2939,8 +2950,7 @@ const tech = {
         allowed() { return true },
         requires: "",
         effect() {
-            tech.soundBotCount++;
-            b.soundBot();
+            b.constructBot("sound")
         },
         remove() {
             if (this.count) {
@@ -2997,8 +3007,7 @@ const tech = {
         },
         requires: "",
         effect() {
-            tech.boomBotCount++;
-            b.boomBot();
+            b.constructBot("boom")
         },
         remove() {
             if (this.count) {
@@ -3055,8 +3064,7 @@ const tech = {
         },
         requires: "max energy above 50",
         effect() {
-            tech.laserBotCount++;
-            b.laserBot();
+            b.constructBot("laser")
         },
         remove() {
             if (this.count) {
@@ -3113,8 +3121,7 @@ const tech = {
         },
         requires: "",
         effect() {
-            b.orbitBot();
-            tech.orbitBotCount++;
+            b.constructBot("orbit")
         },
         remove() {
             if (this.count) {
@@ -3177,8 +3184,7 @@ const tech = {
         },
         requires: "",
         effect() {
-            tech.dynamoBotCount++;
-            b.dynamoBot();
+            b.constructBot("dynamo")
         },
         remove() {
             if (this.count) {
@@ -3288,6 +3294,27 @@ const tech = {
         }
     },
     {
+        name: "replication",
+        description: `after you construct a <strong class='color-bot' data-help='bot'>bot</strong><span style ="float: right;"><span class="expend" data-help="expend">expend</span> ${powerUps.orb.research(4)}</span><br>construct a second <strong class='color-bot' data-help='bot'>bot</strong> of the same type`,
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        isBotTech: true,
+        allowed() {
+            return (b.totalBots() > 0 || tech.botSpawner || tech.isBarycenter || tech.rewindBotCount) && (powerUps.research.count > 3 || build.isExperimentSelection)
+        },
+        requires: "at least 1 bot, scrap bots, barycenter, or causality bots, 4 research",
+        effect() {
+            powerUps.research.expend(4)
+            tech.isBotReplication = true
+        },
+        remove() {
+            tech.isBotReplication = false
+            if (this.count) powerUps.research.changeRerolls(4)
+        }
+    },
+    {
         name: "open-source",
         description: `${powerUps.orb.tech()} ${powerUps.orb.field()} ${powerUps.orb.gun()} have <strong>+1</strong> <strong class='color-bot' data-help='bot'>bot</strong> <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ce</span></strong><br><strong>3x</strong> <em class='flicker'>chance</em> for ${powerUps.orb.tech()} with <strong class='color-bot' data-help='bot'>bots</strong>`,
         maxCount: 1,
@@ -3343,25 +3370,10 @@ const tech = {
             simulation.drawCursor = simulation.drawCursorBasic //set cross hairs
 
             simulation.makeGunHUD();
-            //double bots
-            for (let i = 0; i < tech.nailBotCount; i++) b.nailBot();
-            tech.nailBotCount *= 2
-            for (let i = 0; i < tech.laserBotCount; i++) b.laserBot();
-            tech.laserBotCount *= 2
-            for (let i = 0; i < tech.foamBotCount; i++) b.foamBot();
-            tech.foamBotCount *= 2
-            for (let i = 0; i < tech.boomBotCount; i++) b.boomBot();
-            tech.boomBotCount *= 2
-            for (let i = 0; i < tech.orbitBotCount; i++) b.orbitBot();
-            tech.orbitBotCount *= 2
-            for (let i = 0; i < tech.dynamoBotCount; i++) b.dynamoBot();
-            tech.dynamoBotCount *= 2
-            for (let i = 0; i < tech.soundBotCount; i++) b.soundBot();
-            tech.soundBotCount *= 2
-            for (let i = 0; i < tech.plasmaBotCount; i++) b.plasmaBot();
-            tech.plasmaBotCount *= 2
-            for (let i = 0; i < tech.missileBotCount; i++) b.missileBot();
-            tech.missileBotCount *= 2
+            for (const type of ["nail", "laser", "foam", "boom", "orbit", "dynamo", "sound", "plasma", "missile"]) {
+                const count = tech[`${type}BotCount`]
+                for (let i = 0; i < count; i++) b.constructBot(type)
+            }
         },
         remove() {
             // if (this.count) {
@@ -3415,16 +3427,15 @@ const tech = {
             return b.totalBots() === 0 && (powerUps.research.count > 2 || build.isExperimentSelection)
         },
         requires: "no bots",
+        botType: "orbit", //what its 3 bots are now, upgrades convert them
         effect() {
-            for (let i = 0; i < 3; i++) {
-                b.orbitBot();
-                tech.orbitBotCount++;
-            }
+            this.botType = "orbit"
+            for (let i = 0; i < 3; i++) b.constructBot("orbit")
             powerUps.research.expend(3)
         },
         remove() {
             if (this.count) {
-                tech.orbitBotCount -= this.count * 3;
+                tech[`${this.botType}BotCount`] -= this.count * 3;
                 b.clearPermanentBots();
                 b.respawnBots();
                 powerUps.research.changeRerolls(3)
@@ -3469,68 +3480,11 @@ const tech = {
         effect() {
             requestAnimationFrame(() => {
                 powerUps.research.expend(3)
-                //fill array of available bots
-                const notUpgradedBots = []
-                const num = 2
-                notUpgradedBots.push(() => {
-                    tech.giveTech("nail-bot upgrade")
-                    for (let i = 0; i < num; i++) {
-                        b.nailBot()
-                        tech.nailBotCount++;
-                    }
-                    simulation.inGameConsole(`tech.isNailBotUpgrade = true`)
-                })
-                notUpgradedBots.push(() => {
-                    tech.giveTech("foam-bot upgrade")
-                    for (let i = 0; i < num; i++) {
-                        b.foamBot()
-                        tech.foamBotCount++;
-                    }
-                    simulation.inGameConsole(`tech.isFoamBotUpgrade = true`)
-                })
-                notUpgradedBots.push(() => {
-                    tech.giveTech("sound-bot upgrade")
-                    for (let i = 0; i < num; i++) {
-                        b.soundBot()
-                        tech.soundBotCount++;
-                    }
-                    simulation.inGameConsole(`tech.isSoundBotUpgrade = true`)
-                })
-                notUpgradedBots.push(() => {
-                    tech.giveTech("boom-bot upgrade")
-                    for (let i = 0; i < num; i++) {
-                        b.boomBot()
-                        tech.boomBotCount++;
-                    }
-                    simulation.inGameConsole(`tech.isBoomBotUpgrade = true`)
-                })
-                notUpgradedBots.push(() => {
-                    tech.giveTech("laser-bot upgrade")
-                    for (let i = 0; i < num; i++) {
-                        b.laserBot()
-                        tech.laserBotCount++;
-                    }
-                    simulation.inGameConsole(`tech.isLaserBotUpgrade = true`)
-                })
-                notUpgradedBots.push(() => {
-                    tech.giveTech("orbital-bot upgrade")
-                    for (let i = 0; i < num; i++) {
-                        b.orbitBot()
-                        tech.orbitBotCount++;
-                    }
-                    simulation.inGameConsole(`tech.isOrbitBotUpgrade = true`)
-                })
-                notUpgradedBots.push(() => {
-                    tech.giveTech("dynamo-bot upgrade")
-                    for (let i = 0; i < num; i++) {
-                        b.dynamoBot()
-                        tech.dynamoBotCount++;
-                    }
-                    simulation.inGameConsole(`tech.isDynamoBotUpgrade = true`)
-                })
-
-                const pickBot = typeof seedRng !== "undefined" ? seedRng.pick("botUpgrade", notUpgradedBots) : notUpgradedBots[Math.floor(Math.random() * notUpgradedBots.length)]
-                pickBot() //choose random function from the array and run it
+                const types = ["nail", "foam", "sound", "boom", "laser", "orbit", "dynamo"]
+                const type = typeof seedRng !== "undefined" ? seedRng.pick("botUpgrade", types) : types[Math.floor(Math.random() * types.length)]
+                tech.giveTech(type === "orbit" ? "orbital-bot upgrade" : type + "-bot upgrade")
+                for (let i = 0; i < 2; i++) b.constructBot(type)
+                simulation.inGameConsole(`tech.is${type[0].toUpperCase() + type.slice(1)}BotUpgrade = true`)
             })
         },
         remove() { }
@@ -4715,6 +4669,30 @@ const tech = {
         }
     },
     {
+        name: "renormalization",
+        descriptionFunction() {
+            const health = "<strong class='color-h' data-help='health'>health</strong> and "
+            const heal = `<strong class='color-h' data-help='health'>heal</strong> to max ${health}`
+            return `after a <strong>boss</strong> <strong>dies</strong> <strong>+5</strong> max ${tech.isEnergyHealth ? "" : health}<strong class='energy' data-help='energy'>energy</strong><br>${tech.isEnergyHealth ? "" : heal}regen to max <strong class='energy' data-help='energy'>energy</strong>`
+        },
+        maxCount: 1,
+        count: 0,
+        frequency: 1,
+        frequencyDefault: 1,
+        isMobDeathTech: true,
+        isHealTech: true,
+        allowed() {
+            return true
+        },
+        requires: "",
+        effect() {
+            tech.isBossHeal = true;
+        },
+        remove() {
+            tech.isBossHeal = false;
+        }
+    },
+    {
         name: "antiscience",
         descriptionFunction() {
             let cost = 0.1 * m.defense()
@@ -5216,9 +5194,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.isImmortal
+            return tech.isImmortal && !simulation.isTraining
         },
-        requires: "quantum immortality",
+        requires: "quantum immortality, not training",
         effect() {
             tech.isImmortalRewind = true
             m.damageReduction *= 0.7
@@ -6440,7 +6418,7 @@ const tech = {
         }
     },
     {
-        name: "replication",
+        name: "prion",
         description: "<strong>+10%</strong> chance to <strong class='color-dup' data-help='duplicate'>duplicate</strong> new <strong>power ups</strong><br><strong>+10%</strong> chance to get <strong class='color-junk' data-help='junk'>JUNK</strong> <strong class='color-choice' data-help='choice'><span>ch</span><span>oi</span><span>ces</span></strong>",
         maxCount: 9,
         count: 0,
@@ -8099,8 +8077,6 @@ const tech = {
                     mode = 4
                 } else if (tech.isIceShot) {
                     mode = 5
-                    // } else if (tech.isIncendiary) {
-                    //     mode = 6
                 } else if (tech.isSporeFlea) {
                     mode = 7
                 } else if (tech.isSporeWorm) {
@@ -8108,6 +8084,7 @@ const tech = {
                 } else if (tech.isWavePacket) {
                     mode = 10
                 }
+                const showWave = mode === 10 || tech.tech.find(t => t.name === "wave packet").canSelect()
                 const isSel = (val) => (val === mode ? 'selected' : '');
                 menu = `
         <select name="shotgun-mod" id="shotgun-mod" onchange="tech.inputHTML.shotgunShell(this.value)" style="float: right;">
@@ -8118,15 +8095,13 @@ const tech = {
             <option value="foam-shot" ${isSel(3)}>foam-shot</option>
             <option value="photonic crystal" ${isSel(4)}>photonic crystal</option>
             <option value="ice-shot" ${isSel(5)}>ice-shot</option>
-            ${tech.isIncendiary ? "" : `<option value="wave packet" ${isSel(10)}>wave packet</option>`}
+            ${showWave ? `<option value="wave packet" ${isSel(10)}>wave packet</option>` : ""}
             <option value="siphonaptera" ${isSel(7)}>siphonaptera</option>
             <option value="nematodes" ${isSel(8)}>nematodes</option>
         </select>`;
-                //<option value="incendiary ammunition" ${isSel(6)}>incendiary ammunition</option>
             }
 
             return `when <span class="color-paused" data-help="pause">PAUSED</span> you can select<br>your <strong>shotgun</strong> ${powerUps.orb.tech()} type${menu}`;
-            // return `when <span class="color-paused">PAUSED</span> swap your <strong>shotgun</strong> type<br>`
         },
         isGunTech: true,
         maxCount: 1,
@@ -8249,17 +8224,21 @@ const tech = {
     },
     {
         name: "wave packet",
-        description: "<strong>shotgun</strong> and <strong>grenades</strong> generate <strong>waves</strong>",
+        description: "<strong class='explode' data-help='explode'>explosions</strong> and <strong>shotgun</strong> blasts<br>generate <strong>waves</strong>",
         isGunTech: true,
         maxCount: 1,
         count: 0,
         frequency: 2,
         frequencyDefault: 2,
-        allowed() {
-            return (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isFoamShot && !tech.isIceShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot && !tech.isIncendiary) ||
-                (tech.haveGunCheck("grenades") && !tech.isNeutronBomb && !tech.isExplodeRadio && !tech.isExplosionHarm)
+        canSelect() { //shotgun shell replaces the current shot type, but still needs compatible explosives
+            return !tech.isExplodeRadio && !tech.isExplosionHarm && !tech.isSmartRadius
         },
-        requires: "shotgun, grenades, not nail-shot, rivets, foam-shot, ice-shot, worm-shot, flea-shot, needles, photonic crystal, incendiary ammunition, neutron bomb, iridium-192, acetone peroxide",
+        allowed() {
+            return this.canSelect() &&
+                ((tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isRivets && !tech.isFoamShot && !tech.isIceShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isNeedles && !tech.isLaserShot) ||
+                    tech.hasExplosiveDamageCheck() || tech.isExplodeMob)
+        },
+        requires: "shotgun, grenades, an explosive damage source, not nail-shot, rivets, foam-shot, ice-shot, worm-shot, flea-shot, needles, photonic crystal, neutron bomb, iridium-192, acetone peroxide, shaped charge",
         effect() {
             tech.isWavePacket = true;
         },
@@ -8392,6 +8371,26 @@ const tech = {
         }
     },
     {
+        name: "ice-VII",
+        link: `<a target="_blank" href='https://en.wikipedia.org/wiki/Ice_VII' class="link">ice-VII</a>`,
+        description: "<strong>1.5x</strong> <strong class='color-s' data-help='slow'>freeze</strong> duration<br><strong>1.5x</strong> <strong class='color-s' data-help='slow'>ice IX</strong> duration",
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return (m.fieldMode === 4 && simulation.molecularMode === 2) || tech.isNeedleIce || (m.coupling > 10 && (m.fieldMode === 2 || m.fieldMode === 0)) || tech.iceIXOnDeath || tech.isIceShot
+        },
+        requires: "ice IX",
+        effect() {
+            tech.isIceVII = true
+        },
+        remove() {
+            tech.isIceVII = false
+        }
+    },
+    {
         name: "incendiary ammunition",
         description: `<strong>nail gun</strong>, <strong>shotgun</strong>, <strong>needles</strong>, <strong>super balls</strong>, <strong>drones</strong><br>are loaded with <strong class='explode' data-help='explode'>explosives</strong><span style ="float: right;"><span class="expend" data-help="expend">expend</span> ${powerUps.orb.research(2)}</span>`,
         isGunTech: true,
@@ -8400,7 +8399,7 @@ const tech = {
         frequency: 1,
         frequencyDefault: 1,
         allowed() {
-            return ((tech.haveGunCheck("shotgun") && !tech.isRivets && !tech.isWavePacket)
+            return ((tech.haveGunCheck("shotgun") && !tech.isRivets)
                 || tech.haveGunCheck("nail gun")
                 || (m.fieldMode === 4 && simulation.molecularMode === 4)
                 || ((tech.haveGunCheck("super balls") || tech.isSuperMine) && !tech.isSuperBounce && !tech.isSlime && !tech.isRicochet)
@@ -8409,7 +8408,7 @@ const tech = {
                 || (tech.haveGunCheck("drones") && !tech.foreverDroneCount && !tech.isDroneRadioactive && !tech.isDroneTeleport))
                 && !tech.isNailCrit && !(tech.isRicochet && (tech.haveGunCheck("nail gun") || tech.isNailShot)) && (build.isExperimentSelection || powerUps.research.count > 1)
         },
-        requires: "nail gun, shotgun, needles, super balls, drones, not supercritical fission, ricochet, irradiated drones, burst drones, polyurethane, slime, wave packet",
+        requires: "nail gun, shotgun, needles, super balls, drones, not supercritical fission, ricochet, irradiated drones, burst drones, polyurethane, slime",
         effect() {
             tech.isIncendiary = true
             powerUps.research.expend(2)
@@ -8801,8 +8800,7 @@ const tech = {
         },
         requires: "not available, only used internally",
         effect() {
-            tech.missileBotCount++;
-            b.missileBot();
+            b.constructBot("missile")
         },
         remove() { }
     },
@@ -8823,8 +8821,7 @@ const tech = {
         },
         requires: "missiles, not launch system",
         effect() {
-            tech.missileBotCount++;
-            b.missileBot();
+            b.constructBot("missile")
             if (tech.haveGunCheck("missiles", false)) b.removeGun("missiles") //remove your last gun
             powerUps.research.expend(1)
         },
@@ -9036,7 +9033,7 @@ const tech = {
         frequency: 1,
         frequencyDefault: 1,
         allowed() {
-            return !tech.isImmuneExplosion && tech.explosiveRadius === 1 && !tech.isSmallExplosion && !tech.isBlockExplode && !tech.fragments && tech.hasExplosiveDamageCheck(false)
+            return !tech.isImmuneExplosion && tech.explosiveRadius === 1 && !tech.isSmallExplosion && !tech.isBlockExplode && !tech.fragments && !tech.isWavePacket && tech.hasExplosiveDamageCheck()
         },
         requires: "an explosive damage source, not ammonium nitrate, nitroglycerin, chain reaction, fragmentation, electric armor, wave packet",
         effect() {
@@ -9113,7 +9110,7 @@ const tech = {
         frequencyDefault: 2,
         isBadRandomOption: true,
         allowed() {
-            return tech.hasExplosiveDamageCheck(false) && !tech.isSmallExplosion
+            return tech.hasExplosiveDamageCheck() && !tech.isSmallExplosion && !tech.isWavePacket
         },
         requires: "an explosive damage source, not nitroglycerin, wave packet",
         effect() {
@@ -9151,9 +9148,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return !tech.isImmuneExplosion && (build.isExperimentSelection || powerUps.research.count > 1) && (tech.hasMissileSourceCheck() || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb && !tech.isWavePacket)) //not boom-bots, their explosions already stop short of you
+            return !tech.isImmuneExplosion && !tech.isWavePacket && (build.isExperimentSelection || powerUps.research.count > 1) && (tech.hasMissileSourceCheck() || tech.isIncendiary || tech.isPulseLaser || tech.isTokamak || (tech.haveGunCheck("grenades") && !tech.isNeutronBomb)) //not boom-bots, their explosions already stop short of you
         },
-        requires: "an explosive damage source, not rocket propelled grenade",
+        requires: "an explosive damage source, not rocket propelled grenade, wave packet",
         effect() {
             tech.isSmartRadius = true;
             powerUps.research.expend(2)
@@ -9720,6 +9717,30 @@ const tech = {
         }
     },
     {
+        name: "chemotaxis",
+        cost: 3,
+        descriptionFunction() {
+            return `${b.guns[6].nameString('s')} can sense <strong>unseen</strong> mobs and<br>find a <strong>path</strong> to them<span style="float: right;"><span class="expend" data-help="expend">expend</span> ${powerUps.orb.research(this.cost)}</span>`
+        },
+        isGunTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        allowed() {
+            return (tech.haveGunCheck("spores") || (m.fieldMode === 4 && simulation.molecularMode === 0) || tech.isSporeWorm || tech.isSporeFlea) && (build.isExperimentSelection || powerUps.research.count > this.cost - 1)
+        },
+        requires: "spores, worms, fleas",
+        effect() {
+            tech.isChemotaxis = true
+            powerUps.research.expend(this.cost)
+        },
+        remove() {
+            tech.isChemotaxis = false
+            if (this.count) powerUps.research.changeRerolls(this.cost)
+        }
+    },
+    {
         name: "mutualism",
         descriptionFunction() {
             const resource = tech.isEnergyHealth ? "<strong class='energy' data-help='energy'>energy</strong>" : "<strong class='color-h' data-help='health'>health</strong>"
@@ -10206,11 +10227,6 @@ const tech = {
             tech.giveTech("foam-bot upgrade")
             tech.giveTech("foam-bot")
             tech.giveTech("foam-bot")
-            // requestAnimationFrame(() => {  })
-            // for (let i = 0; i < 1; i++) {
-            //     b.foamBot()
-            //     tech.foamBotCount++;
-            // }
             simulation.inGameConsole(`tech.isFoamBotUpgrade = true`)
             if (tech.haveGunCheck("foam", false)) b.removeGun("foam")
             powerUps.research.expend(2)
@@ -12433,8 +12449,7 @@ const tech = {
         },
         requires: "plasma torch, not plasma ball, refractory metal, electric potential, dielectric",
         effect() {
-            tech.plasmaBotCount++;
-            b.plasmaBot();
+            b.constructBot("plasma")
             if (build.isExperimentSelection) {
                 document.getElementById("field-" + m.fieldMode).classList.remove("build-field-selected");
                 document.getElementById("field-0").classList.add("build-field-selected");
@@ -12620,10 +12635,11 @@ const tech = {
         link: `<a target="_blank" href='https://en.wikipedia.org/wiki/Nonthermal_plasma' class="link">cold plasma</a>`,
         descriptionFunction() {
             const freeze = `<strong class='color-s' data-help='slow'>freeze</strong>`
-            const time = `for <strong>${((120 + tech.iceIXFreezeTime - 150) / 60).toFixed(0)}</strong> seconds`
+            const scale = tech.isIceVII ? 1.5 : 1
+            const time = `for <strong>${(scale * (120 + tech.iceIXFreezeTime - 150) / 60).toFixed(0)}</strong> seconds`
             if (tech.plasmaBotCount && m.fieldMode !== 5) return `<strong class='color-bot' data-help='bot'>plasma-bot</strong> beams<br>${freeze} mobs ${time}`
             if (tech.isPlasmaBall) return `<strong class='color-plasma' data-help='plasma'>plasma</strong> ball and its arcs<br>${freeze} mobs ${time}`
-            return `a cold wave bounces along your <strong class='color-plasma' data-help='plasma'>plasma</strong> stream<br>${freeze} mobs it touches for <strong>${((240 + tech.iceIXFreezeTime - 150) / 60).toFixed(0)}</strong> seconds`
+            return `a cold wave bounces along your <strong class='color-plasma' data-help='plasma'>plasma</strong> stream<br>${freeze} mobs it touches for <strong>${(scale * (240 + tech.iceIXFreezeTime - 150) / 60).toFixed(0)}</strong> seconds`
         },
         isFieldTech: true,
         maxCount: 1,
@@ -12784,6 +12800,37 @@ const tech = {
             m.setMovement();
             b.setFireCD();
             if (this.count > 0) powerUps.research.changeRerolls(3)
+        }
+    },
+    {
+        name: "Poincaré recurrence",
+        cost: 3,
+        restarts: 3,
+        descriptionFunction() {
+            const paused = `when <span class="color-paused" data-help="pause">PAUSED</span> click`
+            if (this.count > 0 && !this.isLost && tech.isPauseMenu()) {
+                const isReady = saveGame.isRewindable()
+                return `${paused} to <strong>rewind</strong> to the <strong data-help="checkpoint">checkpoint</strong><br><button onclick="event.stopPropagation(); tech.inputHTML.restartLevel()" type="button" ${isReady && tech.levelRestarts > 0 ? "" : "disabled"}><strong>restart level</strong></button><em style="float: right;">(${isReady ? `${tech.levelRestarts} left` : "no checkpoint"})</em>`
+            }
+            return `${paused} to <strong>restart</strong> this <strong>level</strong><br><strong>${this.count > 0 ? tech.levelRestarts : this.restarts}</strong> times<span style="float: right;"><span class="expend" data-help="expend">expend</span> ${powerUps.orb.research(this.cost)}</span>`
+        },
+        isFieldTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 2,
+        frequencyDefault: 2,
+        isInput: true,
+        allowed() {
+            return (m.fieldMode === 6 || m.fieldMode === 8) && !simulation.isTraining && (build.isExperimentSelection || powerUps.research.count >= this.cost)
+        },
+        requires: "time dilation or pilot wave, 3 research, not training",
+        effect() {
+            powerUps.research.expend(this.cost)
+            tech.levelRestarts = this.restarts
+        },
+        remove() {
+            if (this.count && tech.levelRestarts === this.restarts) powerUps.research.changeRerolls(this.cost) //no refund after it's used
+            tech.levelRestarts = 0
         }
     },
     {
@@ -13040,6 +13087,25 @@ const tech = {
         },
         remove() {
             tech.isInPilot = false
+        }
+    },
+    {
+        name: "hydrostatic equilibrium",
+        description: `<strong>pilot wave</strong> shapes <strong class='block' data-help='block'>blocks</strong> into a<br>dense <strong>ball</strong> based on their total mass`,
+        isFieldTech: true,
+        maxCount: 1,
+        count: 0,
+        frequency: 3,
+        frequencyDefault: 3,
+        allowed() {
+            return m.fieldMode === 8
+        },
+        requires: "pilot wave",
+        effect() {
+            tech.isPilotMerge = true
+        },
+        remove() {
+            tech.isPilotMerge = false
         }
     },
     {
@@ -13953,8 +14019,7 @@ const tech = {
         requires: "",
         effect() {
             for (let i = 0; i < 100; i++) {
-                b.randomBot(m.pos, false)
-                bullet[bullet.length - 1].endCycle = simulation.cycle + 800 + 1000 * Math.random() //15 seconds
+                b.randomBot(m.pos, 800 + 1000 * Math.random())
             }
         },
         remove() { }
@@ -15953,52 +16018,18 @@ const tech = {
         },
         requires: "at least 3 bots",
         effect() {
-            const total = b.totalBots();
-            tech.dynamoBotCount = 0;
-            tech.nailBotCount = 0;
-            tech.laserBotCount = 0;
-            tech.orbitBotCount = 0;
-            tech.foamBotCount = 0;
-            tech.soundBotCount = 0;
-            tech.boomBotCount = 0;
-            tech.plasmaBotCount = 0;
-            tech.missileBotCount = 0;
+            const total = b.totalBots()
+            b.zeroBotCount()
             for (let i = 0; i < bullet.length; i++) {
                 if (bullet[i].botType) bullet[i].endCycle = 0
             }
-
-            const bots = [
-                () => {
-                    b.nailBot();
-                    tech.nailBotCount++;
-                },
-                () => {
-                    b.foamBot();
-                    tech.foamBotCount++;
-                },
-                () => {
-                    b.soundBot();
-                    tech.soundBotCount++;
-                },
-                () => {
-                    b.boomBot();
-                    tech.boomBotCount++;
-                },
-                () => {
-                    b.laserBot();
-                    tech.laserBotCount++;
-                },
-                () => {
-                    b.orbitBot();
-                    tech.orbitBotCount++
-                },
-                () => {
-                    b.dynamoBot();
-                    tech.dynamoBotCount++
-                }
-            ]
-            const index = Math.floor(Math.random() * bots.length)
-            for (let i = 0; i < total; i++) bots[index]()
+            const types = ["nail", "foam", "sound", "boom", "laser", "orbit", "dynamo"]
+            const type = types[Math.floor(Math.random() * types.length)]
+            for (let i = 0; i < total; i++) { //replace existing bots without granting new ones
+                b[`${type}Bot`]()
+                tech[`${type}BotCount`]++
+            }
+            tech.tech.find(t => t.name === "Klemperer rosette").botType = type
         },
         remove() { }
     },
@@ -16756,6 +16787,7 @@ const tech = {
     // isEnergyRecovery: null,
     // isHealthRecovery: null,
     // energyLossCount: null,
+    // levelRestarts: null,
     // isDeathAvoid: null,
     // isDeathAvoidedThisLevel: null,
     // plasmaRangeScale: null,
@@ -16772,6 +16804,7 @@ const tech = {
     // botSpawner: null,
     // isBotSpawnerReset: null,
     // isSporeFollow: null,
+    // isChemotaxis: null,
     // isIrradiated: null,
     // isEnergyHealth: null,
     // isStun: null,
@@ -16887,6 +16920,7 @@ const tech = {
     // isAmmoFoamSize: null,
     // isLaminarFoam: null,
     // isIceIX: null,
+    // isIceVII: null,
     // isDupDamage: null,
     // isDupEnergy: null,
     // isFireRateForGuns: null,
@@ -17093,6 +17127,7 @@ const tech = {
     // isEnergyDefense: null,
     // isNewWormHoleDamage: null,
     // isNoDeath: null,
+    // isBossHeal: null,
     // isDeathTech: null,
     // isDeathTechTriggered: null,
     // isRebar: null,

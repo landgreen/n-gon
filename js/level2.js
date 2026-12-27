@@ -12641,10 +12641,10 @@ Object.assign(moreLevels, {
                     }
                 }
                 if (best.who) {
-                    b.explosion(path[1], explosionRadius, "rgba(0,0,0,0)")
+                    b.explosionHostile(path[1], explosionRadius, "rgba(0,0,0,0)")
                     const off = explosionRadius * 1.2
-                    b.explosion({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
-                    b.explosion({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
+                    b.explosionHostile({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
+                    b.explosionHostile({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
                 }
                 //draw laser beam
                 ctx.beginPath();
@@ -14454,7 +14454,7 @@ Object.assign(moreLevels, {
             me.leaveBody = false;
             me.isDropPowerUp = false;
             me.onHit = function () {
-                b.explosion(this.position, (tech.isMissileBig ? 210 : 180) + 60 * Math.random())
+                b.explosionHostile(this.position, (tech.isMissileBig ? 210 : 180) + 60 * Math.random())
                 this.death()
             }
             me.do = function () {
@@ -15751,10 +15751,10 @@ Object.assign(moreLevels, {
                     }
                 }
                 if (best.who) {
-                    b.explosion(path[1], explosionRadius, "rgba(0,0,0,0)")
+                    b.explosionHostile(path[1], explosionRadius, "rgba(0,0,0,0)")
                     const off = explosionRadius * 1.2
-                    b.explosion({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
-                    b.explosion({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
+                    b.explosionHostile({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
+                    b.explosionHostile({ x: path[1].x + off * (Math.random() - 0.5), y: path[1].y + off * (Math.random() - 0.5) }, explosionRadius, "rgba(0,0,0,0.7)")
                 }
                 //draw laser beam
                 ctx.beginPath();
