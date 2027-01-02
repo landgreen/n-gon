@@ -67,7 +67,7 @@ const autopilot = {
     settingsHTML: () => "", //the autopilot tech's settings, once it's loaded
 
     made: [], //{ kind, who, args, cycle } what this level's helpers made, cleared as each level starts
-    watched: ["boost", "elevator", "train", "spinner", "doorMap", "door", "transport", "mover", "button", "toggle", "wind", "portal", "hazard", "laser", "gravityZone", "effectZone"],
+    watched: ["boost", "elevator", "train", "spinner", "doorMap", "door", "transport", "button", "toggle", "wind", "portal", "hazard", "laser", "gravityZone", "effectZone"],
     watchLevel() { //wraps each helper once, setup() runs it again for helpers added later, like in the unit tests
         for (const kind of autopilot.watched) {
             const make = level[kind]

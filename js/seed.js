@@ -522,7 +522,7 @@ const seedRng = {
             || {};
         const mode = typeof powerUps !== "undefined" && powerUps.difficulty?.mode ? powerUps.difficulty.mode(diff) : 2;
         const { tiers, bossTiers, mobOrder, mobTierOrder } = seedRng.forecastLists(seed, diff);
-        const mobTier = Number(options.mobTier) || (options.isTraining ? 1 : 0); //the same default as the editor's test and level.start()
+        const mobTier = options.isTraining ? Number(options.mobTier) || 1 : 0; //the same as the editor's test and level.start()
         const depth = Math.max(1, options.depth ?? (options.isTraining ? 1 : 5)); //level.levelsCleared while it's tested
         let tier = mobTier;
         let mobs = [];

@@ -3,7 +3,6 @@
 // module aliases
 const Engine = Matter.Engine,
     Events = Matter.Events,
-    Composites = Matter.Composites,
     Composite = Matter.Composite,
     Constraint = Matter.Constraint,
     Vertices = Matter.Vertices,
@@ -101,54 +100,14 @@ function playerOnGroundCheck(event) {
         if (!m.onGround) {
             m.onGround = true;
             if (m.crouch) {
+                m.softLandingCycle = m.cycle + 3 //no stun
                 if (m.checkHeadClear()) {
                     m.undoCrouch();
                 } else {
                     m.yOffGoal = m.yOffWhen.crouch;
                 }
-            } else {
-                //sets a hard land where player stays in a crouch for a bit and can't jump
-                //crouch is forced in groundControl below
-
-                const momentum = m.down(player.velocity) * player.mass //player mass is 5 so this triggers at 26 down velocity, unless the player is holding something
-                if (momentum > m.hardLanding && !(input.up && Math.abs(m.side(player.velocity)) > 7.5)) { //&& !input.up
-                    m.doCrouch();
-                    m.yOff = m.yOffWhen.jump;
-                    m.hardLandCD = m.cycle + m.hardLandCDScale * Math.min(momentum / 6.5 - 6, 40)
-                    // m.hardLandCD = m.cycle + m.hardLandCDScale * Math.min(0.2 * momentum - 7.5, 60)
-                    if (tech.isFallWave && tech.isFallingDamage && momentum < 150) {
-                        simulation.ephemera.push({
-                            count: Math.floor(0.13 * m.hardLandCDScale * (momentum / 6.5 - 6)), //cycles before it self removes
-                            where: m.near(0, 140 * player.scale),
-                            do() {
-                                this.count--
-                                if (this.count < 0) simulation.removeEphemera(this)
-                                b.isoWave360Solo(this.where, 39 * Math.sqrt(tech.bulletsLastLonger), tech.waveBeamSpeed, true)
-                            },
-                        })
-                    }
-                } else {
-                    m.yOffGoal = m.yOffWhen.stand;
-                }
-                //falling damage
-                if (tech.isFallingDamage && m.immuneCycle < m.cycle && momentum > 150) {
-                    // m.takeDamage(Math.min(Math.sqrt(momentum - 100) * 0.02, 0.4) * spawn.dmgToPlayerByLevelsCleared());
-                    const dmg = Math.min(Math.sqrt(momentum - 100) * 0.04, 0.8)
-                    m.takeDamage(dmg);
-                    if (tech.isFallWave) {
-                        simulation.ephemera.push({
-                            count: Math.floor(0.13 * m.hardLandCDScale * (momentum / 6.5 - 6)), //cycles before it self removes
-                            where: m.near(0, 140 * player.scale),
-                            do() {
-                                this.count--
-                                if (this.count < 0) simulation.removeEphemera(this)
-                                b.isoWave360Solo(this.where, 333 * Math.sqrt(tech.bulletsLastLonger), tech.waveBeamSpeed, true)
-                            },
-                        })
-                    }
-                    if (m.immuneCycle < m.cycle + m.collisionImmuneCycles) m.immuneCycle = m.cycle + m.collisionImmuneCycles; //player is immune to damage for 30 cycles
-                }
-            }
+            } else m.yOffGoal = m.yOffWhen.stand
+            if (m.down(player.velocity) * player.mass > 0.5 * m.hardLanding) m.landingUntil = m.cycle + 2 //their feet reach the ground up to a cycle before it stops them, see landPlayer()
         }
     }
 
@@ -178,7 +137,7 @@ function playerOffGroundCheck(event) {
         if (pairs[i].bodyA === jumpSensor || pairs[i].bodyB === jumpSensor) {
             m.onGround = false
             m.lastOnGroundCycle = m.cycle
-            m.hardLandCD = 0
+            m.hardLandCD = m.landingUntil = m.softLandingCycle = 0
             if (m.crouch && m.checkHeadClear()) m.undoCrouch()
             m.yOffGoal = m.crouch ? m.yOffWhen.crouch : m.yOffWhen.jump
             return
@@ -413,7 +372,51 @@ function trackLastTouchedBlock(event) {
 }
 
 
-const playerSweep = { body: null, x: 0, y: 0 }
+function landPlayer() { //after each physics step, a hard landing is from how hard the ground really stopped the player, so a rising lift is harder, and a loose block is softer
+    const speed = m.down(Vector.sub(player.position, player.positionPrev))
+    //The foot sensor can skip a thin floor. The stopping impulse on the body still counts.
+    const isStopping = (playerSweep.speed - speed) * player.mass > (playerSweep.impact ? 5 : 20)
+    if (isStopping) {
+        for (const { isActive, isSensor, impulse, collision } of engine.pairs.list) { //only pushes up count, a block that falls on them pushes down as hard as the ground pushes back
+            if (!isActive || isSensor || (collision.parentA !== player && collision.parentB !== player)) continue
+            if ((collision.parentA === player ? collision.parentB : collision.parentA).alive) continue //a mob
+            playerSweep.impact += m.down(collision.normal) * (collision.parentA === player ? -impulse : impulse)
+        }
+    }
+    const momentum = playerSweep.impact
+    if (isStopping && speed * player.mass > 0.1 * momentum && momentum > 0) { //on a block that's on the floor it takes a few cycles, wait for all of it
+        m.landingUntil = m.cycle + 2
+        return
+    }
+    playerSweep.impact = 0
+    if (momentum) m.landingUntil = 0
+    if (momentum < Math.min(m.hardLanding, 130)) return
+    const wave = radius => {
+        if (tech.isFallWave) simulation.ephemera.push({
+            count: Math.floor(0.13 * m.hardLandCDScale * (momentum / 6.5 - 6)), //cycles before it self removes
+            where: m.near(0, 140 * player.scale),
+            do() {
+                this.count--
+                if (this.count < 0) simulation.removeEphemera(this)
+                b.isoWave360Solo(this.where, radius * Math.sqrt(tech.bulletsLastLonger), tech.waveBeamSpeed, true)
+            },
+        })
+    }
+    //stay in a crouch for a bit and can't jump, player mass is 5 so this is at 26 down velocity, unless the player is holding something
+    if (momentum > m.hardLanding && m.softLandingCycle < m.cycle && !m.crouch && !(input.up && Math.abs(m.side(player.velocity)) > 7.5)) {
+        m.doCrouch(); //groundControl keeps it
+        m.yOff = m.yOffWhen.jump;
+        m.hardLandCD = m.cycle + m.hardLandCDScale * Math.min(momentum / 6.5 - 6, 40)
+        if (tech.isFallingDamage && momentum < 150) wave(39)
+    }
+    //falling damage
+    if (tech.isFallingDamage && m.immuneCycle < m.cycle && momentum > 150) {
+        m.takeDamage(Math.min(Math.sqrt(momentum - 100) * 0.04, 0.8));
+        wave(333)
+        if (m.immuneCycle < m.cycle + m.collisionImmuneCycles) m.immuneCycle = m.cycle + m.collisionImmuneCycles; //player is immune to damage for 30 cycles
+    }
+}
+const playerSweep = { body: null, speed: 0, impact: 0 } //speed is how fast they were falling, impact is how hard they've been stopped so far
 Events.on(engine, "collisionStart", function (event) {
     const beforeX = player?.position.x
     const beforeY = player?.position.y
@@ -422,44 +425,33 @@ Events.on(engine, "collisionStart", function (event) {
     trackLastTouchedBlock(event);
     collisionChecks(event);
     //Collision effects can relocate the player, for example by rewinding after damage.
-    if (player?.position.x !== beforeX || player?.position.y !== beforeY) playerSweep.body = null
+    if (player?.position.x !== beforeX || player?.position.y !== beforeY) {
+        playerSweep.body = null
+        playerSweep.impact = 0
+    }
 });
-//the player can tunnel through a thin wall when one physics step moves it past its middle, then the wall pushes it out the far side
-//each step remembers where the player started, and if it was fast and its center crossed a wall it's put back
-//blocks are left alone, checking every fast block against the whole map each step costs too much
 Events.on(engine, "beforeUpdate", function () {
     playerSweep.body = player
     if (player) {
         m.supports = []
         m.numTouching = 0 //collisionStart and collisionActive both count support before collisionEnd
+        for (const belt of level.belts) belt.update()
         if (m.holdingConstraint && m.isHoldingConstraintBroken()) m.drop() //before the step, so a teleport doesn't let the constraint yank the player back
-        playerSweep.x = player.position.x
-        playerSweep.y = player.position.y
+        playerSweep.speed = m.down(player.velocity)
+        m.gripBlocks()
     }
 });
-function stopTunneling(who, fromX, fromY) {
-    const dx = who.position.x - fromX
-    const dy = who.position.y - fromY
-    const stepSquared = dx * dx + dy * dy
-    const minStep = 20 * Math.min(1, who.scale) //a smaller player gets past a wall's middle in a shorter step
-    if (!Number.isFinite(stepSquared) || stepSquared < minStep * minStep) return
-    for (let i = 0; i < level.surfacePortals.length; i++) { //going into a surface portal passes through the map on purpose
-        const pending = level.surfacePortals[i].pending
-        for (let j = 0; j < pending.length; j++) if (pending[j].who === who) return
-    }
-    const from = { x: fromX, y: fromY }
-    const walls = map.filter(wall => !wall.isSensor && Matter.Detector.canCollide(who.collisionFilter, wall.collisionFilter))
-    if (Matter.Query.point(walls, from).length) return //already stuck inside the map, let the engine push it out
-    if (!Matter.Query.segmentAny(walls, from, who.position)) return
-    //its center crossed a wall, put it back and drop its speed toward the wall
-    Matter.Body.setPosition(who, from)
-    const step = Math.sqrt(stepSquared)
-    const into = (who.velocity.x * dx + who.velocity.y * dy) / step
-    if (into > 0) Matter.Body.setVelocity(who, { x: who.velocity.x - into * dx / step, y: who.velocity.y - into * dy / step })
-}
 Events.on(engine, "afterUpdate", function () { //before portals teleport anything
-    if (player && player === playerSweep.body) stopTunneling(player, playerSweep.x, playerSweep.y)
+    m.releaseBlocks()
+    if (player && player === playerSweep.body) {
+        landPlayer()
+    }
+    const beforeX = player?.position.x, beforeY = player?.position.y
     for (let i = 0; i < level.surfacePortals.length; i++) level.surfacePortals[i].update()
+    if (player && (player.position.x !== beforeX || player.position.y !== beforeY)) {
+        playerSweep.impact = 0
+        m.landingUntil = 0
+    }
 });
 Events.on(engine, "collisionActive", function (event) {
     playerOnGroundCheck(event);

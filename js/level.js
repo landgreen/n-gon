@@ -13,11 +13,11 @@ const level = {
     isFlipped: false,
     isFlipping: false,
     uniqueLevels: ["initial", "reservoir", "factory", "interferometer", "reactor", "subway", "final"], //see level.populateLevels:   (initial, ... , (reservoir, factory, or interferometer), reactor, ... , subway, final)    added later
-    playableLevels: ["labs", "rooftops", "skyscrapers", "warehouse", "highrise", "office", "aerie", "satellite", "sewers", "testChamber", "pavilion", "lock", "towers", "flocculation", "gravitron", "substructure", "corridor", "furnace", "superstructure", "HVAC", "chute", "refinery"], //, "vault"
-    communityLevels: ["gauntlet", "stronghold", "basement", "crossfire", "vats", "run", "ngon", "house", "perplex", "coliseum", "tunnel", "islands", "temple", "dripp", "biohazard", "staircase", "fortress", "commandeer", "clock", "buttonbutton", "downpour", /* "superNgonBros", */ "underpass", "ruins", "ace", "crimsonTowers", "LaunchSite", "shipwreck", "unchartedCave", "arena", "soft", "flappyGon", "rings", "trial", "zenith", "archipelago", "vents", "intervals", "turbine", "terminal", "conduit", "voltage", "lake", "ballast"],
+    playableLevels: ["labs", "rooftops", "skyscrapers", "warehouse", "highrise", "office", "aerie", "satellite", "sewers", "testChamber", "pavilion", "lock", "towers", "flocculation", "gravitron", "substructure", "corridor", "furnace", "superstructure", "HVAC", "chute", "refinery", "dryDock"], //, "vault"
+    communityLevels: ["gauntlet", "stronghold", "basement", "crossfire", "vats", "run", "ngon", "house", "perplex", "coliseum", "tunnel", "islands", "temple", "dripp", "biohazard", "staircase", "fortress", "commandeer", "clock", "buttonbutton", "downpour", /* "superNgonBros", */ "underpass", "ruins", "ace", "crimsonTowers", "LaunchSite", "shipwreck", "unchartedCave", "arena", "soft", "flappyGon", "rings", "trial", "zenith", "archipelago", "vents", "intervals", "turbine", "terminal", "conduit", "voltage", "lake", "ballast", "JS1000MAPMOVER", "confound"],
     trainingLevels: ["walk", "crouch", "jump", "hold", "throw", "throwAt", "deflect", "heal", "fire", "nailGun", "tech", "shotGun", "superBall", "matterWave", "missile", "stack"], //, "mine", "grenades", "harpoon"
     trainingSecondPart: "nailGun", //the tutorial's basics are the levels before this one, a tutorial run ends here until the player has finished them once, see nextLevel() and localSettings.isTrainingBasicsDone
-    communityProgressionLevels: ["stronghold", "ngon", "vats", "perplex", "dripp", "vents", "ballast", "crossfire", "coliseum", "commandeer", "downpour", "LaunchSite", "zenith", "turbine"], //community levels flagged as progression, every other one is a training level, see isTrainingLevel()
+    communityProgressionLevels: ["stronghold", "ngon", "vats", "perplex", "dripp", "vents", "ballast", "crossfire", "coliseum", "commandeer", "downpour", "LaunchSite", "zenith", "turbine", "confound"], //community levels flagged as progression, every other one is a training level, see isTrainingLevel()
     isCommunityTraining: false, //the training run is a level picked in chooseCommunityTraining(), not the tutorial levels
     levels: [],
     moreLevelsPromise: null,
@@ -53,7 +53,7 @@ const level = {
                 // m.couplingChange(100)
                 //1 standing wave  2 perfect diamagnetism  3 negative mass  4 molecular assembler  5 plasma torch
                 // 6 time dilation  7 metamaterial cloaking  8 pilot wave  9 wormhole 10 grappling hook 11 portal
-                m.setField(8)
+                // m.setField(4)
                 // simulation.molecularMode = 2; //0 spores, 1 missiles, 2 ice IX, 3 drones, 4 needles
                 // m.energy = m.maxEnergy = 10
                 // m.damageDone *= 30
@@ -65,8 +65,8 @@ const level = {
 
                 // 0 nail gun  1 shotgun  2 super balls 3 wave 4 missiles 5 grenades  6 spores
                 // 7 drones  8 foam  9 harpoon  10 mine  11 laser 12 sword
-                b.giveGuns(6) //the first gun is the active one
-                b.guns[6].ammo = 1000000
+                b.giveGuns(10) //the first gun is the active one
+                b.guns[10].ammo = 1000000
                 b.giveGuns(5)
                 b.guns[5].ammo = 1000000
                 b.giveGuns(1)
@@ -75,9 +75,17 @@ const level = {
                 powerUps.research.changeRerolls(5)
 
                 // for (let i = 0; i < 25; i++) tech.giveTech() //random tech, to fill the pause menu
-                tech.giveTech("hydrostatic equilibrium")
-                tech.giveTech("chemotaxis")
-                tech.giveTech("siphonaptera")
+                // tech.giveTech("adhesion")
+                // tech.giveTech("additive manufacturing")
+                // tech.giveTech("mass driver")
+                // tech.giveTech("Halbach array")
+                // tech.giveTech("flywheel")
+                // tech.giveTech("remanence")
+                // tech.giveTech("needle gun")
+                // tech.giveTech("sentry")
+                // tech.giveTech("hydrostatic equilibrium")
+                // tech.giveTech("chemotaxis")
+                // tech.giveTech("siphonaptera")
                 // tech.giveTech("ice-VII")
                 // tech.giveTech("nail-bot")
                 // tech.giveTech("replication")
@@ -88,8 +96,8 @@ const level = {
                 // level.constraint.find(c => c.description === "slow bots").effect()
                 // simulation.isHorizontalFlipped = true
                 // localSettings.levelsClearedLastGame = 5 //triggers tech to spawn on initial level
-                // level.load("superstructure")
-                level.maps.testing()
+                level.load("dryDock")
+                // level.maps.testing() //floating blocks are in a pit at 3250
 
                 // spawn.starter(870, -60, 42)
 
@@ -97,8 +105,10 @@ const level = {
                 // requestAnimationFrame(() => { powerUps.spawnDelay("tech", 4); });
                 // spawn.randomGroup(1300, -200, Infinity);
                 // spawn.nodeGroup(1300, -200, 'starter');
+                // spawn.eclipseBoss(1300, -500)
                 // spawn.quasarBoss(1300, -500)
-                for (let i = 0; i < 1; i++) spawn.roundwormBoss(1300 + 10 * i, -400)
+                // spawn.roundwormBoss2(1300, -400)
+                // for (let i = 0; i < 1; i++) spawn.roundwormBoss(1300 + 10 * i, -400)
                 // for (let i = 0; i < 3; i++) spawn.starter(2400 + 200 * i, -200)
                 // for (const [x, y] of [[1300, -150], [3000, -600], [4000, -450]]) spawn.starter(x, y) //out of sight from the entrance
                 // for (let i = 0; i < 1; i++) spawn.sucker(1300 + 300 * i, -200)
@@ -469,6 +479,10 @@ const level = {
         simulation.isChoosing = false
         Composite.clear(engine.world, false)
         Engine.clear(engine)
+        level.belts.length = 0
+        level.pushes.clear()
+        level.overMap.clear()
+        if (typeof windField !== "undefined") windField.clear()
         if (showTitle) {
             simulation.splashReturn()
         } else {
@@ -2786,6 +2800,12 @@ const level = {
             Composite.add(engine.world, map[i]); //add to world
         }
     },
+    setLevelPart(who) { //a block counts as part of the level, like a door or spinner: it can't hurt mobs, be picked up, or be destroyed
+        who.classType = "map"
+        who.isNotHoldable = true
+        who.isImmutable = true
+        who.isLevelPart = true
+    },
     setMapPart(who, isThere) { //adds or takes away a map piece while the level runs, like a platform a button makes appear
         if (!who.isOutOfMap === isThere) return
         who.isOutOfMap = !isThere
@@ -2900,6 +2920,8 @@ const level = {
         let query, who //launchHeight is how high the player will be flung above y
         if (angle !== Math.PI / 2) { //angle !== 3 * Math.PI / 2
             angle *= -1
+            const box = level.queryBox(0, 0, 100, 100, angle)
+            const toBox = Vector.rotate({ x: 50, y: 0 }, angle)
             who = map[map.length] = Matter.Bodies.fromVertices(x + 50, y + 35, Vertices.fromPath("80 40 -80 40 -50 -40 50 -40"), {
                 collisionFilter: {
                     category: cat.body,
@@ -2907,11 +2929,11 @@ const level = {
                 },
                 query() {
                     // check for collisions
-                    const rayVector = Vector.add(this.position, Vector.rotate({ x: 100, y: 0 }, angle))
+                    box.moveTo(Vector.add(this.position, toBox))
                     query = (who) => {
-                        const list = Matter.Query.ray(who, this.position, rayVector, 100)
-                        if (list.length > 0 && !list[0].bodyA.isDarkMatter) {
-                            Matter.Body.setVelocity(list[0].bodyA, Vector.rotate({ x: 1.21 * Math.sqrt(Math.abs(launchHeight)), y: 0 }, angle));
+                        const list = box.query(who)
+                        if (list.length > 0 && !list[0].isDarkMatter) {
+                            Matter.Body.setVelocity(list[0], Vector.rotate({ x: 1.21 * Math.sqrt(Math.abs(launchHeight)), y: 0 }, angle));
                         }
                     }
                     query(body)
@@ -2919,10 +2941,10 @@ const level = {
                     query(bullet)
                     query(powerUp)
                     //player collision
-                    if (Matter.Query.rayAny([player], this.position, rayVector, 100)) {
+                    if (box.query([player]).length) {
                         Matter.Body.setVelocity(player, Vector.rotate({ x: 1.21 * Math.sqrt(Math.abs(launchHeight)), y: 0 }, angle));
                         m.buttonCD_jump = 0; // reset short jump counter to prevent short jumps on boosts
-                        m.hardLandCD = 0 // disable hard landing
+                        m.hardLandCD = m.landingUntil = m.softLandingCycle = 0 // disable hard landing
                     }
 
                     //draw
@@ -2986,7 +3008,7 @@ const level = {
                     //player collision
                     if (Matter.Query.region([player], this.boostBounds).length > 0 && !input.down) {
                         m.buttonCD_jump = 0; // reset short jump counter to prevent short jumps on boosts
-                        m.hardLandCD = 0 // disable hard landing
+                        m.hardLandCD = m.landingUntil = m.softLandingCycle = 0 // disable hard landing
                         if (player.velocity.y > 26) {
                             Matter.Body.setVelocity(player, {
                                 x: player.velocity.x,
@@ -3305,7 +3327,7 @@ const level = {
                         }
                     }
                 }
-                if (key === null || key === m.holdingTarget) {
+                if (key === null || (m.isHolding && key === m.holdingTarget)) {
                     this.isUp = true;
                 } else {
                     if (this.isUp === true) {
@@ -3436,32 +3458,23 @@ const level = {
         base.restitution = 0;
         base.friction = 1;
         base.frictionStatic = 1;
-        const top = { min: { x: x + 2, y: y - 11 - lift }, max: { x: x + width, y: y - 10 - lift } } //on top of the base, like a button's sensor strip
+        const recent = new Float64Array(9), sorted = new Float64Array(9) //the last few cycles' weight
         const scale = {
             isOn: false,
             load: 0, //the mass on it
             query() {
-                const on = new Set(Matter.Query.region(body, top).filter(who => !who.isStatic))
-                if (Matter.Bounds.overlaps(player.bounds, top) && Matter.Query.region([player], top).length) on.add(player)
-                for (const who of Matter.Query.region(mob, top)) if (who.alive) on.add(who)
-                if (on.size) { //what rests on those, a few layers up a stack
-                    const pairs = engine.pairs.list
-                    for (let pass = 0; pass < 4; pass++) {
-                        const added = on.size
-                        for (let i = 0; i < pairs.length; i++) {
-                            const pair = pairs[i]
-                            if (!pair.isActive || pair.isSensor) continue
-                            const a = pair.bodyA.parent, b = pair.bodyB.parent
-                            if (on.has(a) && !on.has(b) && !b.isStatic && b.position.y < a.position.y) on.add(b)
-                            else if (on.has(b) && !on.has(a) && !a.isStatic && a.position.y < b.position.y) on.add(a)
-                        }
-                        if (on.size === added) break
-                    }
+                if (m.isTimeDilated) return //nothing has weight while time is stopped
+                let push = 0
+                for (const { isActive, isSensor, impulse, collision } of engine.pairs.list) {
+                    if (!isActive || isSensor || (collision.parentA !== base && collision.parentB !== base)) continue
+                    const down = collision.parentA === base ? collision.normal.y : -collision.normal.y
+                    if (down > 0.95) push += down * impulse //only on its flat top
                 }
-                let load = 0
-                for (const who of on) if (who === player || body.includes(who) || mob.includes(who)) load += who.mass
-                this.load = load
-                this.isOn = load >= mass
+                recent.copyWithin(0, 1)
+                recent[recent.length - 1] = push / (Math.max(simulation.g, 0.1 * simulation.gDefault) * simulation.delta ** 2)
+                sorted.set(recent)
+                this.load = sorted.sort()[4] //the middle one, so the hit from a jump doesn't count
+                this.isOn = this.load > 0.98 * mass
             },
             color() { return this.isOn ? "hsl(130, 60%, 55%)" : "hsl(40, 100%, 62%)" },
             draw() { //the pad, amber and up like a button, green and pressed down while on
@@ -3580,7 +3593,8 @@ const level = {
                             const blocks = Matter.Query.collides(this, body)
                             for (let i = 0; i < blocks.length; i++) {
                                 const who = (blocks[i].bodyA === this ? blocks[i].bodyB : blocks[i].bodyA).parent //the other body, it can be either side of the pair
-                                if (who !== m.holdingTarget && !who.isNotHoldable && !who.isImmutable) {
+                                if (!(m.isHolding && who === m.holdingTarget) && !who.isNotHoldable && !who.isImmutable) {
+                                    if (who === m.holdingTarget) m.drop() //the field was aimed at it
                                     Matter.Composite.remove(engine.world, who);
                                     const index = body.indexOf(who)
                                     if (index > -1) body.splice(index, 1);
@@ -3853,11 +3867,12 @@ const level = {
             }
             for (let i = body.length - 1; i > -1; i--) {
                 const who = body[i]
-                if (who === m.holdingTarget) continue
+                if (m.isHolding && who === m.holdingTarget) continue
                 if (!isTouching(this, who)) {
                     if (who.isInPortal === this) who.isInPortal = null
                 } else if (who.isInPortal !== this) { //touching this portal, but for the first time
                     if (isRemoveBlocks && !who.isInvulnerable && !who.isImmutable) {
+                        if (who === m.holdingTarget) m.drop() //the field was aimed at it
                         Matter.Composite.remove(engine.world, who);
                         body.splice(i, 1);
                         continue
@@ -4074,7 +4089,7 @@ const level = {
                 return false
             },
             canUseBlock(who) {
-                return !who.isStatic && who !== m.holdingTarget
+                return !who.isStatic && !(m.isHolding && who === m.holdingTarget)
             },
             canUse(who) {
                 if (who === player) return true
@@ -4476,7 +4491,7 @@ const level = {
         level.surfacePortals.push(pair)
         return pair
     },
-    drip(x, yMin, yMax, period = 100, color = "hsla(160, 100%, 35%, 0.5)") {
+    drip(x, yMin, yMax, period = 100, color = "hsla(160, 100%, 35%, 0.5)", xMax = x, periodMax = period + 40) { //each drop falls from a random spot between x and xMax, and waits a random time between period and periodMax
         return {
             x: x,
             y: yMin,
@@ -4486,8 +4501,9 @@ const level = {
             draw() {
                 if (!m.isTimeDilated) {
                     if (this.dropCycle < simulation.cycle) { //reset
-                        this.dropCycle = simulation.cycle + this.period + Math.floor(40 * Math.random())
+                        this.dropCycle = simulation.cycle + this.period + Math.floor((periodMax - period) * Math.random())
                         this.y = yMin
+                        if (xMax !== x) this.x = x + (xMax - x) * Math.random()
                         this.speed = 1
                     } else { //fall
                         this.speed += 0.35 //acceleration from gravity
@@ -4940,7 +4956,7 @@ const level = {
                     const hits = Matter.Query.collides(who, body)
                     for (let i = 0; i < hits.length; i++) {
                         const other = (hits[i].bodyA === who || hits[i].bodyA.parent === who ? hits[i].bodyB : hits[i].bodyA).parent
-                        if (other === who || other.isStatic || other.isMover || other === m.holdingTarget) continue
+                        if (other === who || other.isStatic || other.isMover || (m.isHolding && other === m.holdingTarget)) continue
                         if (!Matter.Detector.canCollide(who.collisionFilter, other.collisionFilter)) continue
                         Matter.Body.setVelocity(other, {
                             x: who.velocity.x + (other.velocity.x - who.velocity.x) * 0.78,
@@ -4974,7 +4990,19 @@ const level = {
         }
     },
     //consider switching coordinate system to starting and ending points to make angled wind easier
-    wind(x, y, width, height, velocity = { x: 10, y: 0 }, isFloat = false) {
+    queryBox(x, y, width, height, angle = 0) { //finds what's in a box centered on x, y, use it for checks every cycle, Matter.Query.ray() makes a new body each time
+        const box = Matter.Bodies.rectangle(x, y, width, height, { angle })
+        return {
+            moveTo(where) {
+                if (box.position.x !== where.x || box.position.y !== where.y) Matter.Body.setPosition(box, where)
+            },
+            query(list) { //Matter puts the older of the 2 bodies in bodyA
+                return Matter.Query.collides(box, list).map(hit => hit.bodyA === box ? hit.bodyB : hit.bodyA)
+            },
+        }
+    },
+    wind(x, y, width, height, velocity = { x: 10, y: 0 }, isFloat = false, isDust = false) { //isDust shows drifting dust instead of a background
+        const box = level.queryBox(x + width / 2, y + height / 2, width, height)
         return {
             x: x,
             y: y,
@@ -4982,40 +5010,41 @@ const level = {
             width: width,
             velocity: velocity,
             isFloat: isFloat,
-            a: { x: x, y: y + height / 2 },
-            b: { x: x + width, y: y + height / 2 },
+            isDust: isDust,
             do() { //push the player, blocks, mobs, and power ups
-                if (Matter.Query.rayAny([player], this.a, this.b, height)) {
+                if (this.isDust) windField.blow(this)
+                if (box.query([player]).length) {
                     //5 is normal player mass, so if player has more mass they are gonna go slower
                     player.force.x += this.velocity.x * 5 * (m.crouch ? 0.3 : 1) * (m.onGround ? 0.5 : 1)
                     player.force.y += this.velocity.y * 5 * (m.crouch ? 0.4 : 1)
                     if (this.isFloat) m.addGravity(-1.05)
                     if (player.speed > 30) Matter.Body.setVelocity(player, Vector.mult(player.velocity, 0.97));
                 }
-                let hit = Matter.Query.ray(body, this.a, this.b, height)
+                let hit = box.query(body)
                 for (let i = 0; i < hit.length; i++) {
-                    hit[i].body.force.x += this.velocity.x * hit[i].body.mass
-                    hit[i].body.force.y += this.velocity.y * hit[i].body.mass
-                    if (this.isFloat) hit[i].body.force.y -= 1.05 * hit[i].body.mass * simulation.g
-                    if (hit[i].body.speed > 30) Matter.Body.setVelocity(hit[i].body, Vector.mult(hit[i].body.velocity, 0.97));
+                    hit[i].force.x += this.velocity.x * hit[i].mass
+                    hit[i].force.y += this.velocity.y * hit[i].mass
+                    if (this.isFloat) hit[i].force.y -= 1.05 * hit[i].mass * simulation.g
+                    if (hit[i].speed > 30) Matter.Body.setVelocity(hit[i], Vector.mult(hit[i].velocity, 0.97));
 
                 }
-                hit = Matter.Query.ray(mob, this.a, this.b, height)
+                hit = box.query(mob)
                 for (let i = 0; i < hit.length; i++) {
-                    hit[i].body.force.x += this.velocity.x * hit[i].body.mass * 0.5
-                    hit[i].body.force.y += this.velocity.y * hit[i].body.mass * 0.5
+                    hit[i].force.x += this.velocity.x * hit[i].mass * 0.5
+                    hit[i].force.y += this.velocity.y * hit[i].mass * 0.5
                 }
-                hit = Matter.Query.ray(powerUp, this.a, this.b, height)
+                hit = box.query(powerUp)
                 for (let i = 0; i < hit.length; i++) {
-                    hit[i].body.force.x += this.velocity.x * hit[i].body.mass * 1
-                    hit[i].body.force.y += this.velocity.y * hit[i].body.mass * 1
+                    hit[i].force.x += this.velocity.x * hit[i].mass * 1
+                    hit[i].force.y += this.velocity.y * hit[i].mass * 1
                     if (this.isFloat) {
-                        hit[i].body.force.y -= 1.08 * hit[i].body.mass * simulation.g
-                        hit[i].body.force.x += 0.001 * (Math.random() - 0.5) * hit[i].body.mass
+                        hit[i].force.y -= 1.08 * hit[i].mass * simulation.g
+                        hit[i].force.x += 0.001 * (Math.random() - 0.5) * hit[i].mass
                     }
                 }
             },
             draw() {
+                if (this.isDust && windField.do()) return //no dust in performance mode
                 //draw background of zone
                 ctx.fillStyle = "rgba(0,0,155,0.05)"
                 ctx.fillRect(this.x, this.y, this.width, this.height)
@@ -5279,6 +5308,7 @@ const level = {
     watchOneWay(platform, passing) {
         const surfaces = level.oneWaySurfaces
         surfaces.set(platform, passing)
+        platform.ngPassing = passing //so the engine doesn't stop fast ones at it either
         if (surfaces.size !== 1) return
         const update = pairs => {
             for (const pair of pairs) {
@@ -6322,99 +6352,6 @@ const level = {
             },
         }
     },
-    breakable(x, y, width, height, strength = 150) { //glass the player stands on, it cracks and shatters from fast blocks and bullets hitting it, strength is about how much momentum, run query() in level.custom
-        //it's not in the map, so lasers and mobs can see through it
-        const glass = composite[composite.length] = Bodies.rectangle(x + width / 2, y + height / 2, width, height, {
-            collisionFilter: {
-                category: cat.map,
-                mask: cat.player | cat.body | cat.bullet | cat.powerUp | cat.mob | cat.mobBullet
-            },
-            isNonStick: true,
-            friction: 0.1,
-        });
-        Matter.Body.setStatic(glass, true);
-        Composite.add(engine.world, glass);
-        const hitCycle = new WeakMap() //each body only hits once every 20 cycles, a block resting on it doesn't keep hitting
-        const reach = 6
-        let seed = Math.abs(Math.round(x * 7 + y * 13)) //cracks are the same every time
-        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-        const cracks = [] //each a line of points from a spot where it was hit
-        const crack = (from, damage) => { //a few lines out from where it was hit, longer for harder hits, up to 60 lines so a strong pane under a nail gun doesn't get slow to draw
-            if (cracks.length > 60) return
-            const lines = 1 + Math.min(3, Math.floor(damage * 4))
-            for (let i = 0; i < lines; i++) {
-                const angle = random() * 2 * Math.PI
-                const points = [{ x: from.x, y: from.y }]
-                let px = from.x, py = from.y
-                const steps = 2 + Math.floor(random() * 3)
-                for (let j = 0; j < steps; j++) {
-                    const a = angle + (random() - 0.5)
-                    const length = 10 + random() * 30 * (0.5 + damage)
-                    px = Math.max(x, Math.min(x + width, px + length * Math.cos(a)))
-                    py = Math.max(y, Math.min(y + height, py + length * Math.sin(a)))
-                    points.push({ x: px, y: py })
-                }
-                cracks.push(points)
-            }
-        }
-        return {
-            glass,
-            health: 1,
-            isBroken: false,
-            hit(who, minSpeed, isBullet) {
-                if (who.speed < minSpeed || (hitCycle.get(who) || -Infinity) > simulation.cycle) return
-                hitCycle.set(who, simulation.cycle + 20)
-                const momentum = who.mass * who.speed
-                const damage = (isBullet ? 3 * Math.sqrt(momentum) : momentum) / strength //bullets' masses are all over the place, the square root keeps a shotgun from being 15 times a nail gun
-                this.health -= damage
-                const where = { x: Math.max(x, Math.min(x + width, who.position.x)), y: Math.max(y, Math.min(y + height, who.position.y)) }
-                crack(where, damage)
-                if (this.health <= 0) this.shatter()
-            },
-            shatter() {
-                this.isBroken = true
-                Matter.Composite.remove(engine.world, glass)
-                const index = composite.indexOf(glass)
-                if (index > -1) composite.splice(index, 1)
-                const count = Math.min(40, 6 + Math.floor(width * height / 2500))
-                for (let i = 0; i < count; i++) { //shards
-                    simulation.drawList.push({
-                        x: x + Math.random() * width,
-                        y: y + Math.random() * height,
-                        radius: 3 + 9 * Math.random(),
-                        color: "rgba(180,220,255,0.7)",
-                        time: 10 + Math.floor(20 * Math.random())
-                    });
-                }
-            },
-            query() {
-                if (this.isBroken) return
-                const region = { min: { x: glass.bounds.min.x - reach, y: glass.bounds.min.y - reach }, max: { x: glass.bounds.max.x + reach, y: glass.bounds.max.y + reach } }
-                const bullets = Matter.Query.region(bullet, region)
-                for (let i = 0; i < bullets.length && !this.isBroken; i++) this.hit(bullets[i], 3, true)
-                const blocks = Matter.Query.region(body, region)
-                for (let i = 0; i < blocks.length && !this.isBroken; i++) if (!blocks[i].isStatic) this.hit(blocks[i], 12, false)
-            },
-            draw() {
-                if (this.isBroken) return
-                ctx.fillStyle = "rgba(190,225,255,0.45)"
-                ctx.fillRect(x, y, width, height)
-                ctx.beginPath()
-                ctx.moveTo(x + 0.2 * width, y + 0.15 * height) //a shine
-                ctx.lineTo(x + 0.08 * width, y + 0.45 * height)
-                for (const points of cracks) {
-                    ctx.moveTo(points[0].x, points[0].y)
-                    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y)
-                }
-                ctx.strokeStyle = "rgba(255,255,255,0.8)"
-                ctx.lineWidth = 2
-                ctx.stroke()
-                ctx.strokeStyle = "rgba(110,150,190,0.9)"
-                ctx.lineWidth = 2
-                ctx.strokeRect(x, y, width, height)
-            },
-        }
-    },
     dispenser(x, y, width = 50, height = 50, period = 180, max = 3, angle = -Math.PI / 2, speed = 0) { //makes a width × height block at x, y every period cycles, until max of its blocks are in the level, width is across the chute and height is along it, angle is the way they come out, counterclockwise like boost, -Math.PI / 2 is down, speed launches them, run query() and draw() in level.custom, it isn't solid, blocks come out over it
         const blocks = [] //its blocks still in the level
         const halfW = width / 2
@@ -6486,8 +6423,7 @@ const level = {
         }
     },
     nest(x, y, name = "random", period = 300, max = 4, radius = 60) { //a mob that doesn't move and makes other mobs while it sees the player, until max of them are alive, name is a spawn mob name, a list of names, or "random" for one of the level's mob types
-        mobs.spawn(x, y, 6, radius, "rgb(150,40,120)");
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, 6, radius, "rgb(150,40,120)");
         me.stroke = "transparent"
         me.damageReduction = 0.25 //tougher than a normal mob
         me.frictionAir = 1
@@ -6540,6 +6476,41 @@ const level = {
         return me
     },
     isHazardRise: false,
+    floatBlock(who, min, max) { //pushes up on the part of a block between min and max, returns how much of it is in there, 0 to 1. slime.query() runs it when the slime isFloating
+        let slimeDensity = 0.002 //twice a normal block, so those float half under, and denser blocks than this sink
+        if (who.bulletType === "mine") slimeDensity = 1.1 * who.density //mines barely float, so they can be fired down at mobs
+        else if (who.bulletType === "laser mine") slimeDensity = 0.1 * who.density //already cancels its own gravity
+        const keepInside = (points, axis, side, edge) => { //cuts a convex outline off at one side of the slime
+            const kept = []
+            for (let i = 0; i < points.length; i++) {
+                const a = points[i], b = points[(i + 1) % points.length]
+                const isIn = side * (a[axis] - edge) >= 0
+                if (isIn) kept.push(a)
+                if (isIn === side * (b[axis] - edge) >= 0) continue
+                const t = (edge - a[axis]) / (b[axis] - a[axis])
+                kept.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
+            }
+            return kept
+        }
+        let area = 0, lever = 0 //lever is area times how far right of the block's center it is
+        for (let i = who.parts.length > 1 ? 1 : 0; i < who.parts.length; i++) {
+            let points = keepInside(who.parts[i].vertices, "y", 1, min.y)
+            points = keepInside(points, "y", -1, max.y)
+            points = keepInside(points, "x", 1, min.x)
+            points = keepInside(points, "x", -1, max.x)
+            for (let j = 0; j < points.length; j++) { //triangles from the block's center
+                const a = Vector.sub(points[j], who.position), b = Vector.sub(points[(j + 1) % points.length], who.position)
+                const triangle = Vector.cross(a, b) / 2
+                area += triangle
+                lever += triangle * (a.x + b.x) / 3
+            }
+        }
+        if (!(m.isHolding && who === m.holdingTarget)) { //holdingTarget is also a block the field is only aimed at
+            who.force.y -= slimeDensity * simulation.g * area
+            who.torque -= slimeDensity * simulation.g * lever //the low side gets pushed up harder, so it levels out
+        }
+        return Math.min(1, area / who.area)
+    },
     hazard(x, y, width, height, damage = 0.0025) {
         return {
             min: { x: x, y: y },
@@ -6547,7 +6518,10 @@ const level = {
             width: width,
             height: height,
             maxHeight: height,
+            minHeight: 0, //how low level() drains it
+            riseFallPhase: null, //where levelRiseFall() is, 0 is at minHeight, 1 is at maxHeight, 2 is back at minHeight, null starts from the current height
             isOn: true,
+            isFloating: false, //slime lifts blocks, see level.floatBlock()
             opticalQuery() {
                 if (this.isOn) {
                     //draw
@@ -6572,9 +6546,12 @@ const level = {
             query() {
                 let powerUpCollide
                 if (this.isOn) {
-                    ctx.fillStyle = "hsla(160, 100%, 35%,0.75)"
                     const offset = 5 * Math.sin(simulation.cycle * 0.015)
-                    ctx.fillRect(this.min.x, this.min.y + offset, this.width, this.height - offset)
+                    if (this.height > 0) {
+                        const top = Math.min(this.max.y, this.min.y + offset)
+                        ctx.fillStyle = "hsla(160, 100%, 35%,0.75)"
+                        ctx.fillRect(this.min.x, top, this.width, this.max.y - top)
+                    }
 
                     if (this.height > 0 && Matter.Query.region([player], this).length) {
                         if (m.immuneCycle < m.cycle && !(simulation.stepCount % 5)) {
@@ -6596,7 +6573,7 @@ const level = {
 
                     }
                     //float power ups
-                    powerUpCollide = Matter.Query.region(powerUp, this)
+                    powerUpCollide = this.height > 0 ? Matter.Query.region(powerUp, this) : []
                     for (let i = 0, len = powerUpCollide.length; i < len; i++) {
                         const diameter = 2 * powerUpCollide[i].size
                         const buoyancy = 1 - 0.2 * Math.max(0, Math.min(diameter, this.min.y - powerUpCollide[i].position.y + powerUpCollide[i].size)) / diameter
@@ -6605,6 +6582,18 @@ const level = {
                             x: powerUpCollide[i].velocity.x,
                             y: 0.97 * powerUpCollide[i].velocity.y
                         });
+                    }
+                    //drag on blocks, so they sink slowly or float, elevators and spinners control their own motion
+                    if (this.height > 0 && !m.isTimeDilated) {
+                        const blocks = Matter.Query.region(body, this)
+                        for (let i = 0; i < blocks.length; i++) {
+                            const who = blocks[i]
+                            if (who.isStatic || (who.isNotHoldable && !(this.isFloating && (who.classType === "body" || who.isLevelPart)))) continue
+                            const under = this.isFloating ? level.floatBlock(who, { x: this.min.x, y: this.min.y + offset }, this.max) : 1
+                            const keep = 1 - 0.12 * under //share of speed kept each cycle, blocks sink at about 5
+                            Matter.Body.setVelocity(who, { x: keep * who.velocity.x, y: keep * who.velocity.y })
+                            Matter.Body.setAngularVelocity(who, keep * who.angularVelocity)
+                        }
                     }
                 }
             },
@@ -6665,17 +6654,28 @@ const level = {
             },
             levelRise(growRate = 1) { this.level(true, growRate) },
             levelFall(fallRate = 1) { this.level(false, fallRate) },
+            levelRiseFall(rate = 1) { //over and over between minHeight and maxHeight, it slows to a stop at both ends, rate is its average speed
+                const range = this.maxHeight - this.minHeight
+                if (m.isTimeDilated || !(range > 0)) return
+                if (this.riseFallPhase === null) this.riseFallPhase = Math.acos(Math.max(-1, Math.min(1, 1 - 2 * (this.height - this.minHeight) / range))) / Math.PI
+                this.riseFallPhase = (this.riseFallPhase + Math.min(1, rate / range)) % 2
+                this.height = this.minHeight + range * (1 - Math.cos(Math.PI * this.riseFallPhase)) / 2
+                this.min.y = this.max.y - this.height
+            },
             level(isFill, growSpeed = 1) {
                 if (!m.isTimeDilated) {
+                    this.riseFallPhase = null
                     if (isFill) {
                         if (this.height < this.maxHeight) {
-                            this.height += growSpeed
-                            this.min.y -= growSpeed
+                            const grow = Math.min(growSpeed, this.maxHeight - this.height)
+                            this.height += grow
+                            this.min.y -= grow
                             this.max.y = this.min.y + this.height
                         }
-                    } else if (this.height > 0) {
-                        this.height -= growSpeed
-                        this.min.y += growSpeed
+                    } else if (this.height > this.minHeight) {
+                        const drop = Math.min(growSpeed, this.height - this.minHeight)
+                        this.height -= drop
+                        this.min.y += drop
                         this.max.y = this.min.y + this.height
                     }
                 }
@@ -6718,7 +6718,7 @@ const level = {
             },
         }
     },
-    pushRiders(platform, spinDamping) { //mover and transport carry the player, blocks, mobs, and power ups touching them toward VxGoal
+    pushRiders(platform) { //transport carries the player, blocks, mobs, and power ups touching it toward VxGoal
         const VxGoal = platform.VxGoal
         const isBelowGoal = (who) => (VxGoal > 0 && who.velocity.x < VxGoal) || (VxGoal < 0 && who.velocity.x > VxGoal)
         const canHit = (who) => Matter.Detector.canCollide(platform.collisionFilter, (who.parent || who).collisionFilter)
@@ -6732,7 +6732,7 @@ const level = {
             if (who.isMover || who.isDarkMatter || !canHit(who)) return
             if (isBelowGoal(who)) who.force.x += forceScale * platform.pushForce * who.mass
             Matter.Body.setVelocity(who, { x: VxGoal * (1 - stoppingFriction) + who.velocity.x * stoppingFriction, y: who.velocity.y });
-            if (isSpin) Matter.Body.setAngularVelocity(who, who.angularVelocity * spinDamping)
+            if (isSpin) Matter.Body.setAngularVelocity(who, who.angularVelocity * 0.8)
         }
         const carryAll = (list, forceScale, isSpin) => {
             const hits = Matter.Query.collides(platform, list)
@@ -6745,42 +6745,282 @@ const level = {
         carryAll(mob, 1, true)
         carryAll(powerUp, 2, false)
     },
-    mover(x, y, width, height, VxGoal = -6, force = VxGoal > 0 ? 0.0005 : -0.0005) {
-        //VxGoal below 3 don't move well, maybe try adjusting the force
-        x = x + width / 2
-        y = y + height / 2
-        const rect = map[map.length] = Bodies.rectangle(x, y, width, height, {
+    belts: [], //every belt(), each physics step they find out if their level still runs them
+    pushes: new Map(), //how hard the contacts of each body in pushOn() push on it
+    pushesStep: -1,
+    watchPush(who) { //register plates at setup so their first step also shares one pass
+        if (!level.pushes.has(who)) {
+            level.pushes.set(who, { total: 0, x: 0, y: 0 })
+            level.pushesStep = -1 //the earlier pass this step didn't include it
+        }
+    },
+    pushOn(who) { //how hard everything touching who pushed on it in the last physics step, mass times speed. Squeezed from both sides counts once
+        level.watchPush(who)
+        if (level.pushesStep !== simulation.stepCount) { //all of them at once, the first time one is needed
+            level.pushesStep = simulation.stepCount
+            const add = (body, impulse, normal, way = 1) => {
+                const push = level.pushes.get(body)
+                if (!push) return
+                push.total += impulse
+                push.x += way * impulse * normal.x
+                push.y += way * impulse * normal.y
+            }
+            for (const push of level.pushes.values()) push.total = push.x = push.y = 0
+            for (const { isActive, isSensor, impulse, collision } of engine.pairs.list) {
+                if (!impulse || !isActive || isSensor) continue
+                add(collision.parentA, impulse, collision.normal)
+                add(collision.parentB, impulse, collision.normal, -1)
+            }
+        }
+        const { total, x, y } = level.pushes.get(who)
+        return 0.5 * (total + Math.hypot(x, y))
+    },
+    target(x, y, width, height = 20, angle = Math.PI / 2, hit = 80, mode = "stays on") { //a plate that turns on when it's hit hard enough, x, y, width, height is before it's turned, angle is the way it faces
+        //hit is mass times speed: the player running into it is about 65, and a thrown 50 × 50 block or a full jump about 110
+        //mode is "stays on", "toggles" each time it's hit, or "for a second". Run query() in level.custom and draw() in level.customTopLayer
+        const plate = map[map.length] = Bodies.rectangle(x + width / 2, y + height / 2, width, height, { angle: Math.PI / 2 - angle })
+        level.watchPush(plate)
+        let offAt = 0, nextHit = 0
+        const outline = () => {
+            ctx.beginPath()
+            for (const v of plate.vertices) ctx.lineTo(v.x, v.y)
+            ctx.closePath()
+        }
+        const drawPlate = () => {
+            outline()
+            ctx.fillStyle = it.isOn ? "hsl(130, 60%, 55%)" : "hsl(40, 100%, 62%)" //like a scale
+            ctx.fill()
+            if (it.last > 0.02) { //how close the last hit was, from its middle to its ends
+                const [a, b, c, d] = plate.vertices
+                const half = 0.5 * Math.min(1, it.last)
+                const between = (p, q, t) => ctx.lineTo(p.x + t * (q.x - p.x), p.y + t * (q.y - p.y))
+                ctx.beginPath()
+                between(a, b, 0.5 - half)
+                between(a, b, 0.5 + half)
+                between(d, c, 0.5 + half)
+                between(d, c, 0.5 - half)
+                ctx.fillStyle = `rgba(255,255,255,${Math.min(0.8, 3 * it.last)})`
+                ctx.fill()
+            }
+            outline()
+            ctx.strokeStyle = "#333"
+            ctx.lineWidth = 2
+            ctx.stroke()
+        }
+        const it = {
+            plate,
+            isOn: false,
+            last: 0, //how hard it was hit, 1 is enough, it fades
+            query() {
+                if (m.isTimeDilated) return
+                const push = level.pushOn(plate) / hit
+                it.last = Math.max(0.94 * it.last, push > 0.15 ? push : 0)
+                if (push >= 1 && simulation.cycle >= nextHit) {
+                    nextHit = simulation.cycle + 20 //a bounce isn't another hit
+                    offAt = simulation.cycle + 60
+                    it.isOn = mode === "toggles" ? !it.isOn : true
+                } else if (mode === "for a second" && simulation.cycle >= offAt) it.isOn = false
+            },
+            draw() {
+                if (!map.includes(plate)) return
+                if (!simulation.draw.isLineOfSight()) return level.overMap.add(drawPlate)
+                outline() //the inside of the map never shows
+                ctx.strokeStyle = it.isOn ? "hsl(130, 60%, 55%)" : "hsl(40, 100%, 62%)"
+                ctx.lineWidth = 12
+                ctx.stroke()
+            },
+        }
+        return it
+    },
+    beltLooks: { //how a belt draws, each gets the belt, its travel, thickness, outline(), clip(), sides(), and marks(), they stop when it does
+        dashes(belt) { //black dashes on its edge
+            ctx.beginPath()
+            belt.outline()
+            ctx.strokeStyle = "#000"
+            ctx.lineWidth = 4
+            const dash = belt.around / Math.max(1, Math.round(belt.around / 80)) / 2 //about 40, so they fit all the way around
+            ctx.setLineDash([dash, dash])
+            ctx.lineDashOffset = -belt.travel % (2 * dash)
+            ctx.stroke()
+            ctx.setLineDash([])
+        },
+        rollers(belt) { //a belt around a row of turning rollers
+            const r = Math.min(9, 0.23 * belt.thickness)
+            const turn = 0.25 * belt.travel / r //slower than it would really turn, so it's easy to follow
+            const cos = r * Math.cos(turn), sin = r * Math.sin(turn)
+            ctx.save()
+            belt.clip()
+            ctx.beginPath()
+            const roller = (x, y) => {
+                ctx.moveTo(x + cos, y + sin)
+                ctx.arc(x, y, r, turn, turn + 2 * Math.PI)
+                ctx.lineTo(x - cos, y - sin)
+            }
+            belt.sides((x, y, dx, dy, length, start) => {
+                const place = at => roller(x + at * dx - r * dy, y + at * dy + r * dx)
+                if (length > 4 * r) { //one in the corner it starts at, the next edge has the one at its end
+                    const count = Math.max(1, Math.round((length - 2 * r) / (4 * r)))
+                    const last = belt.isTopOnly && start + length > belt.around - 1 ? count : count - 1 //there's no next edge at the end of a top
+                    for (let i = 0; i <= last; i++) place(r + i * (length - 2 * r) / count)
+                } else { //a curve
+                    for (let at = Math.ceil(start / (4 * r)) * 4 * r - start; at < length; at += 4 * r) place(at)
+                }
+            })
+            ctx.fillStyle = "#aaa"
+            ctx.fill()
+            ctx.strokeStyle = "#222"
+            ctx.lineWidth = 1.5
+            ctx.stroke()
+            ctx.beginPath()
+            belt.outline()
+            ctx.strokeStyle = "#000"
+            ctx.lineWidth = 5
+            ctx.stroke()
+            ctx.restore()
+        },
+        treads(belt) { //thick ribs, like a tank's tracks
+            const depth = Math.min(11, 0.35 * belt.thickness)
+            ctx.save()
+            belt.clip()
+            ctx.beginPath()
+            belt.outline()
+            ctx.strokeStyle = "#000"
+            ctx.lineWidth = 6
+            ctx.stroke()
+            ctx.beginPath()
+            belt.marks(24, (x, y, dx, dy, at) => {
+                ctx.moveTo(x + at * dx, y + at * dy)
+                ctx.lineTo(x + at * dx - depth * dy, y + at * dy + depth * dx)
+            })
+            ctx.lineWidth = 9
+            ctx.stroke()
+            ctx.restore()
+        },
+        none() { },
+    },
+    overMap: new Set(), //functions that draw on map pieces, level.customTopLayer runs before the map is drawn, so it adds them here
+    drawOverMap() { //right after the map
+        for (const draw of level.overMap) draw()
+        level.overMap.clear()
+    },
+    belt(who, speed = 6, grip = 2, look = "dashes", isTopOnly = true) { //the surface of a map piece or block of any shape moves like a conveyor belt, run do() in level.custom and draw() in level.customTopLayer
+        //positive speed is clockwise, so the top goes right, the right side down, the bottom left, and the left side up
+        //grip is how much things speed up each cycle until they match it, gravity is about 0.7, so a wall with less grip can't lift them
+        //look is one of level.beltLooks
+        //isTopOnly moves only the sides facing up, no steeper than 45°, false goes all the way around, then a block drives itself along the ground
+        //it carries everything that touches it, the physics engine does the work, see docs/matter-changes.md, and m.carryOnBelt() for the player
+        const parts = who.parts.length > 1 ? who.parts.slice(1) : [who]
+        who.surfaceSpeed = speed
+        who.surfaceGrip = grip
+        who.surfaceTop = isTopOnly ? who.angle : null //the top turns with a block
+        const edges = [] //the moving outside edges to draw, a concave shape is made of parts that share some
+        for (const part of parts) {
+            const run = []
+            for (let i = 0; i < part.vertices.length; i++) {
+                const v1 = part.vertices[i], v2 = part.vertices[(i + 1) % part.vertices.length]
+                const length = Math.hypot(v2.x - v1.x, v2.y - v1.y)
+                const facing = { x: (v2.y - v1.y) / length, y: -(v2.x - v1.x) / length }
+                if (!Matter.Resolver.ngIsBelt(who, facing.x, facing.y)) continue
+                const outside = { x: (v1.x + v2.x) / 2 + facing.x, y: (v1.y + v2.y) / 2 + facing.y }
+                if (!parts.some(other => other !== part && Vertices.contains(other.vertices, outside))) run.push({ part, i })
+            }
+            const first = run.findIndex(({ i }) => !run.some(edge => (edge.i + 1) % part.vertices.length === i)) //-1 if it goes all the way around
+            if (first > 0) run.push(...run.splice(0, first)) //in order from its start, so the marks run on from edge to edge
+            edges.push(...run)
+        }
+        const drawLook = level.beltLooks[look] || level.beltLooks.dashes
+        const drawNow = () => drawLook(belt)
+        const isInside = drawLook !== level.beltLooks.dashes && drawLook !== level.beltLooks.none
+        let around = 0 //how long all of its moving edges are
+        let thickness = Infinity //its thinnest way across
+        for (const { part, i } of edges) {
+            const v1 = part.vertices[i], v2 = part.vertices[(i + 1) % part.vertices.length]
+            const length = Math.hypot(v2.x - v1.x, v2.y - v1.y)
+            around += length
+            thickness = Math.min(thickness, Math.max(...part.vertices.map(v => Math.abs((v.x - v1.x) * (v2.y - v1.y) - (v.y - v1.y) * (v2.x - v1.x)) / length)))
+        }
+        let isRunning = true //until the level's first cycle, so the autopilot's first plan knows it moves
+        let travel = 0
+        const belt = {
+            speed, //can change at any time
+            do(isOn = true) { //isOn false stops it, for a button or toggle, so does not running this
+                isRunning = isOn
+            },
+            update() { //before each physics step
+                who.surfaceSpeed = isRunning && !m.isTimeDilated ? this.speed : 0 //the field can stop or resume time after level.custom
+                travel += who.surfaceSpeed
+                isRunning = false
+            },
+            draw() {
+                if (!edges.length || who.isOutOfMap || (who.classType === "body" && !body.includes(who))) return
+                if (isInside && who.collisionFilter.category === cat.map) { //the map is drawn after level.customTopLayer
+                    if (simulation.draw.isLineOfSight()) return level.beltLooks.dashes(belt) //the inside of the map never shows
+                    level.overMap.add(drawNow)
+                    return
+                }
+                drawLook(belt)
+            },
+            around, //how long its moving edges are
+            isTopOnly,
+            thickness, //for looks that draw inside the shape
+            get travel() { return travel }, //how far it's gone
+            outline() { //adds its moving edges to the path, joined, so dashes go around corners and curves
+                let last = null
+                for (const { part, i } of edges) {
+                    const v1 = part.vertices[i], v2 = part.vertices[(i + 1) % part.vertices.length]
+                    if (v1 !== last) ctx.moveTo(v1.x, v1.y)
+                    ctx.lineTo(v2.x, v2.y)
+                    last = v2
+                }
+            },
+            clip() { //only draw inside the shape, after ctx.save()
+                ctx.beginPath()
+                for (const { vertices } of parts) {
+                    ctx.moveTo(vertices[0].x, vertices[0].y)
+                    for (let i = 1; i < vertices.length; i++) ctx.lineTo(vertices[i].x, vertices[i].y)
+                    ctx.closePath()
+                }
+                ctx.clip()
+            },
+            sides(each) { //each(x, y, dx, dy, length, start) for every moving edge: its first corner, its direction, clockwise, and how far around it starts, (-dy, dx) is into the shape
+                let start = 0
+                for (const { part, i } of edges) {
+                    const v1 = part.vertices[i], v2 = part.vertices[(i + 1) % part.vertices.length]
+                    const length = Math.hypot(v2.x - v1.x, v2.y - v1.y)
+                    each(v1.x, v1.y, (v2.x - v1.x) / length, (v2.y - v1.y) / length, length, start)
+                    start += length
+                }
+            },
+            marks(spacing, each) { //each(x, y, dx, dy, at) for marks that move with it, at is how far along that edge
+                const gap = around / Math.max(1, Math.round(around / spacing)) //fits, so they go around the corners evenly
+                belt.sides((x, y, dx, dy, length, start) => {
+                    for (let at = (((travel - start) % gap) + gap) % gap; at < length; at += gap) each(x, y, dx, dy, at)
+                })
+            },
+        }
+        level.belts.push(belt)
+        return belt
+    },
+    mover(x, y, width, height, VxGoal = -6) { //a rectangle of map with a belt on top, VxGoal can change at any time, run push() in level.custom and draw() in level.customTopLayer
+        const rect = map[map.length] = Bodies.rectangle(x + width / 2, y + height / 2, width, height, {
             collisionFilter: {
                 category: cat.map,
                 mask: cat.player | cat.body | cat.bullet | cat.powerUp | cat.mob | cat.mobBullet //cat.player | cat.map | cat.body | cat.bullet | cat.powerUp | cat.mob | cat.mobBullet
             },
-            inertia: Infinity, //prevents rotation
             isNotHoldable: true,
-            friction: 0,
-            frictionStatic: 0,
             restitution: 0,
-            isClosing: false,
             isMover: true,
             VxGoal: VxGoal,
-            pushForce: force,
             push() {
-                if (!m.isTimeDilated) level.pushRiders(this, 0.9)
+                belt.speed = this.VxGoal
+                belt.do()
             },
             draw() {
-                ctx.beginPath();
-                const v = this.vertices;
-                ctx.moveTo(v[0].x + 2, v[0].y);
-                // for (let i = 1; i < v.length; ++i) ctx.lineTo(v[i].x, v[i].y);
-                ctx.lineTo(v[1].x - 2, v[1].y);
-                ctx.strokeStyle = "#000"
-                ctx.lineWidth = 4;
-                ctx.setLineDash([40, 40]);
-                ctx.lineDashOffset = (-simulation.cycle * this.VxGoal) % 80;
-                ctx.stroke();
-                ctx.setLineDash([]);
+                belt.draw()
             },
-        });
+        })
         Matter.Body.setStatic(rect, true); //make static
+        const belt = level.belt(rect, VxGoal)
         return rect
     },
     transport(x, y, width, height, VxGoal = -6, force = VxGoal > 0 ? 0.0005 : -0.0005) {
@@ -6805,7 +7045,7 @@ const level = {
             move() {
                 if (!m.isTimeDilated) {
                     Matter.Body.setPosition(this, { x: this.position.x + this.VxGoal, y: this.position.y }); //horizontal movement
-                    level.pushRiders(this, 0.8)
+                    level.pushRiders(this)
                 }
             },
             draw() {
@@ -6877,6 +7117,382 @@ const level = {
         Composite.add(engine.world, rect); //add to world
         rect.classType = "body"
         return rect
+    },
+    joint(kind, bodyB, x, y, options = {}) { //attach bodyB to the level, or to options.bodyA, at x, y. kind is "hinge", "slider", or "weld"
+        //options like limits, speed, strength, target, breakForce, and onBreak are explained in docs/matter-changes.md
+        //isBackAndForth and trigger only work with do(), trigger is what isOn does: "runs" the motor, "returns" also takes it back to its start while off, "breaks" the joint
+        const { isBackAndForth = false, trigger = "runs", ...settings } = options
+        const joint = Matter.Joint.create({ kind, bodyB, at: { x, y }, ...settings })
+        Composite.add(engine.world, joint)
+        const { speed, target } = joint
+        if (trigger === "returns") joint.speed = 0 //wait for do() on frame 1
+        let direction = Math.sign(speed)
+        joint.do = (isOn = true) => { //run in level.custom, only for a button, or a motor that goes back and forth
+            if (joint.isBroken) return
+            if (trigger === "breaks") {
+                if (isOn) joint.snap()
+                return
+            }
+            const isReturning = !isOn && trigger === "returns"
+            joint.target = isReturning ? 0 : target
+            joint.speed = isOn || isReturning ? speed : 0 //0 is a brake
+            if (!isOn || !isBackAndForth || !joint.limits) return
+            const [min, max] = joint.limits
+            const edge = 0.02 * (max - min)
+            if (joint.value > max - edge) direction = -1
+            else if (joint.value < min + edge) direction = 1
+            joint.speed = direction * Math.abs(speed)
+        }
+        joint.snap = () => Matter.Joint.snap(engine, joint)
+        joint.draw = () => { //run in level.customTopLayer
+            if (joint.isBroken) return
+            const { x, y } = Matter.Joint.pointB(joint)
+            if (kind === "slider" && joint.limits) { //its rail
+                const from = Matter.Joint.pointA(joint)
+                const angle = Matter.Joint.axisAngle(joint)
+                ctx.beginPath()
+                for (const end of joint.limits) ctx.lineTo(from.x + end * Math.cos(angle), from.y + end * Math.sin(angle))
+                ctx.lineWidth = 4
+                ctx.strokeStyle = "rgba(0,0,0,0.2)"
+                ctx.stroke()
+            }
+            const ratio = (value, limit) => limit > 0 ? value / limit : (value > 0 ? 1 : 0)
+            const strain = Math.min(1, Math.max(ratio(joint.force, joint.breakForce), ratio(joint.torque, joint.breakTorque))) //redder as it gets close to breaking
+            ctx.beginPath()
+            ctx.arc(x, y, kind === "weld" ? 5 : 8, 0, 2 * Math.PI)
+            ctx.fillStyle = `rgb(${35 + 220 * strain},${50 - 30 * strain},${50 - 30 * strain})`
+            ctx.fill()
+        }
+        return joint
+    },
+    newMob(make) { //runs make and returns the mob it spawned, or null, a boss and not its feet, the first one if it's a chain, never a shield or shot
+        const before = new Set(mob) //shields go at the front of the list, so how long it was isn't enough
+        make()
+        const made = mob.filter(who => !before.has(who) && !who.shield && !who.isMobBullet)
+        return made.find(who => who.isBoss) || made[0] || null
+    },
+    flipRopes(axis, offset = 0) { //mirrors ropes after a level flips everything they're tied to, "x" or "y"
+        for (const rope of Composite.allConstraints(engine.world)) rope.flip?.(axis, offset)
+    },
+    rope(who, at, from, options = {}) { //ties who to the level, or to options.bodyA, at and from are the points it's tied to. It only pulls when it's tight, and bends around map corners
+        //options.over is points it runs over, like [{ x, y }, { x, y }], drawn as pulleys. length, breakForce, and onBreak are explained in docs/matter-changes.md
+        //who and bodyA can be mobs, it lets go when one dies. slack is how much longer it is than it needs to be
+        //reel makes it a winch, how much rope do() winds in at speed, negative lets it out, with up to strength of force. isBackAndForth and isReturning are for do()
+        const { over = [], isWrapping = true, reel = 0, speed = 2, isBackAndForth = false, isReturning = false, slack = 0, ...settings } = options
+        const pulleys = over.map(({ x, y }) => ({ x, y, isPulley: true }))
+        const rope = Matter.Joint.create({ kind: "rope", bodyB: who, at, from, over: pulleys.slice(), ...settings })
+        rope.length = Math.max(0, rope.length + slack)
+        Composite.add(engine.world, rope)
+        const cross = (a, b, c) => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) //which way a path turns at b
+        const ends = [ //the end at bodyB, then the end at bodyA, last is where it was last cycle
+            { where: () => Matter.Joint.pointB(rope), last: { x: at.x, y: at.y }, near: () => rope.over[rope.over.length - 1], pop: () => rope.over.pop(), push: corner => rope.over.push(corner) },
+            { where: () => Matter.Joint.pointA(rope), last: { x: from.x, y: from.y }, near: () => rope.over[0], pop: () => rope.over.shift(), push: corner => rope.over.unshift(corner) }
+        ]
+        const ropeCorner = (vertices, j) => { //keep the same clearance when a loose bend becomes a wrap point
+            const v = vertices[j], before = vertices[(j + vertices.length - 1) % vertices.length], after = vertices[(j + 1) % vertices.length]
+            const out = Vector.normalise(Vector.sub(Vector.normalise(Vector.sub(v, before)), Vector.normalise(Vector.sub(after, v))))
+            return { x: v.x + 2 * out.x, y: v.y + 2 * out.y }
+        }
+        const nextCorner = (pivot, start, end) => { //the first map corner a tight line from pivot touches as its other end moves from start to end
+            const side = Math.sign(cross(pivot, start, end))
+            if (side === 0) return null
+            const bounds = {
+                min: { x: Math.min(pivot.x, start.x, end.x), y: Math.min(pivot.y, start.y, end.y) },
+                max: { x: Math.max(pivot.x, start.x, end.x), y: Math.max(pivot.y, start.y, end.y) }
+            }
+            let best = null, least = Infinity
+            const near = Matter.Query.region(map, bounds)
+            for (let i = 0; i < near.length; i++) {
+                if (!(near[i].collisionFilter.mask & cat.body)) continue //blocks go through it, so the rope does too, like tech: ray's line
+                const parts = near[i].parts
+                for (let p = parts.length > 1 ? 1 : 0; p < parts.length; p++) {
+                    const vertices = parts[p].vertices
+                    for (let j = 0; j < vertices.length; j++) {
+                        const v = vertices[j]
+                        if (v === pivot.vertex) continue
+                        const before = vertices[(j + vertices.length - 1) % vertices.length], after = vertices[(j + 1) % vertices.length]
+                        const last = cross(pivot, v, end), bend = Math.sign(last) || side
+                        if (bend * cross(pivot, v, before) < 0 || bend * cross(pivot, v, after) < 0) continue //the map has to be on the inside of the bend
+                        let share //how far through the move the rope caught, measured at the vertex before adding clearance
+                        const first = cross(pivot, v, start)
+                        if (bend === side && side * first < 0) { //inside the triangle swept by the rope, allowing the same 2 units as ropeCorner
+                            share = first / (first - last)
+                            if (side * cross(start, end, v) <= 0) {
+                                const dx = start.x + share * (end.x - start.x) - v.x, dy = start.y + share * (end.y - start.y) - v.y
+                                if (dx * dx + dy * dy > 4) continue
+                            }
+                        } else { //a block can sink a little into a wall. Catch its tie point coming out the next face beside the corner.
+                            const next = bend > 0 ? after : before
+                            const from = bend * cross(v, next, start), to = bend * cross(v, next, end)
+                            if (from <= 0 || to > 0) continue
+                            if (bend * cross(start, end, v) > 0 || bend * cross(start, end, next) < 0) continue
+                            share = from / (from - to)
+                        }
+                        if (share >= least) continue
+                        const corner = ropeCorner(vertices, j)
+                        corner.who = near[i]
+                        corner.vertex = v
+                        corner.side = bend
+                        if (corner.x === pivot.x && corner.y === pivot.y) continue //already around it
+                        if (Matter.Query.point(map, corner).length) continue //where 2 pieces of the map meet
+                        best = corner
+                        least = share
+                    }
+                }
+            }
+            if (best) return { corner: best, share: least }
+        }
+        const fullLength = rope.length
+        const winch = { rope, isOn: false, isAtEnd: false, length: rope.length, stuckCycles: 0 }
+        if (isBackAndForth) { //all of a block's back and forth winches go the same way
+            who.winches ??= { isWinding: true, all: [] }
+            who.winches.all.push(winch)
+        }
+        const wind = isOn => {
+            const least = Math.min(rope.length, rope.least) //a new bend can stop it winding in, but shouldn't make it pay out extra rope
+            const lengthAt = isIn => Math.max(isIn ? fullLength - reel : fullLength, least)
+            const { winches } = who
+            if (isBackAndForth) { //the first one done waits for the others, or they drift apart and tip the block, but not for one that's stuck
+                winch.isOn = isOn
+                winch.isAtEnd = Math.abs(rope.length - lengthAt(winches.isWinding)) < 1
+                winch.stuckCycles = Math.abs(rope.length - winch.length) < 0.05 ? winch.stuckCycles + 1 : 0
+                winch.length = rope.length
+                if (isOn && winch.isAtEnd && winches.all.every(other => !other.isOn || other.rope.isBroken || other.isAtEnd || other.stuckCycles > 30)) {
+                    winches.isWinding = !winches.isWinding
+                    for (const other of winches.all) {
+                        other.isAtEnd = false
+                        other.stuckCycles = 0
+                    }
+                }
+            }
+            const left = rope.length - lengthAt(isOn && (!isBackAndForth || winches.isWinding))
+            const most = isOn || isReturning ? Math.min(Math.abs(speed), Math.abs(left), Math.sqrt(0.6 * Math.abs(left)) + 0.1) : 0
+            //speeds up and slows down less than gravity does, so a block doesn't fly up when it stops or go slack when it's let down
+            rope.speed += Math.max(-0.4, Math.min(0.4, Math.sign(left) * most - rope.speed))
+        }
+        rope.do = (isOn = true) => { //run in level.custom, bends the rope around the map, isOn runs its winch, while off the winch holds still, or goes back with isReturning
+            if (rope.isBroken) return
+            if (reel && !m.isTimeDilated) wind(isOn)
+            if (!isWrapping) return
+            let cornerMoved = false
+            for (let i = rope.over.length - 1; i > -1; i--) {
+                const corner = rope.over[i]
+                if (corner.isPulley) continue
+                if (corner.who.isOutOfMap) {
+                    rope.over.splice(i, 1)
+                    cornerMoved = true
+                } else { //a map door can move
+                    const nx = corner.vertex.x + corner.outX, ny = corner.vertex.y + corner.outY
+                    if (Math.abs(nx - corner.x) + Math.abs(ny - corner.y) >= 0.01) cornerMoved = true
+                    corner.x = nx
+                    corner.y = ny
+                }
+            }
+            for (let e = 0; e < ends.length; e++) {
+                const end = ends[e], where = end.where(), facing = e ? -1 : 1 //corners remember which way the rope turns going from bodyA to bodyB
+                const endMoved = Math.abs(where.x - end.last.x) + Math.abs(where.y - end.last.y) >= 0.01
+                if (!endMoved && !cornerMoved) continue
+                for (let near = end.near(); near && !near.isPulley; near = end.near()) { //let go of corners it swung back off of
+                    const beyond = (e ? rope.over[1] : rope.over[rope.over.length - 2]) || ends[1 - e].last
+                    const direction = near.side * facing
+                    if (direction * cross(beyond, near, where) > 0) { //it can also slip back over the incoming face without reversing the turn
+                        const v = near.vertex, vertices = v.body.vertices
+                        const previous = vertices[(v.index - direction + vertices.length) % vertices.length]
+                        if (direction * cross(previous, v, where) >= direction * cross(previous, v, near)) break
+                    }
+                    end.pop()
+                }
+                if (!endMoved) continue
+                let start = end.last
+                for (let i = 0; i < 5; i++) {
+                    const pivot = end.near() || ends[1 - e].last //the ends take turns moving
+                    const hit = nextCorner(pivot, start, where)
+                    if (!hit) break
+                    const { corner, share } = hit
+                    if (Math.hypot(corner.x - pivot.x, corner.y - pivot.y) > Math.hypot(where.x - pivot.x, where.y - pivot.y)) {
+                        //Don't put the bend beyond the tie point just to leave clearance.
+                        corner.x = corner.vertex.x
+                        corner.y = corner.vertex.y
+                    }
+                    corner.outX = corner.x - corner.vertex.x
+                    corner.outY = corner.y - corner.vertex.y
+                    start = { x: start.x + share * (where.x - start.x), y: start.y + share * (where.y - start.y) }
+                    corner.side *= facing
+                    end.push(corner)
+                }
+                end.last = where
+            }
+        }
+        rope.snap = () => Matter.Joint.snap(engine, rope)
+        rope.flip = (axis, offset) => {
+            const flipLocal = (who, local) => {
+                if (!who) { local[axis] = offset - local[axis]; return }
+                const cos = Math.cos(who.angle), sin = Math.sin(who.angle)
+                let wx = cos * local.x - sin * local.y, wy = sin * local.x + cos * local.y
+                if (axis === "x") wx = -wx
+                else wy = -wy
+                local.x = cos * wx + sin * wy
+                local.y = -sin * wx + cos * wy
+            }
+            flipLocal(rope.bodyB, rope.localB)
+            flipLocal(rope.bodyA, rope.localA)
+            for (const pulley of pulleys) pulley[axis] = offset - pulley[axis]
+            rope.over = pulleys.slice() //the map may be different, so it bends again as it moves
+            for (const end of ends) end.last = end.where()
+        }
+        const toEdge = (from, end, who) => { //it stops at a mob's outline, so it isn't drawn over the mob it's tied to
+            if (!who?.mob) return end
+            const dx = end.x - from.x, dy = end.y - from.y
+            let least = 1
+            for (let i = 0, v = who.vertices; i < v.length; i++) {
+                const a = v[i], b = v[(i + 1) % v.length]
+                const ex = b.x - a.x, ey = b.y - a.y, det = dx * ey - dy * ex
+                const t = ((a.x - from.x) * ey - (a.y - from.y) * ex) / det, along = ((a.x - from.x) * dy - (a.y - from.y) * dx) / det
+                if (t >= 0 && t < least && along >= 0 && along <= 1) least = t
+            }
+            return { x: from.x + least * dx, y: from.y + least * dy }
+        }
+        const drawOnMap = (a, b, sag) => { //only the loose curve can touch these supports, the joint still follows the tight path
+            const dx = b.x - a.x, dy = b.y - a.y
+            const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x)
+            const near = Matter.Query.region(map, {
+                min: { x: left, y: Math.min(a.y, b.y) },
+                max: { x: right, y: Math.max(a.y, b.y) + sag / 2 + 2 }
+            })
+            if (!near.length) return false
+            const supports = []
+            const samples = Math.sqrt(sag * 8) //aim for less than 1/16 of a unit of sag between samples when the count changes
+            for (let i = 0; i < near.length; i++) {
+                if (!(near[i].collisionFilter.mask & cat.body)) continue
+                const parts = near[i].parts
+                for (let p = parts.length > 1 ? 1 : 0; p < parts.length; p++) {
+                    const vertices = parts[p].vertices
+                    for (let j = 0; j < vertices.length; j++) {
+                        const u = vertices[j], v = vertices[(j + 1) % vertices.length]
+                        if (v.x <= u.x || right < u.x || left > v.x) continue //only upward facing edges
+                        const from = ropeCorner(vertices, j), to = ropeCorner(vertices, (j + 1) % vertices.length)
+                        if (to.x <= from.x) continue
+                        const start = dx ? Math.max(0, ((dx > 0 ? from : to).x - a.x) / dx) : 0
+                        const end = dx ? Math.min(1, ((dx > 0 ? to : from).x - a.x) / dx) : 1
+                        //Include both corners. Between samples the curve dips by sag / 2 times the squared step in t.
+                        const steps = Math.min(64, Math.ceil((end - start) * samples))
+                        for (let k = 0; k <= steps; k++) {
+                            const t = k === steps ? end : start + (end - start) * k / steps
+                            if (t <= 0 || t >= 1) continue
+                            const along = (a.x + dx * t - from.x) / (to.x - from.x)
+                            const gap = from.y + (to.y - from.y) * along - (a.y + dy * t)
+                            if (gap < 0) { //test the actual edge before ignoring a corner just above the tight path
+                                const at = dx ? (u.x + (v.x - u.x) * along - a.x) / dx : t
+                                if (u.y + (v.y - u.y) * along < a.y + dy * at) continue
+                            }
+                            const lift = 2 * sag * t * (1 - t) - gap
+                            if (lift > 0) supports.push({ t, lift })
+                        }
+                    }
+                }
+            }
+            if (!supports.length) return false
+            //Measured up from the free curve, straight lines between supports keep its curvature.
+            //Keep the upper hull so a high ledge can lift the rope clear of a lower one.
+            supports.sort((u, v) => u.t - v.t || v.lift - u.lift)
+            supports.push({ t: 1, lift: 0 })
+            const bends = [{ t: 0, lift: 0 }]
+            for (const point of supports) {
+                if (point.t === bends[bends.length - 1].t) continue
+                while (bends.length > 1) {
+                    const u = bends[bends.length - 2], v = bends[bends.length - 1]
+                    if ((v.lift - u.lift) * (point.t - v.t) > (point.lift - v.lift) * (v.t - u.t)) break
+                    bends.pop()
+                }
+                bends.push(point)
+            }
+            let x = a.x, y = a.y
+            for (let i = 1; i < bends.length; i++) {
+                const { t, lift } = bends[i], span = t - bends[i - 1].t
+                const nextX = a.x + dx * t, nextY = a.y + dy * t + 2 * sag * t * (1 - t) - lift
+                const dip = sag * span * span
+                ctx.quadraticCurveTo((x + nextX) / 2, (y + nextY) / 2 + dip, nextX, nextY)
+                x = nextX
+                y = nextY
+            }
+            return true
+        }
+        rope.draw = () => { //run in level.customTopLayer
+            if (simulation.isExtraStep) return
+            const wheels = 13 //pulley radius
+            let roll = 0
+            if (!rope.isBroken) {
+                const path = [Matter.Joint.pointA(rope), ...rope.over, Matter.Joint.pointB(rope)]
+                let length = 0
+                for (let i = 1; i < path.length; i++) {
+                    path[i].gap = Vector.magnitude(Vector.sub(path[i], path[i - 1]))
+                    length += path[i].gap
+                }
+                const slack = rope.length - length
+                //Ignore tiny changes while tight, then ease in the sag over the next unit of slack.
+                const sag = slack > 0.5 ? Math.min(1, slack - 0.5) * Math.sqrt(slack * (1.5 * length + slack)) : 0
+                roll = path[path.length - 1].gap / wheels //rope running over the pulleys turns them
+                const last = path.length - 1, end = toEdge(path[last - 1], path[last], who)
+                Object.assign(path[0], toEdge(path[1], path[0], options.bodyA))
+                Object.assign(path[last], end)
+                ctx.beginPath()
+                ctx.moveTo(path[0].x, path[0].y)
+                let spanEnd = 0, spanLength = 0
+                for (let i = 1; i < path.length; i++) {
+                    if (sag > 0) { //share the slack in proportion to each span's length
+                        const a = path[i - 1], b = path[i]
+                        if (i > spanEnd) {
+                            spanLength = 0
+                            do {
+                                spanLength += path[++spanEnd].gap
+                            } while (spanEnd < last && !path[spanEnd].isPulley)
+                        }
+                        //Pulleys share sag by length. Map corners split that same curve, just like the bends in drawOnMap.
+                        const share = spanLength ? b.gap / spanLength : 0
+                        const dip = length ? sag * (spanLength / length) * share * share : sag / last
+                        if (isWrapping && map.length && drawOnMap(a, b, dip)) continue
+                        ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + dip, b.x, b.y)
+                    } else ctx.lineTo(path[i].x, path[i].y)
+                }
+                ctx.lineWidth = 5
+                ctx.strokeStyle = color.rope
+                ctx.stroke()
+                const strain = Math.min(1, rope.force / rope.breakForce)
+                if (strain > 0) { //redder as it gets close to breaking, over any color
+                    ctx.strokeStyle = `rgba(255,20,20,${strain})`
+                    ctx.stroke()
+                }
+            }
+            if (reel && !options.bodyA) { //the winch's drum, where it's tied to the level
+                const { x, y } = rope.localA
+                const turned = (fullLength - rope.length) / 20
+                ctx.beginPath()
+                ctx.arc(x, y, 20, 0, 2 * Math.PI)
+                ctx.fillStyle = color.rope
+                ctx.fill()
+                ctx.lineWidth = 3
+                ctx.strokeStyle = "#333"
+                for (let i = 0; i < 3; i++) {
+                    const a = turned + i * Math.PI / 3
+                    ctx.moveTo(x + 20 * Math.cos(a), y + 20 * Math.sin(a))
+                    ctx.lineTo(x - 20 * Math.cos(a), y - 20 * Math.sin(a))
+                }
+                ctx.stroke()
+            }
+            for (let i = 0; i < pulleys.length; i++) {
+                const { x, y } = pulleys[i]
+                ctx.beginPath()
+                ctx.arc(x, y, wheels, 0, 2 * Math.PI)
+                ctx.fillStyle = "#777"
+                ctx.fill()
+                ctx.lineWidth = 2
+                ctx.strokeStyle = "#333"
+                ctx.moveTo(x + wheels * Math.cos(roll), y + wheels * Math.sin(roll))
+                ctx.lineTo(x - wheels * Math.cos(roll), y - wheels * Math.sin(roll))
+                ctx.stroke()
+            }
+        }
+        return rope
     },
     chain(x, y, angle = 0, isAttached = true, len = 15, radius = 20, stiffness = 1, damping = 1) {
         const gap = 2 * radius
@@ -6967,10 +7583,10 @@ const level = {
                     }
                 })
             } else {
-                requestAnimationFrame(cycle);
+                simulation.nextStep(cycle);
             }
         }
-        requestAnimationFrame(cycle);
+        simulation.nextStep(cycle); //doesn't run while paused, so the experiment menu stays idle
     },
     maps: {
         template() {
@@ -7030,13 +7646,71 @@ const level = {
             level.defaultZoom = 1500
             simulation.zoomTransition(level.defaultZoom)
 
-            const mover = level.mover(2800, -300, 1000, 25); //x,y,width.height,VxGoal,force
+            const mover = level.mover(2800, -300, 1000, 25); //x,y,width.height,VxGoal
+            const slime = level.hazard(3250, 20, 550, 280)
+            slime.isFloating = true
 
             const train = level.transport(2900, -500, 500, 25, 8); //x,y,width.height,VxGoal,force
             const spinner = level.spinner(5730 - 250, -700 - 20, 500, 40, 0.003, 0, 0, 0.01); //centered at (5730, -700)
             // spawn.bodyRect(500, -500, 50, 50);
             const button = level.button(2535, -200)
             // spawn.bodyRect(250, -450, 50, 50); //block on button
+
+            const belts = [] //examples of level.belt()
+            spawn.mapVertex(4020, -30, "-150 60  150 60  150 -60"); //a ramp that carries things up
+            belts.push(level.belt(map[map.length - 1], 12, 2, "treads"))
+            spawn.mapVertex(4330, -760, "-45 -110  45 -110  110 -45  110 45  45 110  -45 110  -110 45  -110 -45"); //a wheel that never turns, adhesion rides all the way around it
+            belts.push(level.belt(map[map.length - 1], 5, 2, "rollers", false))
+
+            const target = level.target(2000, -700, 150, 20, Math.PI, 80, "toggles") //throw a block at it
+
+            const joints = [] //examples of level.joint()
+            const block = (x, y, width, height, angle = 0) => { //centered at x, y
+                spawn.bodyRect(x - width / 2, y - height / 2, width, height)
+                const who = body[body.length - 1]
+                who.isNotHoldable = true
+                Matter.Body.setAngle(who, angle)
+                return who
+            }
+            { //a hanging bridge of hinged planks, it snaps under a heavy load
+                const count = 9
+                const point = i => ({ x: 800 + 550 * i / count, y: -330 + 200 * (i / count) * (1 - i / count) })
+                let last = null
+                for (let i = 0; i <= count; i++) {
+                    const from = point(i), to = point(i + 1)
+                    const plank = i < count ? block((from.x + to.x) / 2, (from.y + to.y) / 2, Math.hypot(to.x - from.x, to.y - from.y), 16, Math.atan2(to.y - from.y, to.x - from.x)) : null
+                    const breakForce = 14 * m.defaultMass * simulation.g
+                    joints.push(plank ? level.joint("hinge", plank, from.x, from.y, { bodyA: last, breakForce }) : level.joint("hinge", last, from.x, from.y, { breakForce }))
+                    last = plank
+                }
+                spawn.mapRect(1340, -335, 60, 335)
+            }
+            const lift = block(1500, -20, 160, 25) //a lift that goes up and down
+            const liftJoint = level.joint("slider", lift, 1500, -20, { axis: -Math.PI / 2, limits: [0, 600], speed: 3, strength: 0.5, target: 600 })
+            const windmill = block(1780, -400, 350, 30) //a motor turns it
+            joints.push(liftJoint, level.joint("hinge", windmill, 1780, -400, { speed: 0.02, strength: 8 }))
+            { //a beam welded to the wall, shoot or load the end to break it off
+                const breakTorque = 700 * m.defaultMass * simulation.g
+                let last = null
+                for (let i = 0; i < 4; i++) {
+                    const part = block(2320 - 60 * i, -650, 60, 30)
+                    joints.push(level.joint("weld", part, 2350 - 60 * i, -650, { bodyA: last, breakTorque }))
+                    last = part
+                }
+                spawn.mapRect(2350, -700, 150, 100)
+            }
+            const ropes = [] //examples of level.rope()
+            { //a block swings from the roof, and the rope bends around a peg
+                spawn.mapRect(985, -800, 30, 30)
+                spawn.bodyRect(1375, -685, 50, 50)
+                ropes.push(level.rope(body[body.length - 1], { x: 1400, y: -685 }, { x: 1060, y: -1000 }))
+            }
+            { //two blocks hang from pulleys, stand on one to lift the other
+                spawn.bodyRect(4780, -620, 100, 40)
+                const bodyA = body[body.length - 1]
+                spawn.bodyRect(5020, -620, 100, 40)
+                ropes.push(level.rope(body[body.length - 1], { x: 5070, y: -620 }, { x: 4830, y: -620 }, { bodyA, over: [{ x: 4830, y: -950 }, { x: 5070, y: -950 }] }))
+            }
 
             // const wind = []
             // wind.push(level.wind(975, -160, 600, 150, { x: 0.01, y: 0 }))
@@ -7052,8 +7726,12 @@ const level = {
                     train.changeDirection(false) //go left
                 }
                 if (!button.isUp) train.move();
+                if (Math.abs(liftJoint.value - liftJoint.target) < 1) liftJoint.target = liftJoint.target ? 0 : 600
 
                 mover.push();
+                for (const belt of belts) belt.do()
+                for (const rope of ropes) rope.do()
+                target.query()
                 ctx.fillStyle = "#d4d4d4"
                 ctx.fillRect(2500, -475, 200, 300)
 
@@ -7070,6 +7748,11 @@ const level = {
                 mover.draw();
                 button.query();
                 button.draw();
+                slime.query()
+                for (const joint of joints) joint.draw()
+                for (const rope of ropes) rope.draw()
+                for (const belt of belts) belt.draw()
+                target.draw()
                 ctx.fillStyle = "#233"
                 ctx.beginPath();
                 ctx.arc(spinner.pointA.x, spinner.pointA.y, 9, 0, 2 * Math.PI);
@@ -7086,7 +7769,13 @@ const level = {
             spawn.bodyRect(4250, -350, 250, 350); //about as a big a block as possible
 
 
-            spawn.mapRect(-950, 0, 8200, 800); //ground
+            spawn.mapRect(-950, 0, 4200, 800); //ground
+            spawn.mapRect(3250, 300, 550, 500); //pit with slime
+            spawn.mapRect(3800, 0, 3450, 800); //ground
+            spawn.bodyRect(3400, -60, 240, 40) //floats
+            spawn.bodyRect(3680, -60, 50, 50)
+            spawn.bodyRect(3300, -60, 50, 50)
+            Matter.Body.setDensity(body[body.length - 1], 0.003) //too dense, it sinks
             spawn.mapRect(-950, -1200, 800, 1400); //left wall
             spawn.mapRect(-950, -1800, 3450, 800); //roof
             spawn.mapRect(2700, -1800, 4000, 800); //roof
@@ -7220,6 +7909,7 @@ const level = {
             // const hazardSlime = level.hazard(-1800, 150, 3600, 650, 0.004, "hsla(160, 100%, 35%,0.75)")
             level.isHazardRise = false //this is set to true to make the slime rise up
             const hazardSlime = level.hazard(-1800, -800, 3600, 1600, 0.004)
+            hazardSlime.isFloating = true
             hazardSlime.height -= 950
             hazardSlime.min.y += 950
             hazardSlime.max.y = hazardSlime.min.y + hazardSlime.height
@@ -7606,6 +8296,7 @@ const level = {
         final() {
             // color.map = "rgba(0,0,0,0.8)"
             const slime = level.hazard(simulation.isHorizontalFlipped ? 150 - 860 : -150, -360, 880, 259) //x, y, width, height, damage = 0.002) {
+            slime.isFloating = true
             slime.height -= slime.maxHeight - 150 //start slime at zero
             slime.min.y += slime.maxHeight
             slime.max.y = slime.min.y + slime.height
@@ -7865,6 +8556,7 @@ const level = {
                     }
                     removeAll(map);
                     map = [];
+                    level.belts.length = 0 //the station's movers went with its map
                     removeAll(composite);
                     composite = []
                     //remove any powerUp that is too far from player
@@ -8293,6 +8985,7 @@ const level = {
                         const boost1 = level.boost(x - 1185, -225, 1400)
                         const boost2 = level.boost(x + 1100, -225, 1100)
                         const hazard1 = level.hazard(x - 900, -1225, 1800, 1225)
+                        hazard1.isFloating = true
                         let isSlimeRiseUp = false
                         const drip = []
                         drip.push(level.drip(x - 900 + 1800 * Math.random(), -1900, 0, 100)) // drip(x, yMin, yMax, period = 100, color = "hsla(160, 100%, 35%, 0.5)") {
@@ -9128,6 +9821,7 @@ const level = {
 
             powerUps.addResearchToLevel() //needs to run after mobs are spawned
             const slime = level.hazard(-2000, -5000, 4000, 6060); //    hazard(x, y, width, height, damage = 0.003)
+            slime.isFloating = true
             slime.height -= slime.maxHeight - 60 //start slime at zero
             slime.min.y += slime.maxHeight
             slime.max.y = slime.min.y + slime.height
@@ -9727,6 +10421,9 @@ const level = {
             wind.push(level.wind(175, -2425, 175, 4825, { x: 0, y: -0.001 }, true))//vertical right column
             wind.push(level.wind(-350, 2050, 700, 400, { x: 0.005, y: 0 }, true))//bottom right
             wind.push(level.wind(-375, -2450, 750, 375, { x: -0.002, y: 0 }))//top left
+            for (const who of wind) who.isDust = true
+            wind[2].dustTurn = { x: 0, y: 2062 } //dust makes a U turn around each end of the center column
+            wind[3].dustTurn = { x: 0, y: -2062 }
 
 
             const windDir = [
@@ -9760,7 +10457,6 @@ const level = {
             level.custom = () => {
                 for (let i = 0; i < boosts.length; i++) boosts[i].query()
 
-                drawWindDirArrows();
                 //diagonal laser paths
                 // ctx.beginPath()
                 // ctx.moveTo(laserPathStart.x, laserPathStart.y)
@@ -9807,6 +10503,7 @@ const level = {
                 ctx.fillRect(-2800, -2000, 575, 450)
                 level.exit.drawAndCheck();
                 level.enter.draw();
+                if (!windField.do()) drawWindDirArrows(); //dust shows the wind, or arrows in performance mode
             };
             level.customTopLayer = () => {
                 if (!m.isTimeDilated) {
@@ -10022,7 +10719,6 @@ const level = {
 
             const spinnerArray = []
             spinnerArray.push(level.spinner(-100, -775, 30, 600, 0.001, Math.PI / 2)) //spinner(x, y, width, height, density = 0.001, angle = 0, frictionAir = 0.001, angularVelocity = 0) {
-            // spinnerArray.push(level.spinner(-100, 200, 50, 700))
 
             const fizzlers = []
             fizzlers.push(level.fizzler({ x: 4025, y: 1966 }, { x: 4025, y: 2382 }))
@@ -10063,20 +10759,19 @@ const level = {
             }
 
             const wind = []
-            const startingDrawIndex = 2 //if adding new wind update wind[2].isFloat  and other hard index
-            wind.push(level.wind(2250, 750, 275, 250, { x: 0, y: -0.005 }))//vertical not drawn //middle in right junction merge
-            // wind.push(level.wind(-600, -525, 1050, 1525, { x: 0, y: -0.0007 }))//vertical central area
+            //if adding new wind update wind[3]
+            wind.push(level.wind(2250, 750, 275, 250, { x: 0, y: -0.005 }))//vertical //middle in right junction merge
             //left
-            wind.push(level.wind(-2675, 550, 275, 225, { x: 0.02, y: -0.007 })) //corner not drawn
+            wind.push(level.wind(-2675, 550, 275, 225, { x: 0.02, y: -0.007 })) //corner
             wind.push(level.wind(-2650, -500, 250, 1050, { x: 0, y: 0.007 })) //vertical
             wind.push(level.wind(-2650, 550, 2050, 225, { x: 0.007, y: 0 }, true)) //horizontal
+            wind[3].isDustStraight = true //its upward push after the buttons flip the wind is only there to help the player
             //right
             wind.push(level.wind(450, 500, 3000, 525, { x: -0.007, y: 0 }, true)) //horizontal
             wind.push(level.wind(2350, -500, 150, 1000, { x: 0, y: 0.007 }, true))//vertical
             //far right
-            // wind.push(level.wind(4450, -1900, 300, 2925, { x: -0.001, y: 0.007 }, true))//vertical
-            // wind.push(level.wind(4450, 825, 145, 175, { x: -0.01, y: 0 }))//horizontal
             wind.push(level.wind(3881, 1150, 125, 1200, { x: 0, y: 0.007 }, true))//vertical
+            for (const who of wind) who.isDust = true
 
             const windDir = [
                 { x: -2575, y: -70, direction: Math.PI / 2 },
@@ -10084,8 +10779,6 @@ const level = {
                 { x: 1200, y: 670, direction: Math.PI },
                 { x: 2960, y: 920, direction: Math.PI },
                 { x: 2420, y: 40, direction: Math.PI / 2 },
-                // { x: 4660, y: 630, direction: Math.PI / 2 },
-                // { x: 4660, y: -1660, direction: Math.PI / 2 },
                 { x: 3950, y: 1590, direction: Math.PI / 2 }
             ]
             function drawWindDirArrows() {
@@ -10132,7 +10825,6 @@ const level = {
                             wind[i].velocity.y *= -1
                         }
                         for (let i = 0; i < windDir.length; i++) windDir[i].direction += Math.PI;
-                        // wind[2].isFloat = true //vertical wind needs to flip float for good player movement
                         wind[3].velocity.y = -0.002
                     }
                 } else if (buttons[2].isUp) {
@@ -10150,14 +10842,12 @@ const level = {
                             wind[i].velocity.y *= -1
                         }
                         for (let i = 0; i < windDir.length; i++) windDir[i].direction += Math.PI;
-                        // wind[2].isFloat = false //vertical wind needs to flip float for good player movement
                         wind[3].velocity.y = -0.002
                     }
                 }
                 for (let i = 0; i < buttons.length; i++) {
                     buttons[i].draw()
                 }
-                drawWindDirArrows();
                 //supports
                 ctx.fillStyle = "#bdbfc3" //"#c3c5c8"
                 ctx.fillRect(-2400, -1175, 350, 625);
@@ -10165,13 +10855,13 @@ const level = {
                 //exit room
                 level.exit.drawAndCheck();
                 level.enter.draw();
+                if (!windField.do()) drawWindDirArrows(); //dust shows the wind, or arrows in performance mode
             };
             level.customTopLayer = () => {
                 for (let i = 0; i < fizzlers.length; i++) fizzlers[i].query();
                 if (!m.isTimeDilated) {
                     for (let i = 0; i < wind.length; i++) wind[i].do()
                 }
-                for (let i = startingDrawIndex; i < wind.length; i++) wind[i].draw()
 
                 ctx.fillStyle = "#233"
                 ctx.beginPath(); //central dot on spinners
@@ -10187,7 +10877,6 @@ const level = {
                 ctx.fillRect(-1900, -725, 300, 150);
                 ctx.fillStyle = "rgba(0,0,0,0.07)"
                 ctx.fillRect(-4400, -800, 850, 225);
-                // ctx.fillRect(3872, 825, 150, 200);
                 //hidden passages
                 for (let i = 0; i < shadowRegions.length; i++) drawShadowRegion(shadowRegions[i])
 
@@ -10225,7 +10914,6 @@ const level = {
 
 
             //left C
-            // spawn.bodyRectCorner(-1490, -475, 2000, 250, 100, [false, false, false, true]);
             spawn.bodyRectCorner(-1500, -475, 2000, 250, 100, [true, false, false, true]);
             spawn.bodyRectCorner(-1500, 475, 2000, 250, 100, [false, true, true, false]);
             spawn.mapRect(-2500, -500, 650, 1000);
@@ -10329,363 +11017,224 @@ const level = {
             color.map = "#444647";
             color.block = "rgba(140,140,140,0.85)";
             simulation.fallHeight = 5500
-            // const customFromCode = level.custom
-            // const customTopLayerFromCode = level.customTopLayer
-            // level.custom = () => {
-            //     customFromCode();
-            // };
-            // level.customTopLayer = () => {
-            //     customTopLayerFromCode();
-            // };
-
-            //level editor: {"name":"HVAC-copy","zoom":2000,"background":"rgb(195, 197, 200)","mapColor":"#444647","blockColor":"rgba(140,140,140,0.85)","author":"","elements":[{"type":"code","code":"level.announceMobTypes()\nlevel.announceText(-4000, -900, true)","id":1},{"type":"spawn","x":-4000,"y":-975,"bump":true,"id":2,"codeName":"spawn1"},{"type":"exit","x":4225,"y":2330,"bump":false,"id":3,"codeName":"exit1"},{"type":"code","code":"level.defaultZoom = 2000\nsimulation.zoomTransition(level.defaultZoom)\ndocument.body.style.backgroundColor = \"#c3c5c8\" //\"#d6d2d1\"//\"#d0d5d5\";\ncolor.map = \"#444647\"\n\nconst spinnerArray = []\nspinnerArray.push(level.spinner(-100, -775, 30, 600, 0.001, Math.PI / 2)) //spinner(x, y, width, height, density = 0.001, angle = 0, frictionAir = 0.001, angularVelocity = 0) {\n// spinnerArray.push(level.spinner(-100, 200, 50, 700))\n\nconst fizzlers = []\nfizzlers.push(level.fizzler({ x: 4025, y: 1966 }, { x: 4025, y: 2382 }))\n\nlet buttons = []\nbuttons.push(level.button(-140, 480, 126, true, false, \"hsl(330, 100%, 50%)\"))\nbuttons.push(level.button(4500, 2340, 126, true, false, \"hsl(330, 100%, 50%)\"))\nbuttons.push(level.button(4360, 986, 126, true, false, \"hsl(141, 100%, 38%)\"))\nbuttons[0].isUp = true\nbuttons[1].isUp = true\n\nconst shadowRegions = [\n    { x: -1900, y: -375, width: 1400, height: 775, fade: 0 },\n    { x: 350, y: -375, width: 2000, height: 775, fade: 0 },\n    { x: 2967, y: -744, width: 725, height: 1150, fade: 0 }\n]\nconst drawShadowRegion = (region) => {\n    const isInside = m.pos.x > region.x && m.pos.x < region.x + region.width && m.pos.y > region.y && m.pos.y < region.y + region.height\n    region.fade = Math.max(0, Math.min(30, region.fade + (isInside ? 1 : -1)))\n    const coverAlpha = 1 - region.fade / 35 //35 so it doesn't fade all the way out\n    if (coverAlpha > 0) {\n        ctx.save()\n        ctx.globalAlpha = coverAlpha\n        ctx.fillStyle = simulation.draw.mapColor()\n        ctx.fillRect(region.x, region.y, region.width, region.height)\n        ctx.restore()\n    }\n}\nconst clearButtonBlocks = function (button) {\n    for (const block of Matter.Query.region(body, button)) {\n        if (!block.isImmutable) {\n            if (m.holdingTarget === block) m.drop()\n            Matter.Composite.remove(engine.world, block);\n            const index = body.indexOf(block)\n            if (index !== -1) body.splice(index, 1);\n        }\n    }\n}\n\nconst wind = []\nconst startingDrawIndex = 2 //if adding new wind update wind[2].isFloat  and other hard index\nwind.push(level.wind(2250, 750, 275, 250, { x: 0, y: -0.005 }))//vertical not drawn //middle in right junction merge\n// wind.push(level.wind(-600, -525, 1050, 1525, { x: 0, y: -0.0007 }))//vertical central area\n//left\nwind.push(level.wind(-2675, 550, 275, 225, { x: 0.02, y: -0.007 })) //corner not drawn\nwind.push(level.wind(-2650, -500, 250, 1050, { x: 0, y: 0.007 })) //vertical\nwind.push(level.wind(-2650, 550, 2050, 225, { x: 0.007, y: 0 }, true)) //horizontal\n//right\nwind.push(level.wind(450, 500, 3000, 525, { x: -0.007, y: 0 }, true)) //horizontal\nwind.push(level.wind(2350, -500, 150, 1000, { x: 0, y: 0.007 }, true))//vertical\n//far right\n// wind.push(level.wind(4450, -1900, 300, 2925, { x: -0.001, y: 0.007 }, true))//vertical\n// wind.push(level.wind(4450, 825, 145, 175, { x: -0.01, y: 0 }))//horizontal\nwind.push(level.wind(3881, 1150, 125, 1200, { x: 0, y: 0.007 }, true))//vertical\n\nconst windDir = [\n    { x: -2575, y: -70, direction: Math.PI / 2 },\n    { x: -1540, y: 670, direction: 0 },\n    { x: 1200, y: 670, direction: Math.PI },\n    { x: 2960, y: 920, direction: Math.PI },\n    { x: 2420, y: 40, direction: Math.PI / 2 },\n    // { x: 4660, y: 630, direction: Math.PI / 2 },\n    // { x: 4660, y: -1660, direction: Math.PI / 2 },\n    { x: 3950, y: 1590, direction: Math.PI / 2 }\n]\nfunction drawWindDirArrows() {\n    ctx.save();\n    ctx.beginPath();\n    for (let i = 0; i < windDir.length; i++) {\n        ctx.save();\n        ctx.translate(windDir[i].x, windDir[i].y);\n        ctx.rotate(windDir[i].direction);\n        for (let j = 0; j < 2; j++) {\n            const x = -80 + 80 * j;\n            ctx.moveTo(x - 24, -40);\n            ctx.lineTo(x + 24, 0);\n            ctx.lineTo(x - 24, 40);\n        }\n        ctx.restore();\n    }\n    ctx.strokeStyle = \"rgb(164, 179, 201)\";\n    ctx.lineWidth = 12;\n    ctx.lineCap = \"round\";\n    ctx.lineJoin = \"round\";\n    ctx.stroke();\n    ctx.restore();\n}\nlevel.custom = () => {\n    //one button going up makes the other go down, and flips wind directions\n    if (buttons[0].isUp || buttons[1].isUp) {\n        for (let i = 0; i < 2; i++) {\n            buttons[i].query()\n            if (buttons[i].waitForRelease) {\n                if (buttons[i].isUp) buttons[i].waitForRelease = false\n                //Keep intake active until this button clears and is pressed again.\n                buttons[i].isUp = true\n            }\n        }\n        if (!buttons[0].isUp || !buttons[1].isUp) {\n            clearButtonBlocks(buttons[2])\n            buttons[0].isUp = false\n            buttons[1].isUp = false\n            buttons[2].isUp = true //flip the other button up\n            level.inGameText(-70, 525, 'exhaust', 180)\n            for (let i = 0; i < wind.length; i++) {\n                wind[i].velocity.x *= -1\n                wind[i].velocity.y *= -1\n            }\n            for (let i = 0; i < windDir.length; i++) windDir[i].direction += Math.PI;\n            // wind[2].isFloat = true //vertical wind needs to flip float for good player movement\n            wind[3].velocity.y = -0.002\n        }\n    } else if (buttons[2].isUp) {\n        buttons[2].query()\n        if (!buttons[2].isUp) {\n            clearButtonBlocks(buttons[0])\n            clearButtonBlocks(buttons[1])\n            buttons[0].waitForRelease = true\n            buttons[1].waitForRelease = true\n            buttons[0].isUp = true //flip the other buttons up\n            buttons[1].isUp = true //flip the other buttons up\n            level.inGameText(4390, -1880, 'intake', 180)\n            for (let i = 0; i < wind.length; i++) {\n                wind[i].velocity.x *= -1\n                wind[i].velocity.y *= -1\n            }\n            for (let i = 0; i < windDir.length; i++) windDir[i].direction += Math.PI;\n            // wind[2].isFloat = false //vertical wind needs to flip float for good player movement\n            wind[3].velocity.y = -0.002\n        }\n    }\n    for (let i = 0; i < buttons.length; i++) {\n        buttons[i].draw()\n    }\n    drawWindDirArrows();\n    //supports\n    ctx.fillStyle = \"#bdbfc3\" //\"#c3c5c8\"\n    ctx.fillRect(-2400, -1175, 350, 625);\n    ctx.fillRect(-3100, -1150, 350, 575);\n    //exit room\n    level.exit.drawAndCheck();\n    level.enter.draw();\n};\nlevel.customTopLayer = () => {\n    for (let i = 0; i < fizzlers.length; i++) fizzlers[i].query();\n    if (!m.isTimeDilated) {\n        for (let i = 0; i < wind.length; i++) wind[i].do()\n    }\n    for (let i = startingDrawIndex; i < wind.length; i++) wind[i].draw()\n\n\n    ctx.fillStyle = \"#233\"\n    ctx.beginPath(); //central dot on spinners\n    ctx.arc(spinnerArray[0].pointA.x, spinnerArray[0].pointA.y, 9, 0, 2 * Math.PI);\n    for (let i = 0, len = spinnerArray.length; i < len; i++) {\n        ctx.moveTo(spinnerArray[i].pointA.x, spinnerArray[i].pointA.y)\n        ctx.arc(spinnerArray[i].pointA.x, spinnerArray[i].pointA.y, 9, 0, 2 * Math.PI);\n    }\n    ctx.fill();\n    //shadows\n    ctx.fillStyle = \"rgba(0,0,0,0.13)\"\n    ctx.fillRect(-4450, -1350, 825, 475);\n    ctx.fillRect(-1900, -725, 300, 150);\n    ctx.fillStyle = \"rgba(0,0,0,0.07)\"\n    ctx.fillRect(-4400, -800, 850, 225);\n    // ctx.fillRect(3872, 825, 150, 200);\n    //hidden passages\n    for (let i = 0; i < shadowRegions.length; i++) drawShadowRegion(shadowRegions[i])\n\n    //exit room glow\n    ctx.fillStyle = \"rgba(0,255,255,0.05)\"\n    ctx.fillRect(4005, 1975, 725, 400);\n\n};\n\n//outline of map","id":4},{"type":"map","x":-6000,"y":-4800,"width":13000,"height":2000,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":5,"codeName":"map1"},{"type":"map","x":-6000,"y":-2875,"width":1225,"height":2475,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":6,"codeName":"map2"},{"type":"map","x":4575,"y":-2975,"width":2425,"height":4125,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":7,"codeName":"map3"},{"type":"map","x":-4325,"y":237.5,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-1673.536,-838.217],[1576.464,-838.217],[1676.464,-738.217],[1676.464,836.783],[-1673.536,836.783]],"id":8,"codeName":"map4"},{"type":"map","x":4725,"y":1000,"width":2275,"height":3000,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":9,"codeName":"map5"},{"type":"map","x":3825,"y":2350,"width":1000,"height":1650,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":10,"codeName":"map6"},{"type":"map","x":3885,"y":2360,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-133.333,-266.667],[266.667,133.333],[-133.333,133.333]],"id":11,"codeName":"map7"},{"type":"map","x":-1056,"y":2500,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-4942.229,1499.175],[-4942.229,-1500.825],[4722.771,-1500.825],[4947.771,-1350.825],[4947.771,1499.175],[4722.771,1499.175]],"id":12,"codeName":"map8"},{"type":"map","x":4375,"y":1510,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-144.351,-510.724],[355.649,-510.724],[355.649,489.276],[-369.351,489.276],[-369.351,-360.724]],"id":13,"codeName":"map9"},{"type":"map","x":-3975,"y":-1400,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-475,73.958],[-475,-26.042],[-425,-76.042],[425,-76.042],[475,-26.042],[475,73.958]],"id":14,"codeName":"map10"},{"type":"map","x":-3975,"y":-850,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-475,-73.958],[475,-73.958],[475,26.042],[425,76.042],[-425,76.042],[-475,26.042]],"id":15,"codeName":"map11"},{"type":"map","x":-3650,"y":-1400,"width":150,"height":525,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":16,"codeName":"map12"},{"type":"map","x":-4750,"y":-1100,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-60,-200],[90,-50],[90,50],[-60,200]],"id":17,"codeName":"map13"},{"type":"code","code":"spawn.bodyRectCorner(-2922, -1200, 450, 175, 50);\nspawn.bodyRectCorner(-2228, -1200, 450, 175, 50);\nspawn.bodyRectCorner(-1757, -851, 400, 300, 50);","id":18},{"type":"map","x":-3300,"y":-615,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-200,22.222],[-100,-27.778],[100,-27.778],[200,22.222]],"id":19,"codeName":"map14"},{"type":"map","x":-1325,"y":-615,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-200,22.222],[-100,-27.778],[100,-27.778],[200,22.222]],"id":20,"codeName":"map15"},{"type":"map","x":861,"y":-615,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-200,22.222],[-100,-27.778],[100,-27.778],[200,22.222]],"id":21,"codeName":"map16"},{"type":"map","x":1652,"y":-615,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-200,22.222],[-100,-27.778],[100,-27.778],[200,22.222]],"id":22,"codeName":"map17"},{"type":"map","x":3440,"y":-745,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-200,22.222],[-100,-27.778],[100,-27.778],[200,22.222]],"id":23,"codeName":"map18"},{"type":"map","x":-2650,"y":950,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[2048.519,-202.963],[2448.519,197.037],[2048.519,197.037],[-2251.481,197.037],[-2251.481,-202.963]],"id":24,"codeName":"map19"},{"type":"map","x":1350,"y":950,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-900,-212.121],[-1300,187.879],[-900,187.879],[1300,187.879],[900,-212.121]],"id":25,"codeName":"map20"},{"type":"map","x":-2653,"y":743,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-133.333,-266.667],[266.667,133.333],[-133.333,133.333]],"id":26,"codeName":"map21"},{"type":"code","code":"spawn.bodyRectCorner(-75, 600, 450, 225, 63);\n\n\n//left C\n// spawn.bodyRectCorner(-1490, -475, 2000, 250, 100, [false, false, false, true]);\nspawn.bodyRectCorner(-1500, -475, 2000, 250, 100, [true, false, false, true]);\nspawn.bodyRectCorner(-1500, 475, 2000, 250, 100, [false, true, true, false]);","id":27},{"type":"map","x":-2500,"y":-500,"width":650,"height":1000,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":28,"codeName":"map22"},{"type":"code","code":"spawn.bodyRectCorner(-563, -50, 125, 300, 35, {\n    topRight: false,\n    bottomRight: true,\n    bottomLeft: true,\n    topLeft: false\n});\nspawn.bodyRectCorner(-950, 0, 500, 125, 35);\nspawn.bodyRectCorner(-1400, 300, 400, 300, 50, [true, false, false, true]);\n\n//right backwards C\nspawn.bodyRectCorner(1350, -475, 2000, 250, 100, [true, false, false, true]);\nspawn.bodyRectCorner(1350, 475, 2000, 250, 100, [false, true, true, false]);","id":29},{"type":"map","x":2200,"y":-500,"width":150,"height":750,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":30,"codeName":"map23"},{"type":"code","code":"spawn.bodyRectCorner(1650, 25, 400, 450, 80);\nspawn.bodyRectCorner(850, 0, 400, 450, 80);\n\n//far right L + ' square","id":31},{"type":"map","x":3092,"y":600,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[600,-206.457],[600,-6.457],[350,243.543],[-350,243.543],[-600,-6.457],[-600,-206.457]],"id":32,"codeName":"map24"},{"type":"map","x":2751,"y":-90,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[241.228,-653.509],[241.228,596.491],[-258.772,596.491],[-258.772,-403.509],[-8.772,-653.509]],"id":33,"codeName":"map25"},{"type":"map","x":3441,"y":-328,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[250,-415.562],[250,334.438],[150,434.438],[-150,434.438],[-250,334.438],[-250,-415.562]],"id":34,"codeName":"map26"},{"type":"map","x":3050,"y":250,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-69.231,-234.615],[80.769,-84.615],[80.769,165.385],[-69.231,165.385]],"id":35,"codeName":"map27"},{"type":"map","x":3200,"y":-125,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[60,-200],[-90,-50],[-90,50],[60,200]],"id":36,"codeName":"map28"},{"type":"map","x":2975,"y":-450,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"vertices":[[-60,-200],[90,-50],[90,50],[-60,200]],"id":37,"codeName":"map29"},{"type":"code","code":"spawn.bodyRectCorner(3947, 700, 250, 250, 50);","id":39},{"type":"block","x":-3350,"y":-750,"width":100,"height":100,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.4,"id":41,"codeName":"block1"},{"type":"block","x":-3725,"y":-1525,"width":125,"height":50,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.4,"id":42,"codeName":"block2"},{"type":"block","x":-2875,"y":-1425,"width":75,"height":125,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.4,"id":43,"codeName":"block3"},{"type":"block","x":-2400,"y":-1350,"width":75,"height":50,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.3,"id":44,"codeName":"block4"},{"type":"block","x":-1900,"y":-1100,"width":50,"height":100,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.3,"id":45,"codeName":"block5"},{"type":"block","x":-1375,"y":-775,"width":75,"height":125,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.3,"id":46,"codeName":"block6"},{"type":"block","x":-700,"y":-700,"width":50,"height":100,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.3,"id":47,"codeName":"block7"},{"type":"block","x":500,"y":-750,"width":100,"height":150,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.3,"id":48,"codeName":"block8"},{"type":"block","x":2050,"y":-700,"width":100,"height":100,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.3,"id":49,"codeName":"block9"},{"type":"block","x":3400,"y":-850,"width":125,"height":75,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.3,"id":50,"codeName":"block10"},{"type":"block","x":2900,"y":-800,"width":325,"height":25,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.4,"id":51,"codeName":"block11"},{"type":"block","x":2200,"y":250,"width":150,"height":100,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.6,"id":52,"codeName":"block12"},{"type":"block","x":-725,"y":275,"width":125,"height":75,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.4,"id":53,"codeName":"block13"},{"type":"block","x":-4750,"y":-725,"width":225,"height":125,"density":0.001,"friction":0.05,"frictionStatic":0.5,"frictionAir":0.001,"restitution":0,"velocityX":0,"velocityY":0,"hasForce":false,"force":0.5,"forceAngle":0,"forceMode":"steady","forcePeriod":120,"holdable":true,"noSpin":false,"immutable":false,"collides":"player map body bullet mob mobBullet","chance":0.5,"id":54,"codeName":"block14"},{"type":"mobSpot","x":-1800,"y":-1100,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":55},{"type":"mobSpot","x":-1150,"y":-725,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":56},{"type":"mobSpot","x":600,"y":-725,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":57},{"type":"mobSpot","x":1975,"y":-750,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":58},{"type":"mobSpot","x":3425,"y":-875,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":59},{"type":"mobSpot","x":500,"y":200,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":61},{"type":"mobSpot","x":1400,"y":-75,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":62},{"type":"mobSpot","x":850,"y":-275,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":63},{"type":"mobSpot","x":-1025,"y":225,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":64},{"type":"mobSpot","x":-1425,"y":-200,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":65},{"type":"mobSpot","x":-125,"y":925,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":66},{"type":"mobSpot","x":-2275,"y":-725,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":67},{"type":"mobSpot","x":4350,"y":650,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":68},{"type":"mobSpot","x":4275,"y":550,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":69},{"type":"mobSpot","x":3350,"y":275,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":70},{"type":"mobSpot","x":3675,"y":925,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":71},{"type":"mobSpot","x":3900,"y":300,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":72},{"type":"mobSpot","x":4275,"y":875,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":73},{"type":"mobSpot","x":-2950,"y":-1450,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":74},{"type":"mobSpot","x":-2275,"y":-1425,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":75},{"type":"mobSpot","x":-2125,"y":-700,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":76},{"type":"mobSpot","x":825,"y":-750,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":77},{"type":"mobSpot","x":1575,"y":-900,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":78},{"type":"mobSpot","x":2900,"y":-800,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":79},{"type":"mobSpot","x":-875,"y":-850,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":80},{"type":"mobSpot","x":-125,"y":-725,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":81},{"type":"mobSpot","x":225,"y":-800,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":82},{"type":"mobSpot","x":-1700,"y":25,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":85},{"type":"mobSpot","x":-1200,"y":-200,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":86},{"type":"mobSpot","x":2050,"y":-75,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":87},{"type":"mobSpot","x":2050,"y":150,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":88},{"type":"mobSpot","x":4500,"y":700,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":89},{"type":"mobSpot","x":-1225,"y":-925,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":90},{"type":"mobSpot","x":3700,"y":-850,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":91},{"type":"mobSpot","x":-2875,"y":-675,"small":false,"link":null,"orLink":null,"runs":"while on","delay":0,"id":92},{"type":"code","code":"if (Math.random() < 0.33) {\n    spawn.randomLevelBoss(856, -995);\n    spawn.secondaryBossChance(1618, -933);\n} else if (Math.random() < 0.5) {\n    spawn.randomLevelBoss(3907, -935);\n    spawn.secondaryBossChance(3242, -972);\n} else {\n    spawn.randomLevelBoss(3944, 237);\n    spawn.secondaryBossChance(-69, -63);\n}","id":93},{"type":"startingPowerUps","x":3950,"y":525,"id":94,"codeName":"startingPowerUps1"},{"type":"code","code":"powerUps.addResearchToLevel() //needs to run after mobs are spawned","id":95},{"type":"randomPowerUp","x":-1081,"y":-155,"id":96,"codeName":"randomPowerUp1"},{"type":"randomPowerUp","x":1649,"y":-235,"id":97,"codeName":"randomPowerUp2"},{"type":"randomPowerUp","x":3198,"y":266,"id":98,"codeName":"randomPowerUp3"},{"type":"randomPowerUp","x":4495,"y":907,"id":100,"codeName":"randomPowerUp5"},{"type":"map","x":4444.298,"y":-1347.703,"friction":0.1,"restitution":0,"collides":"player map body bullet powerUp mob mobBullet","link":null,"orLink":null,"on":"appears","delay":0,"id":101,"codeName":"map32","vertices":[[-294.298,1497.703],[-294.298,31.975],[-292.631,-1702.297],[286.351,-1702.297],[280.702,1822.703],[130.702,1822.703]]}],"format":1,"gravity":1,"fall":"spawn","lineOfSight":false,"constraintTextX":0,"constraintTextY":75,"mobVeto":[],"levelCode":"","typedCode":[],"log":"","nextId":102,"codeNameCounts":{"spawn":1,"exit":1,"map":32,"block":14,"startingPowerUps":1,"randomPowerUp":5}}
         },
-        // HVAC() {
-        //     level.announceMobTypes()
-        //     level.announceText(-4000, -900, true)
-        //     level.setPosToSpawn(-4000, -975);
-        //     // level.setPosToSpawn(3944, 501); //for testing and building far right spawn
+        dryDock() {
+            level.announceMobTypes()
+            level.announceText(60, 35, true)
+            level.setPosToSpawn(60, -40);
+            spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20); //bump for level entrance
+            level.exit.x = 7675;
+            level.exit.y = -150;
+            level.defaultZoom = 2000
+            simulation.zoomTransition(level.defaultZoom)
+            document.body.style.backgroundColor = "#cfd3d1";
+            color.rope = "#6e6e6e";
+            simulation.fallHeight = 4375
 
-        //     spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20);
-        //     level.exit.x = 4225
-        //     level.exit.y = 2330
-        //     level.defaultZoom = 2000
-        //     simulation.zoomTransition(level.defaultZoom)
-        //     document.body.style.backgroundColor = "#c3c5c8" //"#d6d2d1"//"#d0d5d5";
-        //     color.map = "#444647"
+            const addSlime = (x, y, width, height, minHeight) => { //starts at its lowest, then rises and falls
+                const slime = level.hazard(x, y, width, height)
+                slime.isFloating = true //blocks float in it
+                slime.minHeight = slime.height = minHeight
+                slime.min.y = slime.max.y - minHeight
+                return slime
+            }
+            const leftSea = addSlime(-3220, -945, 3090, 3820, 3575)
+            const rightSea = addSlime(7895, -945, 3090, 3820, 3575)
+            const dockSlime = addSlime(350, 520, 7050, 400, 250)
 
-        //     const spinnerArray = []
-        //     spinnerArray.push(level.spinner(-100, -775, 30, 600, 0.001, Math.PI / 2)) //spinner(x, y, width, height, density = 0.001, angle = 0, frictionAir = 0.001, angularVelocity = 0) {
-        //     // spinnerArray.push(level.spinner(-100, 200, 50, 700))
+            const toggle = level.toggle(235, 0);
+            const boost = level.boost(4100, 465, 1800);
+            const oneWay = level.oneWay(4015, -1250, 270, 25); //top of the right tower
 
-        //     const fizzlers = []
-        //     fizzlers.push(level.fizzler({ x: 4025, y: 1966 }, { x: 4025, y: 2382 }))
+            const hangingBlock = (x, y, width, height, options) => {
+                spawn.bodyRect(x, y, width, height, 1, options);
+                const block = body[body.length - 1]
+                block.isNotHoldable = true
+                block.isImmutable = true
+                return block
+            }
+            //heavy block by the entrance, the toggle lifts it
+            const cargo = hangingBlock(1070, 350, 780, 260, { friction: 0.1, frictionAir: 0.001 })
+            const cargoRope = level.rope(cargo, { x: 1460, y: 400 }, { x: 225, y: -945 }, { over: [{ x: 1090, y: -950 }], slack: 50, reel: 850, speed: 6, strength: 15 * cargo.mass * simulation.gDefault, isReturning: true });
+            //lift that goes up and down between the hanging masses, with a post for each rope
+            const lift = hangingBlock(6005, -245, 250, 40)
+            const leftPost = hangingBlock(6005, -280, 15, 35)
+            const rightPost = hangingBlock(6240, -280, 15, 35)
+            const liftWinch = { slack: 1200, reel: 1900, speed: 6, strength: 3 * lift.mass * simulation.gDefault, isBackAndForth: true }
+            const liftRopes = [
+                level.rope(lift, { x: 6010, y: -275 }, { x: 6010, y: -1330 }, liftWinch),
+                level.rope(lift, { x: 6250, y: -275 }, { x: 6230, y: -1330 }, liftWinch)
+            ]
+            const liftWelds = [
+                level.joint("weld", leftPost, 6010, -245, { bodyA: lift }),
+                level.joint("weld", rightPost, 6250, -245, { bodyA: lift })
+            ]
+            //platform between the towers
+            const swing = hangingBlock(2690, -610, 780, 60)
+            const swingRope = level.rope(swing, { x: 3080, y: -600 }, { x: 3080, y: -1350 });
 
-        //     let buttons = []
-        //     buttons.push(level.button(-140, 480, 126, true, false, "hsl(330, 100%, 50%)"))
-        //     buttons.push(level.button(4500, 2340, 126, true, false, "hsl(330, 100%, 50%)"))
-        //     buttons.push(level.button(4370, 986, 126, true, false, "hsl(141, 100%, 38%)"))
-        //     buttons[0].isUp = true
-        //     buttons[1].isUp = true
+            const cables = [ //from x, y, to x, y
+                [750, -1975, 1090, -950],
+                [230, -945, 1090, -950],
+                [400, -1500, 1090, -950],
+                [3060, -1355, 2375, -1675],
+                [3060, -1355, 2450, -1950],
+                [1575, -1460, 1850, -1750]
+            ]
+            const shadows = [ //x, y, width, height
+                [2650, 250, 300, 250],
+                [3325, 250, 300, 250],
+                [5300, -400, 300, 1000],
+                [5975, -1350, 300, 2100],
+                [6650, -450, 300, 1000]
+            ]
+            level.custom = () => {
+                level.enter.draw();
+                level.exit.drawAndCheck();
+                cargoRope.do(toggle.isOn);
+                toggle.query();
+                for (let i = 0; i < liftRopes.length; i++) liftRopes[i].do();
+                swingRope.do();
 
-        //     const shadowRegions = [
-        //         { x: -1900, y: -375, width: 1400, height: 775, fade: 0 },
-        //         { x: 350, y: -375, width: 2000, height: 775, fade: 0 },
-        //         { x: 2967, y: -744, width: 725, height: 1150, fade: 0 }
-        //     ]
-        //     const drawShadowRegion = (region) => {
-        //         const isInside = m.pos.x > region.x && m.pos.x < region.x + region.width && m.pos.y > region.y && m.pos.y < region.y + region.height
-        //         region.fade = Math.max(0, Math.min(30, region.fade + (isInside ? 1 : -1)))
-        //         const coverAlpha = 1 - region.fade / 35 //35 so it doesn't fade all the way out
-        //         if (coverAlpha > 0) {
-        //             ctx.save()
-        //             ctx.globalAlpha = coverAlpha
-        //             ctx.fillStyle = simulation.draw.mapColor()
-        //             ctx.fillRect(region.x, region.y, region.width, region.height)
-        //             ctx.restore()
-        //         }
-        //     }
-        //     const clearButtonBlocks = function (button) {
-        //         for (const block of Matter.Query.region(body, button)) {
-        //             if (!block.isImmutable) {
-        //                 if (m.holdingTarget === block) m.drop()
-        //                 Matter.Composite.remove(engine.world, block);
-        //                 const index = body.indexOf(block)
-        //                 if (index !== -1) body.splice(index, 1);
-        //             }
-        //         }
-        //     }
+                ctx.fillStyle = "#d4f4f4"; //exit room
+                ctx.fillRect(7525, -450, 365, 325);
+                ctx.beginPath();
+                for (let i = 0; i < cables.length; i++) {
+                    ctx.moveTo(cables[i][0], cables[i][1]);
+                    ctx.lineTo(cables[i][2], cables[i][3]);
+                }
+                ctx.strokeStyle = "#bbb";
+                ctx.lineWidth = 2;
+                ctx.stroke();
 
-        //     const wind = []
-        //     const startingDrawIndex = 2 //if adding new wind update wind[2].isFloat  and other hard index
-        //     wind.push(level.wind(2250, 750, 275, 250, { x: 0, y: -0.005 }))//vertical not drawn //middle in right junction merge
-        //     // wind.push(level.wind(-600, -525, 1050, 1525, { x: 0, y: -0.0007 }))//vertical central area
-        //     //left
-        //     wind.push(level.wind(-2675, 550, 275, 225, { x: 0.02, y: -0.007 })) //corner not drawn
-        //     wind.push(level.wind(-2650, -500, 250, 1050, { x: 0, y: 0.007 })) //vertical
-        //     wind.push(level.wind(-2650, 550, 2050, 225, { x: 0.007, y: 0 }, true)) //horizontal
-        //     //right
-        //     wind.push(level.wind(450, 500, 3000, 525, { x: -0.007, y: 0 }, true)) //horizontal
-        //     wind.push(level.wind(2350, -500, 150, 1000, { x: 0, y: 0.007 }, true))//vertical
-        //     //far right
-        //     // wind.push(level.wind(4450, -1900, 300, 2925, { x: -0.001, y: 0.007 }, true))//vertical
-        //     // wind.push(level.wind(4450, 825, 145, 175, { x: -0.01, y: 0 }))//horizontal
-        //     wind.push(level.wind(3881, 1150, 125, 1200, { x: 0, y: 0.007 }, true))//vertical
+                leftSea.levelRiseFall(0.6);
+                leftSea.query();
+                rightSea.levelRiseFall(0.6);
+                rightSea.query();
+                dockSlime.levelRiseFall(0.3);
+                dockSlime.query();
 
-        //     const windDir = [
-        //         { x: -2575, y: -70, direction: Math.PI / 2 },
-        //         { x: -1540, y: 670, direction: 0 },
-        //         { x: 1200, y: 670, direction: Math.PI },
-        //         { x: 2960, y: 920, direction: Math.PI },
-        //         { x: 2420, y: 40, direction: Math.PI / 2 },
-        //         // { x: 4660, y: 630, direction: Math.PI / 2 },
-        //         // { x: 4660, y: -1660, direction: Math.PI / 2 },
-        //         { x: 3950, y: 1590, direction: Math.PI / 2 }
-        //     ]
-        //     function drawWindDirArrows() {
-        //         ctx.save();
-        //         ctx.beginPath();
-        //         for (let i = 0; i < windDir.length; i++) {
-        //             ctx.save();
-        //             ctx.translate(windDir[i].x, windDir[i].y);
-        //             ctx.rotate(windDir[i].direction);
-        //             for (let j = 0; j < 2; j++) {
-        //                 const x = -80 + 80 * j;
-        //                 ctx.moveTo(x - 24, -40);
-        //                 ctx.lineTo(x + 24, 0);
-        //                 ctx.lineTo(x - 24, 40);
-        //             }
-        //             ctx.restore();
-        //         }
-        //         ctx.strokeStyle = "rgb(164, 179, 201)";
-        //         ctx.lineWidth = 12;
-        //         ctx.lineCap = "round";
-        //         ctx.lineJoin = "round";
-        //         ctx.stroke();
-        //         ctx.restore();
-        //     }
-        //     level.custom = () => {
-        //         //one button going up makes the other go down, and flips wind directions
-        //         if (buttons[0].isUp || buttons[1].isUp) {
-        //             for (let i = 0; i < 2; i++) {
-        //                 buttons[i].query()
-        //                 if (buttons[i].waitForRelease) {
-        //                     if (buttons[i].isUp) buttons[i].waitForRelease = false
-        //                     //Keep intake active until this button clears and is pressed again.
-        //                     buttons[i].isUp = true
-        //                 }
-        //             }
-        //             if (!buttons[0].isUp || !buttons[1].isUp) {
-        //                 clearButtonBlocks(buttons[2])
-        //                 buttons[0].isUp = false
-        //                 buttons[1].isUp = false
-        //                 buttons[2].isUp = true //flip the other button up
-        //                 level.inGameText(-70, 525, 'exhaust', 180)
-        //                 for (let i = 0; i < wind.length; i++) {
-        //                     wind[i].velocity.x *= -1
-        //                     wind[i].velocity.y *= -1
-        //                 }
-        //                 for (let i = 0; i < windDir.length; i++) windDir[i].direction += Math.PI;
-        //                 // wind[2].isFloat = true //vertical wind needs to flip float for good player movement
-        //                 wind[3].velocity.y = -0.002
-        //             }
-        //         } else if (buttons[2].isUp) {
-        //             buttons[2].query()
-        //             if (!buttons[2].isUp) {
-        //                 clearButtonBlocks(buttons[0])
-        //                 clearButtonBlocks(buttons[1])
-        //                 buttons[0].waitForRelease = true
-        //                 buttons[1].waitForRelease = true
-        //                 buttons[0].isUp = true //flip the other buttons up
-        //                 buttons[1].isUp = true //flip the other buttons up
-        //                 level.inGameText(4390, -1880, 'intake', 180)
-        //                 for (let i = 0; i < wind.length; i++) {
-        //                     wind[i].velocity.x *= -1
-        //                     wind[i].velocity.y *= -1
-        //                 }
-        //                 for (let i = 0; i < windDir.length; i++) windDir[i].direction += Math.PI;
-        //                 // wind[2].isFloat = false //vertical wind needs to flip float for good player movement
-        //                 wind[3].velocity.y = -0.002
-        //             }
-        //         }
-        //         for (let i = 0; i < buttons.length; i++) {
-        //             buttons[i].draw()
-        //         }
-        //         drawWindDirArrows();
-        //         //supports
-        //         ctx.fillStyle = "#bdbfc3" //"#c3c5c8"
-        //         ctx.fillRect(-2400, -1175, 350, 625);
-        //         ctx.fillRect(-3100, -1150, 350, 575);
-        //         //exit room
-        //         level.exit.drawAndCheck();
-        //         level.enter.draw();
-        //     };
-        //     level.customTopLayer = () => {
-        //         for (let i = 0; i < fizzlers.length; i++) fizzlers[i].query();
-        //         if (!m.isTimeDilated) {
-        //             for (let i = 0; i < wind.length; i++) wind[i].do()
-        //         }
-        //         for (let i = startingDrawIndex; i < wind.length; i++) wind[i].draw()
+                ctx.fillStyle = "rgba(0,0,0,0.06)";
+                for (let i = 0; i < shadows.length; i++) ctx.fillRect(shadows[i][0], shadows[i][1], shadows[i][2], shadows[i][3]);
+                boost.query();
+                oneWay.query();
+                oneWay.draw();
+            };
+            level.customTopLayer = () => {
+                cargoRope.draw();
+                ctx.fillStyle = "rgba(0,0,0,0.06)"; //entrance room
+                ctx.fillRect(-125, -355, 355, 400);
+                for (let i = 0; i < liftRopes.length; i++) liftRopes[i].draw();
+                swingRope.draw();
+                for (let i = 0; i < liftWelds.length; i++) liftWelds[i].draw();
+                ctx.fillStyle = "rgba(0,0,0,0.12)"; //towers
+                ctx.fillRect(1925, -1700, 450, 2450);
+                ctx.fillRect(4000, -1250, 300, 1750);
+            };
 
+            //ground
+            spawn.mapRect(-185, 0, 570, 1020);
+            spawn.mapVertex(3870, 1905, "-4055 -1295  4055 -970  4055 1295  -4055 970");
+            spawn.mapVertex(7650, 470, "-225 -600  275 -600  275 550  225 600  -275 600  -275 -550");
 
-        //         ctx.fillStyle = "#233"
-        //         ctx.beginPath(); //central dot on spinners
-        //         ctx.arc(spinnerArray[0].pointA.x, spinnerArray[0].pointA.y, 9, 0, 2 * Math.PI);
-        //         for (let i = 0, len = spinnerArray.length; i < len; i++) {
-        //             ctx.moveTo(spinnerArray[i].pointA.x, spinnerArray[i].pointA.y)
-        //             ctx.arc(spinnerArray[i].pointA.x, spinnerArray[i].pointA.y, 9, 0, 2 * Math.PI);
-        //         }
-        //         ctx.fill();
-        //         //shadows
-        //         ctx.fillStyle = "rgba(0,0,0,0.13)"
-        //         ctx.fillRect(-4450, -1350, 825, 475);
-        //         ctx.fillRect(-1900, -725, 300, 150);
-        //         ctx.fillStyle = "rgba(0,0,0,0.07)"
-        //         ctx.fillRect(-4400, -800, 850, 225);
-        //         // ctx.fillRect(3872, 825, 150, 200);
-        //         //hidden passages
-        //         for (let i = 0; i < shadowRegions.length; i++) drawShadowRegion(shadowRegions[i])
+            //entrance room
+            spawn.mapRect(-130, -1550, 360, 1200);
+            spawn.mapRect(-130, -375, 5, 455);
+            spawn.mapRect(205, -350, 25, 165);
+            spawn.mapVertex(50, -1975, "-350 -475  350 -475  700 0  350 475  -350 475  -700 0");
 
-        //         //exit room glow
-        //         ctx.fillStyle = "rgba(0,255,255,0.05)"
-        //         ctx.fillRect(4005, 1975, 725, 400);
+            //exit room
+            spawn.mapRect(7525, -1685, 370, 1245);
+            spawn.mapRect(7525, -465, 25, 145);
+            spawn.mapRect(7890, -525, 5, 455);
+            spawn.mapVertex(7710, -1805, "-350 -475  350 -475  700 0  350 475  -350 475  -700 0");
 
-        //     };
+            //left tower
+            spawn.mapVertex(2150, -1850, "-225 -175  225 -175  300 -100  300 100  225 175  -225 175  -300 100  -300 -100");
+            spawn.mapRect(1925, -1455, 60, 790);
+            spawn.mapRect(1925, -325, 60, 745);
+            spawn.mapRect(2315, -1350, 60, 785);
+            spawn.mapRect(2315, -425, 60, 845);
+            spawn.mapRect(1500, -1460, 540, 5);
+            spawn.mapRect(2200, -1355, 900, 5);
+            spawn.mapRect(1925, -1010, 200, 5);
+            spawn.mapRect(2175, -670, 175, 5);
+            spawn.mapRect(2240, -425, 100, 15);
+            spawn.mapVertex(2290, -390, "-50 -20  25 -20  25 40");
+            spawn.mapRect(2350, -395, 200, 5);
+            spawn.mapVertex(2385, -390, "-10 -35  20 0  -10 35");
+            spawn.mapRect(1950, -300, 200, 5);
+            spawn.mapVertex(1995, -300, "-10 -25  20 0  -10 25");
+            spawn.mapRect(2200, 15, 150, 5);
+            spawn.mapRect(1925, 360, 180, 5);
 
-        //     //outline of map
-        //     spawn.mapRect(-6000, -4800, 13000, 2000); //map ceiling
-        //     spawn.mapRect(-6000, -2875, 1225, 2475);//left wall
-        //     spawn.mapRect(4725, -2975, 2275, 4125);//right map wall
-        //     spawn.mapVertex(-4325, 237.5, "-1675 -787.5  1575 -787.5  1675 -687.5  1675 887.5  -1675 887.5");//left upper floor
-        //     // spawn.mapRect(-6000, 1000, 13000, 3000); //floor
+            //right tower
+            spawn.mapRect(4000, -1250, 30, 1500);
+            spawn.mapRect(4270, -1250, 30, 1500);
+            spawn.mapRect(3750, -970, 275, 5);
+            spawn.mapVertex(3990, -970, "10 -30  10 30  -20 0");
+            spawn.mapRect(4275, -1195, 325, 5);
+            spawn.mapVertex(4315, -1195, "-15 -55  30 0  -15 55");
 
-        //     //floor and exit room
-        //     spawn.mapRect(4725, 1000, 2275, 3000);
-        //     spawn.mapRect(3825, 2350, 1000, 1650);
-        //     spawn.mapVertex(3885, 2360, "-200 -200  200 200  -200 200");  //triangle
-        //     spawn.mapVertex(-1056, 2500, "-9665 2800  -9665 -200   0 -200    225 -50   225 2800  0 2800");//floor and tiny left ramp into exit
-        //     spawn.mapVertex(4375, 1510, "0 0   500 0    500 1000   -225 1000   -225 150");
+            //keel blocks on the ground
+            spawn.mapVertex(2800, 725, "-150 -250  150 -250  200 -200  200 200  150 250  -150 250  -200 200  -200 -200");
+            spawn.mapVertex(3475, 725, "-150 -250  150 -250  200 -200  200 200  150 250  -150 250  -200 200  -200 -200");
+            spawn.mapVertex(4150, 725, "-150 -250  150 -250  200 -200  200 200  150 250  -150 250  -200 200  -200 -200");
+            spawn.mapVertex(5450, 750, "-150 -250  150 -250  200 -200  200 200  150 250  -150 250  -200 200  -200 -200");
+            spawn.mapVertex(6125, 860, "-150 -250  150 -250  200 -200  200 200  150 250  -150 250  -200 200  -200 -200");
+            spawn.mapVertex(6800, 750, "-150 -250  150 -250  200 -200  200 200  150 250  -150 250  -200 200  -200 -200");
+            spawn.mapRect(3000, 525, 950, 5);
+            spawn.mapVertex(4800, 540, "-460 -15  460 10  460 15  -460 -10");
 
-        //     //entrance
-        //     spawn.mapVertex(-3975, -1400, "-475 75  -475 -25  -425 -75  425 -75  475 -25  475 75");         //top, rounded upper corners
-        //     spawn.mapVertex(-3975, -850, "-475 -75  475 -75  475 25  425 75  -425 75  -475 25"); //bottom, rounded lower corners
-        //     spawn.mapRect(-3650, -1400, 150, 525); //right wall
-        //     spawn.mapVertex(-4750, -1100, "0 -200    150 -50   150 50  0 200");//ledge
+            //masses above them
+            spawn.mapRect(2650, -120, 150, 400);
+            spawn.mapVertex(2850, 80, "-100 -200  100 -200  150 -150  150 150  100 200  -100 200  -150 150  -150 -150");
+            spawn.mapVertex(3475, 220, "-150 -100  150 -100  200 -50  200 50  150 100  -150 100  -200 50  -200 -50");
+            spawn.mapVertex(5450, -490, "-250 -175  250 -175  325 -100  325 100  250 175  -250 175  -325 100  -325 -100");
+            spawn.mapVertex(6800, -555, "-250 -175  250 -175  325 -100  325 100  250 175  -250 175  -325 100  -325 -100");
+            spawn.mapVertex(6125, 0, "0 -170  135 0  0 170  -135 0");
+            spawn.mapVertex(6125, -1805, "-350 -475  350 -475  700 0  350 475  -350 475  -700 0");
 
-        //     // spawn.bodyRectCorner(-2573, -1200, 1150, 175, 50);
-        //     spawn.bodyRectCorner(-2922, -1200, 450, 175, 50);
-        //     spawn.bodyRectCorner(-2228, -1200, 450, 175, 50);
-        //     spawn.bodyRectCorner(-1757, -851, 400, 300, 50);
+            spawn.bodyRect(415, 535, 220, 75);
+            spawn.bodyRect(2025, 535, 220, 75);
 
-        //     spawn.mapVertex(-3300, -615, "-200 0   -100 -50   100 -50   200 0");//bump
-        //     spawn.mapVertex(-1325, -615, "-200 0   -100 -50   100 -50   200 0");//bump
-        //     spawn.mapVertex(861, -615, "-200 0   -100 -50   100 -50   200 0");//bump
-        //     spawn.mapVertex(1652, -615, "-200 0   -100 -50   100 -50   200 0");//bump
-        //     spawn.mapVertex(3440, -745, "-200 0   -100 -50   100 -50   200 0");//bump
+            spawn.randomMobPositions = [
+                [1955, -1545],
+                [2930, -1445],
+                [2815, 425],
+                [3495, 45],
+                [4230, 435],
+                [5750, 570],
+                [5630, -790],
+                [6675, -770],
+                [6445, 650],
+                [4350, -730],
+                [5555, 395],
+                [7240, 475],
+                [6915, -815],
+                [4885, 440],
+                [4360, -970],
+                [3145, -670],
+                [2315, -1405],
+                [3780, 470],
+                [3960, -1250],
+                [7150, 635],
+                [2880, -175]
+            ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
+            spawn.randomMobFromArray()
+            spawn.randomLevelBoss(5140, 25);
+            spawn.secondaryBossChance(5405, -1050);
 
-        //     //central
-        //     spawn.mapVertex(-2650, 950, "-200 -200  200 200  -200 200  -4500 200  -4500 -200");  //left
-        //     spawn.mapVertex(1350, 950, "200 -200  -200 200  200 200  2400 200  2000 -200");  //right
-        //     spawn.mapVertex(-2653, 743, "-200 -200  200 200  -200 200");  //triangle
-
-        //     spawn.bodyRectCorner(-75, 600, 450, 225, 63);
-
-
-        //     //left C
-        //     // spawn.bodyRectCorner(-1490, -475, 2000, 250, 100, [false, false, false, true]);
-        //     spawn.bodyRectCorner(-1500, -475, 2000, 250, 100, [true, false, false, true]);
-        //     spawn.bodyRectCorner(-1500, 475, 2000, 250, 100, [false, true, true, false]);
-        //     spawn.mapRect(-2500, -500, 650, 1000);
-
-        //     spawn.bodyRectCorner(-563, -50, 125, 300, 35, {
-        //         topRight: false,
-        //         bottomRight: true,
-        //         bottomLeft: true,
-        //         topLeft: false
-        //     });
-        //     spawn.bodyRectCorner(-950, 0, 500, 125, 35);
-        //     spawn.bodyRectCorner(-1400, 300, 400, 300, 50, [true, false, false, true]);
-
-        //     //right backwards C
-        //     spawn.bodyRectCorner(1350, -475, 2000, 250, 100, [true, false, false, true]);
-        //     spawn.bodyRectCorner(1350, 475, 2000, 250, 100, [false, true, true, false]);
-        //     spawn.mapRect(2200, -500, 150, 750);//hidden path
-
-        //     spawn.bodyRectCorner(1650, 25, 400, 450, 80);
-        //     spawn.bodyRectCorner(850, 25, 400, 450, 80);
-
-        //     //far right L + ' square
-        //     spawn.mapVertex(3092, 600, "600 300  600 500  350 750  -350 750  -600 500  -600 300"); //bottom
-        //     // spawn.mapVertex(3092, 600, "600 300  600 500  350 750  -450 750  -600 600  -600 300"); //bottom
-        //     spawn.mapVertex(2751, -90, "100 -750  100 500  -400 500  -400 -500  -150 -750"); //left
-        //     spawn.mapVertex(3441, -328, "0 -750  0 0  -100 100   -400 100  -500 0  -500 -750"); //right
-        //     spawn.mapVertex(3050, 250, "0 -200    150 -50   150 200  0 200");//ledge
-        //     spawn.mapVertex(3200, -125, "0 -200    -150 -50   -150 50  0 200");//ledge
-        //     spawn.mapVertex(2975, -450, "0 -200    150 -50   150 50  0 200");//ledge
-
-        //     //far right vertical pipe
-        //     // spawn.mapVertex(4400, -570, "0 1750  0 -1000  -400 -1000  -400 1500  -150 1750"); //left
-        //     spawn.mapVertex(4403, -570, "-50 1750  0 1700   0 -1000  -400 -1000  -400 1500  -150 1750"); //left
-        //     spawn.bodyRectCorner(3950, 700, 250, 250, 50);
-        //     spawn.mapVertex(4680, 1025, "200 -200  -200 200  200 200");  //triangle
-
-        //     //blocks
-        //     spawn.bodyRect(-3350, -750, 100, 100, 0.4);
-        //     spawn.bodyRect(-3725, -1525, 125, 50, 0.4);
-        //     spawn.bodyRect(-2875, -1425, 75, 125, 0.4);
-        //     spawn.bodyRect(-2400, -1350, 75, 50, 0.3);
-        //     spawn.bodyRect(-1900, -1100, 50, 100, 0.3);
-        //     spawn.bodyRect(-1375, -775, 75, 125, 0.3);
-        //     spawn.bodyRect(-700, -700, 50, 100, 0.3);
-        //     spawn.bodyRect(500, -750, 100, 150, 0.3);
-        //     spawn.bodyRect(2050, -700, 100, 100, 0.3);
-        //     spawn.bodyRect(3400, -850, 125, 75, 0.3);
-        //     spawn.bodyRect(2900, -800, 325, 25, 0.4);
-        //     spawn.bodyRect(2200, 250, 150, 100, 0.6);
-        //     spawn.bodyRect(-725, 275, 125, 75, 0.4);
-        //     spawn.bodyRect(-4750, -725, 225, 125, 0.5);
-
-        //     //mobs
-        //     spawn.randomMobPositions = [
-        //         [-1800, -1100],
-        //         [-1150, -725],
-        //         [600, -725],
-        //         [1975, -750],
-        //         [3425, -875],
-        //         [4250, -2025],
-        //         [500, 200],
-        //         [1400, -75],
-        //         [850, -275],
-        //         [-1025, 225],
-        //         [-1425, -200],
-        //         [-125, 925],
-        //         [-125, 175],
-        //         [-325, -275],
-        //         [0, -300],
-        //         [3350, 275],
-        //         [3675, 925],
-        //         [3900, 300],
-        //         [4275, 875],
-        //         [-2950, -1450],
-        //         [-2275, -1425],
-        //         [-2125, -700],
-        //         [825, -750],
-        //         [1575, -900],
-        //         [2900, -800],
-        //         [-875, -850],
-        //         [-125, -725],
-        //         [225, -800],
-        //         [4225, -2200],
-        //         [4550, -2300],
-        //         [-1700, 25],
-        //         [-1200, -200],
-        //         [2050, -75],
-        //         [2050, 150],
-        //         [-325, -325],
-        //         [-200, -75],
-        //         [125, -75],
-        //         [150, -300]
-        //     ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
-        //     spawn.randomMobFromArray()
-
-        //     if (Math.random() < 0.33) {
-        //         spawn.randomLevelBoss(856, -995);
-        //         spawn.secondaryBossChance(1618, -933);
-        //     } else if (Math.random() < 0.5) {
-        //         spawn.randomLevelBoss(3907, -935);
-        //         spawn.secondaryBossChance(3242, -972);
-        //     } else {
-        //         spawn.randomLevelBoss(3944, 237);
-        //         spawn.secondaryBossChance(-69, -63);
-        //     }
-        //     powerUps.spawnStartingPowerUps(3950, 500)
-        //     powerUps.addResearchToLevel() //needs to run after mobs are spawned
-        //     powerUps.chooseRandomPowerUp(-1081, -155);
-        //     powerUps.chooseRandomPowerUp(1649, -235);
-        //     powerUps.chooseRandomPowerUp(3198, 266);
-        //     powerUps.chooseRandomPowerUp(4507, -1973);
-        //     powerUps.chooseRandomPowerUp(3945, 557);
-        // },
+            powerUps.chooseRandomPowerUp(3580, 430);
+            powerUps.chooseRandomPowerUp(2145, -2055);
+            powerUps.chooseRandomPowerUp(5885, -2315);
+            powerUps.chooseRandomPowerUp(6275, -2315);
+            powerUps.chooseRandomPowerUp(6205, -2315);
+            powerUps.chooseRandomPowerUp(2725, 420);
+            powerUps.chooseRandomPowerUp(5455, -720);
+            powerUps.spawnStartingPowerUps(3035, -1410);
+            powerUps.addResearchToLevel() //needs to run after mobs are spawned
+        },
         towers() {
             let blockCycle
             level.announceMobTypes()
@@ -11071,14 +11620,10 @@ const level = {
                     if ((simulation.cycle % rate) === 80) {
                         for (let i = 0; i < lasers.length; i++) lasers[i].isOn = false;
                         movers[3].VxGoal = moveSpeedStopGo;
-                        movers[3].pushForce = 0.0005
                         movers[2].VxGoal = moveSpeedStopGo;
-                        movers[2].pushForce = 0.0005
                     } else if ((simulation.cycle % rate) === 0) {
                         movers[3].VxGoal = 0;
-                        movers[3].pushForce = 0
                         movers[2].VxGoal = 0;
-                        movers[2].pushForce = 0
                         spawn.bodyRect(2730, -1600, 50, 50);
                         if ((simulation.cycle % (rate * 3)) === 0) {
                             if (bonusAmmoCount < 3 && Math.random() < 0.5) { //some extra ammo because of all the extra mobs that don't drop ammo
@@ -11156,7 +11701,6 @@ const level = {
                         isPowerLeft = false
                         for (let i = 0; i < 3; i++) {
                             movers[i].VxGoal = 0;
-                            movers[i].pushForce = movers[i].VxGoal > 0 ? 0.0005 : -0.0005
                         }
                         powerUps.spawnStartingPowerUps(2760, -1550);
                         spawn.randomMobPositions = [
@@ -12849,7 +13393,7 @@ const level = {
             color.map = "#444"
             powerUps.chooseRandomPowerUp(-1550, 300);
             powerUps.chooseRandomPowerUp(200, 50);
-            powerUps.chooseRandomPowerUp(-975, -1475);
+            powerUps.chooseRandomPowerUp(-985, -1475);
             powerUps.chooseRandomPowerUp(2150, -750);
             powerUps.chooseRandomPowerUp(1850, 1925);
 
@@ -12862,92 +13406,69 @@ const level = {
             let isSpawned = false
             const flipAnimationCycles = 120
 
-            let elevator = body[body.length] = Bodies.rectangle(800, 500, 200, 50, {
-                collisionFilter: {
-                    category: cat.body, //cat.map,
-                    mask: cat.player | cat.body | cat.bullet | cat.mob | cat.mobBullet //| cat.powerUp
-                },
-                density: 0.1,
-                inertia: Infinity, //prevents rotation
-                isNotHoldable: true,
-                friction: 1,
-                frictionStatic: 1,
-                restitution: 0,
-                frictionAir: 1,
-                classType: "map", //counts as part of the level, so it doesn't do block damage when it rams mobs
-                holdX: 1712,
-                maxHeight: -1580,
-                minHeight: 90,
-                verticalForce: 0.02,
-                isUp: false,
-                drag: 0.01,
-                move() {
-                    this.force.y -= this.mass * simulation.g; //undo gravity
-                    if (!m.isTimeDilated) {
-                        if (level.isFlipped) {
-                            ctx.fillStyle = "#ccc"
-                            ctx.fillRect(this.holdX, -this.maxHeight, 5, this.maxHeight - this.minHeight) //draw path
+            const liftWidth = 220, liftHeight = 24
+            const seamX = 1610, meetY = 90, travel = 1670
+            const meetTop = meetY - liftHeight / 2
+            const leftLift = level.elevator(seamX - liftWidth, meetTop + travel, liftWidth, liftHeight, meetTop)
+            const rightLift = level.elevator(seamX, meetTop, liftWidth, liftHeight, meetTop - travel, undefined, undefined, true)
+            for (const lift of [leftLift, rightLift]) {
+                Matter.Body.setDensity(lift, 0.1)
+                lift.frictionAir = 0
+            }
 
-                            if (elevator.isUp) {
-                                elevator.force.y += elevator.verticalForce * elevator.mass
-                                if (elevator.position.y > -elevator.maxHeight) {
-                                    elevator.isUp = false
-                                    Matter.Body.setPosition(elevator, { x: elevator.holdX, y: -elevator.maxHeight });
-                                    Matter.Body.setVelocity(elevator, { x: 0, y: 0 });
-                                }
-                            } else {
-                                elevator.force.y -= (elevator.verticalForce) * elevator.mass
-                                if (elevator.position.y < -elevator.minHeight) {
-                                    elevator.isUp = true
-                                    Matter.Body.setPosition(elevator, { x: elevator.holdX, y: -elevator.minHeight });
-                                    Matter.Body.setVelocity(elevator, { x: 0, y: 0 });
-                                }
-                            }
-                            //vertical position limits
-                            if (this.position.y > -elevator.maxHeight) {
-                                Matter.Body.setPosition(elevator, { x: elevator.holdX, y: -elevator.maxHeight });
-                            } else if (this.position.y < -elevator.minHeight) {
-                                Matter.Body.setPosition(elevator, { x: elevator.holdX, y: -elevator.minHeight });
-                            }
-                        } else {
-                            ctx.fillStyle = "#ccc"
-                            ctx.fillRect(this.holdX, this.maxHeight, 5, this.minHeight - this.maxHeight) //draw path
+            // Both lifts follow the same clock so a load on either one can't change the crossing.
+            const tripCycles = 300, waitCycles = 60
+            const period = 2 * tripCycles + waitCycles
+            let liftCycle = 0, liftOffset = travel
+            const moveLift = (lift, y, speed) => {
+                // Don't carry a collision correction into the next step after resetting the lift to its track.
+                lift.positionImpulse.x = lift.positionImpulse.y = 0
+                Matter.Body.setPosition(lift, { x: lift.holdX, y })
+                Matter.Body.setVelocity(lift, { x: 0, y: speed })
+                lift.force.y = -lift.mass * simulation.g
+            }
+            const moveLifts = () => {
+                if (m.isTimeDilated) return
+                liftCycle = (liftCycle + 1) % period
+                const step = Math.min(liftCycle, period - liftCycle, tripCycles)
+                const nextOffset = travel * (1 + Math.cos(Math.PI * step / tripCycles)) / 2
+                const sign = level.isFlipped ? -1 : 1
+                const speed = sign * (nextOffset - liftOffset)
+                moveLift(leftLift, sign * (meetY + liftOffset), speed)
+                moveLift(rightLift, sign * (meetY - liftOffset), -speed)
+                liftOffset = nextOffset
+            }
 
-                            if (elevator.isUp) {
-                                elevator.force.y -= elevator.verticalForce * elevator.mass
-                                if (elevator.position.y < elevator.maxHeight) {
-                                    elevator.isUp = false
-                                    Matter.Body.setPosition(elevator, { x: elevator.holdX, y: elevator.maxHeight });
-                                    Matter.Body.setVelocity(elevator, { x: 0, y: 0 });
-                                }
-                            } else {
-                                elevator.force.y += (elevator.verticalForce) * elevator.mass
-                                if (elevator.position.y > elevator.minHeight) {
-                                    elevator.isUp = true
-                                    Matter.Body.setPosition(elevator, { x: elevator.holdX, y: elevator.minHeight });
-                                    Matter.Body.setVelocity(elevator, { x: 0, y: 0 });
-                                }
-                            }
-                            //vertical position limits
-                            if (this.position.y < elevator.maxHeight) {
-                                Matter.Body.setPosition(elevator, { x: elevator.holdX, y: elevator.maxHeight });
-                            } else if (this.position.y > elevator.minHeight) {
-                                Matter.Body.setPosition(elevator, { x: elevator.holdX, y: elevator.minHeight });
-                            }
-                        }
-                    }
-                    Matter.Body.setVelocity(elevator, { x: 0, y: elevator.velocity.y * this.drag }); //zero horizontal velocity and drag
-                    Matter.Body.setPosition(elevator, { x: elevator.holdX, y: elevator.position.y }); //hold horizontal position
-                },
-            });
-            Composite.add(engine.world, elevator); //add to world
-
-            let buildMapOutline = function () {
+            const buildSharedMap = () => {
                 //boxes center on zero,zero with deep walls to hide background
                 spawn.mapRect(2225, -2000, 1775, 4000); //right map wall
                 spawn.mapRect(-4000, -2000, 2000, 4000); //left map wall
                 spawn.mapRect(-4000, -5000, 8000, 3000); //map ceiling
                 spawn.mapRect(-4000, 2000, 8000, 3000); //floor
+
+                // Mirror the whole one-unit platform about y = 0, including its thickness.
+                const glass = (x, y, width) => spawn.mapRect(x, level.isFlipped ? -y - 1 : y, width, 1)
+                for (let y = -1700; y <= 1300; y += 500) glass(1925, y, 400) //right wall
+
+                //ceiling
+                glass(1200, -1600, 400)
+                glass(-45, -1825, 1195)
+                glass(-565, -1625, 450)
+                glass(-1085, -1830, 450)
+                glass(-1085, -1425, 450)
+                glass(-1705, -1588, 550)
+
+                const direction = level.isFlipped ? -1 : 1
+                for (const x of [-1100, -100]) {
+                    const laser = level.laser({ x, y: 1990 * direction }, { x, y: -2000 * direction }, 0.06) //half the normal damage
+                    laser.reflections = 2
+                    lasers.push(laser)
+                    spawn.mapRect(x - 12, level.isFlipped ? -2015 : 1990, 25, 25)
+                }
+                // The outer beams hit 30 units below the ceiling and return through the gap at x = -620 and -580.
+                const height = 50 * direction
+                const mirrorY = -2000 * direction + height / 3 //mapVertex uses the centroid
+                for (const x of [-1120, -600, -80]) spawn.mapVertex(x, mirrorY, `-50 0  50 0  0 ${height}`)
             }
             let buildNormalMap = function () {
                 //flip button
@@ -12972,18 +13493,9 @@ const level = {
                     },
                 })
 
-                lasers.push(level.laser({ x: -1100, y: 1990 }, { x: -1100, y: -2000 }))
-                spawn.mapRect(-1112, 1990, 25, 25); //laser entrance
-                lasers.push(level.laser({ x: -600, y: 1990 }, { x: -600, y: -2000 }))
-                spawn.mapRect(-612, 1990, 25, 25); //laser entrance
-                lasers.push(level.laser({ x: -100, y: 1990 }, { x: -100, y: -2000 }))
-                spawn.mapRect(-112, 1990, 25, 25); //laser entrance
-
                 balance.push(level.rotor(-1250, 1755, 400, 25, 0.01, 0, 0.5)) //balance(x, y, width, height, density = 0.001, angle = 0, frictionAir = 0.001, angularVelocity = 0, rotationForce = 0.0005) {
                 balance.push(level.rotor(-750, 1755, 400, 25, 0.01, Math.PI / 2, 0.5))
                 balance.push(level.rotor(-275, 1675, 550, 32, 0.01, 0, 0.5))
-
-                // lasers.push(level.laser({ x: 1610, y: -850 }, { x: -1625, y: -850 }))
 
                 boost.push(level.boost(1800, 1980, 3000, Math.PI / 2)) //floor
                 boost.push(level.boost(1800, -2050, 3000, -Math.PI / 2)) //top
@@ -13000,20 +13512,6 @@ const level = {
                 spawn.mapVertex(-350, 840, "-225 -475  0 -500  225 -475   225 475  -225 475");
 
                 //lower right side
-                //far right wall ledges
-                spawn.mapRect(1925, -1700, 400, 200);
-                spawn.mapRect(1925, -1200, 400, 200);
-                spawn.mapRect(1925, -700, 400, 200);
-                spawn.mapRect(1925, -200, 400, 200);
-                spawn.mapRect(1925, 300, 400, 200);
-                spawn.mapRect(1925, 800, 400, 200);
-                spawn.mapRect(1925, 1300, 400, 200);
-
-                spawn.mapRect(1250, 1650, 500, 25);
-                spawn.mapRect(1300, 1125, 400, 25);
-                spawn.mapRect(1350, 600, 300, 25);
-                spawn.mapRect(1400, 75, 200, 25);
-
                 spawn.mapRect(650, 1287, 475, 50);
                 spawn.mapRect(650, 800, 500, 125);
                 spawn.mapRect(650, 150, 500, 225);
@@ -13023,16 +13521,6 @@ const level = {
                 spawn.mapRect(-75, 525, 575, 200);
                 spawn.mapRect(-75, 75, 575, 200);
                 spawn.mapRect(475, 1990, 550, 50);
-
-                //ceiling zone
-                spawn.mapRect(1200, -1600, 400, 25);
-                // spawn.mapRect(-75, -1725, 1075, 25);
-                spawn.mapRect(-75, -1825, 1225, 25);
-
-                spawn.mapRect(-575, -1625, 450, 25);
-                spawn.mapRect(-1075, -1850, 450, 25);
-                spawn.mapRect(-1075, -1425, 450, 25);
-                spawn.mapRect(-1675, -1588, 550, 25);
             }
             let buildVerticalFLippedMap = function () { // flip Y with this -> spawn.mapRect(x, -y - h, w, h);
                 //flip button
@@ -13056,20 +13544,9 @@ const level = {
                     },
                 })
 
-                lasers.push(level.laser({ x: -1100, y: -1990 }, { x: -1100, y: 2000 })) ////x, y, width, height, damage = 0.002)
-                spawn.mapRect(-1112, -1990 - 25, 25, 25); //laser entrance
-                lasers.push(level.laser({ x: -600, y: -1990 }, { x: -600, y: 2000 })) ////x, y, width, height, damage = 0.002)
-                spawn.mapRect(-612, -1990 - 25, 25, 25); //laser entrance
-                lasers.push(level.laser({ x: -100, y: -1990 }, { x: -100, y: 2000 })) ////x, y, width, height, damage = 0.002)
-                spawn.mapRect(-112, -1990 - 25, 25, 25); //laser entrance
-
                 balance.push(level.rotor(-1250, -1755 - 25, 400, 25, 0.01, 0, 0.5)) //balance(x, y, width, height, density = 0.001, angle = 0, frictionAir = 0.001, angularVelocity = 0, rotationForce = 0.0005) {
                 balance.push(level.rotor(-750, -1755 - 25, 400, 25, 0.01, Math.PI / 2, 0.5))
                 balance.push(level.rotor(-250, -1675 - 32, 500, 32, 0.01, 0, 0.5))
-
-                // lasers.push(level.laser({ x: 1610, y: 850 }, { x: -1625, y: 850 })) ////x, y, width, height, damage = 0.002)
-                // spawn.mapRect(1980, 862 - 25, 25, 25); //laser entrance
-                // balance.push(level.rotor(1000, 910 - 32, 550, 32, 0.01, 0, 0.5))
 
                 boost.push(level.boost(1800, -2050, 3000, -Math.PI / 2))
                 boost.push(level.boost(1800, 1980, 3000, Math.PI / 2))
@@ -13086,20 +13563,7 @@ const level = {
                 spawn.mapVertex(-850, -835, "-225 -475   225 -475   225 475  0 500  -225 475");
                 spawn.mapVertex(-350, -835, "-225 -475   225 -475   225 475  0 500  -225 475");
 
-                //far right wall ledges
-                spawn.mapRect(1925, 1700 - 200, 400, 200);
-                spawn.mapRect(1925, 1200 - 200, 400, 200);
-                spawn.mapRect(1925, 700 - 200, 400, 200);
-                spawn.mapRect(1925, 200 - 200, 400, 200);
-                spawn.mapRect(1925, -300 - 200, 400, 200);
-                spawn.mapRect(1925, -800 - 200, 400, 200);
-                spawn.mapRect(1925, -1300 - 200, 400, 200);
-
-                spawn.mapRect(1250, -1650 - 25, 500, 25);
-                spawn.mapRect(1300, -1125 - 25, 400, 25);
-                spawn.mapRect(1350, -600 - 25, 300, 25);
-                spawn.mapRect(1400, -75 - 25, 200, 25);
-
+                //lower right side
                 spawn.mapRect(650, -1287 - 50, 475, 50);
                 spawn.mapRect(650, -800 - 125, 500, 125);
                 spawn.mapRect(650, -150 - 225, 500, 225);
@@ -13109,16 +13573,6 @@ const level = {
                 spawn.mapRect(-75, -525 - 200, 575, 200);
                 spawn.mapRect(-75, -75 - 200, 575, 200);
                 spawn.mapRect(475, -1990 - 50, 550, 50);
-                //ceiling zone
-
-                spawn.mapRect(1200, 1575, 400, 25);
-                spawn.mapRect(-75, 1800, 1225, 25);
-                // spawn.mapRect(-75, 1700, 1075, 25);
-                spawn.mapRect(-575, 1625 - 25, 450, 25);
-                spawn.mapRect(-1075, 1850 - 25, 450, 25);
-
-                spawn.mapRect(-1075, 1425 - 25, 450, 25);
-                spawn.mapRect(-1675, 1588 - 25, 550, 25);
             }
             let flipAndRemove = function () {
                 simulation.translatePlayerAndCamera({ x: player.position.x, y: -player.position.y })
@@ -13185,17 +13639,13 @@ const level = {
                     }
                 }
             }
-            buildMapOutline()
+            buildSharedMap()
             buildNormalMap()
             level.custom = () => {
                 for (let i = 0; i < boost.length; i++) {
                     boost[i].query()
                 }
-                elevator.move()
-                // console.log(elevator)
-                // lasers[lasers.length - 1].look.y = elevator.position.y
-                // lasers[lasers.length - 1].position.y = elevator.position.y
-
+                moveLifts()
                 buttons[1].draw()
                 buttons[1].query();
                 buttons[0].draw()
@@ -13207,7 +13657,7 @@ const level = {
                             const normalMap = function () {
                                 level.isFlipped = false
                                 flipAndRemove()
-                                buildMapOutline()
+                                buildSharedMap()
                                 buildNormalMap(); //rewrite flipped version of map
                                 simulation.draw.setPaths() //update map graphics
                                 level.addToWorld()
@@ -13217,7 +13667,7 @@ const level = {
                             const flipMap = function () {
                                 level.isFlipped = true
                                 flipAndRemove()
-                                buildMapOutline()
+                                buildSharedMap()
                                 buildVerticalFLippedMap(); //rewrite flipped version of map
                                 simulation.draw.setPaths() //update map graphics
                                 level.addToWorld()
@@ -13247,12 +13697,17 @@ const level = {
                     }
                 }
 
-                if (level.isFlipped) {
-                    //background structure
-                    ctx.fillStyle = "#c3c7c7"
-                    ctx.fillRect(1487, -75 - 1925, 25, 1925);
-                    ctx.fillRect(1925, -2050, 300, 4100);
+                ctx.save()
+                if (level.isFlipped) ctx.scale(1, -1)
+                leftLift.drawTrack()
+                rightLift.drawTrack()
+                ctx.restore()
 
+                // Leave 25 units of glass exposed along the right wall.
+                ctx.fillStyle = level.isFlipped ? "#c3c7c7" : "#c5c9c9"
+                ctx.fillRect(1950, -2000, 275, 4000)
+
+                if (level.isFlipped) {
                     //exit room
                     ctx.fillStyle = "#d4f4f4"
                     ctx.fillRect(-2000, -1325 - 350, 375, 350)
@@ -13269,11 +13724,6 @@ const level = {
                     ctx.fill();
                     // ctx.translate(0, 3940)
                 } else {
-                    //background structure
-                    ctx.fillStyle = "#c5c9c9"
-                    ctx.fillRect(1487, 75, 25, 1925);
-                    ctx.fillRect(1925, -2050, 300, 4100);
-
                     //draw flipped exit
                     ctx.fillStyle = "#d4f4f4"
                     ctx.fillRect(-2000, 1325, 375, 350)
@@ -13284,17 +13734,6 @@ const level = {
             level.customTopLayer = () => {
                 if (buttons[1].isUp) {
                     for (let i = 0; i < lasers.length; i++) lasers[i].query()
-                    // if (simulation.cycle % 120 > 60) lasers[lasers.length - 1].query()
-
-                    // else {
-                    //     ctx.strokeStyle = "rgba(255,0,0,0.05)"
-                    //     ctx.lineWidth = 10;
-                    //     ctx.beginPath()
-                    //     // console.log(lasers[lasers.length - 1])
-                    //     ctx.moveTo(lasers[lasers.length - 1].position.x, lasers[lasers.length - 1].position.y)
-                    //     ctx.lineTo(lasers[lasers.length - 1].look.x, lasers[lasers.length - 1].look.y)
-                    //     ctx.stroke()
-                    // }
                 }
                 ctx.fillStyle = "#233" //balances center dot
                 ctx.beginPath();
@@ -13309,53 +13748,30 @@ const level = {
                     }
                 }
                 ctx.fill();
-                ctx.fillStyle = `rgba(255,255,255,${0 + 0.3 * Math.random()})`
-                if (level.isFlipped) {
-                    ctx.fillRect(-2025, 2025 - 450, 400, 450);
-                    //shadows
-                    ctx.fillStyle = "rgba(0,0,0,0.08)"
-                    ctx.fillRect(-2025, -2075, 900, 775);
-                    ctx.fillRect(-1075, -2025, 450, 725);
-                    ctx.fillRect(-575, -2025, 450, 725);
-
-                    ctx.fillRect(-25, -250 - 725, 525, 725);
-                    ctx.fillRect(650, -350 - 975, 475, 975);
-                    ctx.fillRect(375, -1650 - 400, 750, 400);
-                    //ceiling
-
-
-
-                    ctx.fillStyle = "rgba(0,0,0,0.04)"
-                    ctx.fillRect(1225, 2025 - 450, 350, 450);
-                    ctx.fillRect(-50, 1800, 1175, 225);
-                    // ctx.fillRect(-50, 1700, 1025, 325);
-                    ctx.fillRect(-550, 2025 - 425, 400, 425);
-                    ctx.fillRect(-1050, 2025 - 625, 400, 625);
-                    ctx.fillRect(-1625, 2025 - 450, 475, 450);
-                } else {
-                    ctx.fillRect(-2025, -2025, 400, 450);
-                    //shadows
-                    ctx.fillStyle = "rgba(0,0,0,0.08)"
-                    ctx.fillRect(-2025, 1300, 900, 775);
-                    ctx.fillRect(-1075, 1300, 450, 725);
-                    ctx.fillRect(-575, 1300, 450, 725);
-
-                    ctx.fillRect(-25, 250, 525, 725);
-                    ctx.fillRect(650, 350, 475, 975);
-                    ctx.fillRect(375, 1650, 750, 400);
-                    //ceiling
-                    ctx.fillStyle = "rgba(0,0,0,0.04)"
-                    ctx.fillRect(1225, -2025, 350, 450);
-                    ctx.fillRect(-50, -2025, 1175, 225);
-                    // ctx.fillRect(-50, -2025, 1025, 325);
-                    ctx.fillRect(-550, -2025, 400, 425);
-                    ctx.fillRect(-1050, -2025, 400, 625);
-                    ctx.fillRect(-1625, -2025, 475, 450);
-                }
+                ctx.save()
+                if (level.isFlipped) ctx.scale(1, -1)
+                ctx.fillStyle = `rgba(255,255,255,${0.3 * Math.random()})`
+                ctx.fillRect(-2025, -2025, 400, 450);
+                //shadows
+                ctx.fillStyle = "rgba(0,0,0,0.08)"
+                ctx.fillRect(-2025, 1300, 900, 775);
+                ctx.fillRect(-1075, 1300, 450, 725);
+                ctx.fillRect(-575, 1300, 450, 725);
+                ctx.fillRect(-25, 250, 525, 725);
+                ctx.fillRect(650, 350, 475, 975);
+                ctx.fillRect(375, 1650, 750, 400);
+                //from the glass platforms to the ceiling
+                ctx.fillStyle = "rgba(0,0,0,0.04)"
+                ctx.fillRect(1225, -1600, 350, -400);
+                ctx.fillRect(-20, -1825, 1145, -175);
+                ctx.fillRect(-540, -1625, 400, -375);
+                ctx.fillRect(-1060, -1425, 400, -575);
+                ctx.fillRect(-1625, -1588, 445, -412);
+                ctx.restore()
             };
             spawn.bodyRect(1325, -1775, 175, 175);
-            spawn.bodyRect(-375, -1725, 100, 75, 0.5);
-            spawn.bodyRect(-900, -1625, 125, 200, 0.5);
+            spawn.bodyRect(-365, -1725, 100, 75, 0.5);
+            spawn.bodyRect(-910, -1625, 125, 200, 0.5);
             spawn.bodyRect(875, -25, 200, 175);
 
 
@@ -13369,7 +13785,7 @@ const level = {
             spawn.bodyRect(950, 750, 75, 50, 0.1);
             spawn.bodyRect(200, -25, 150, 100, 0.1);
             spawn.bodyRect(300, 900, 75, 50, 0.1);
-            spawn.bodyRect(1475, 1025, 100, 100, 0.1);
+            spawn.bodyRect(seamX - liftWidth, meetTop + travel - 100, 100, 100, 0.1);
             spawn.bodyRect(250, 450, 75, 75, 0.1);
             spawn.bodyRect(775, 75, 75, 75, 0.1);
             spawn.bodyRect(1200, 1900, 125, 100, 0.1);
@@ -13401,7 +13817,7 @@ const level = {
             ].map(([x, y, isSmall = false]) => ({ x, y, isSmall }));
             spawn.randomMobFromArray()
 
-            powerUps.spawnStartingPowerUps(-875, -1925);
+            powerUps.spawnStartingPowerUps(-885, -1925);
 
             spawn.randomLevelBoss(-875, -200);
             //spawn.randomHigherTierMob(821, 705)
@@ -14028,10 +14444,6 @@ const level = {
             movers.push(level.mover(5425, -425, 1925, 150, 40))
             movers.push(level.mover(7350, -425, 6000, 150, 60))
 
-            function setMoverDirection(index, VxGoal, force) {
-                movers[index].VxGoal = VxGoal
-                movers[index].pushForce = force
-            }
             level.custom = () => {
                 // buttonCamera.query()
                 // if (!buttonCamera.isUp) {
@@ -14078,7 +14490,7 @@ const level = {
                     buttonRight.query();
                     if (!buttonRight.isUp) {
                         simulation.nextStep(() => buttonLeft.isUp = true);
-                        setMoverDirection(0, -baseMoverSpeed, -0.0005)
+                        movers[0].VxGoal = -baseMoverSpeed
                         const list = Matter.Query.region(body, buttonLeft) //are any blocks colliding with this
                         if (list.length > 0) Matter.Body.setVelocity(list[0], { x: baseMoverSpeed, y: -20 });
                     }
@@ -14086,7 +14498,7 @@ const level = {
                     buttonLeft.query();
                     if (!buttonLeft.isUp) {
                         simulation.nextStep(() => buttonRight.isUp = true);
-                        setMoverDirection(0, 20, 0.0005)
+                        movers[0].VxGoal = 20
                         const list = Matter.Query.region(body, buttonRight) //are any blocks colliding with this
                         if (list.length > 0) Matter.Body.setVelocity(list[0], { x: -15, y: -20 });
                     }
@@ -14095,6 +14507,7 @@ const level = {
                 buttonLeft.draw();
                 for (let i = 0; i < movers.length; i++) movers[i].push();
                 for (let i = 0; i < boosts.length; i++) boosts[i].query();
+                rampBelt.do()
             };
             level.customTopLayer = () => {
                 for (let i = 0; i < fizzlers.length; i++) fizzlers[i].query();
@@ -14130,6 +14543,7 @@ const level = {
                 ctx.fillStyle = simulation.draw.mapColor("rgba(68, 68, 68,0.9)")
                 ctx.fillRect(-50, -4300, 325, 1950);
                 for (let i = 0; i < movers.length; i++) movers[i].draw();
+                rampBelt.draw()
             };
             spawn.mapRect(-6000, 1000, 12000, 3000); //floor
             spawn.mapRect(-6000, -4300, 6020, 1950);
@@ -14160,7 +14574,9 @@ const level = {
             spawn.mapRect(-1500, 840, 300, 20);
             spawn.mapRect(1400, 840, 300, 20);
             //ramp to catch blocks
-            spawn.mapVertex(3001, -1260, "0 0  400 -200  550 -200  550 75  0 75");
+            spawn.mapVertex(2986, -1230, "0 0  400 -200  550 -200  550 75  0 75");
+            const rampBelt = level.belt(map[map.length - 1], -6)
+            spawn.mapRect(3210.064, -1392.968, 14.936, 217.968);
             spawn.mapVertex(4100, -1100, "-625 0  -600 -60  600 -60  625 0  600 60  -600 60");
             spawn.mapVertex(5550, -750, "-625 0  -600 -60  600 -60  625 0  600 60  -600 60");
             spawn.mapVertex(11625, -900, "-525 0  -500 -50  500 -50  525 0  500 50  -500 50");
@@ -14777,7 +15193,6 @@ const level = {
                 }
                 moverButton.query()
                 movers[0].VxGoal = moverButton.isUp ? -moverSpeed : moverSpeed
-                movers[0].pushForce = moverButton.isUp ? -0.0005 : 0.0005
                 moverButton.draw()
                 for (let i = 0; i < movers.length; i++) movers[i].push()
                 for (let i = 0; i < boosts.length; i++) boosts[i].query()
@@ -14973,7 +15388,7 @@ const level = {
 
             const spinners = [] //spinner(x, y, width, height, density = 0.001, angle = 0, frictionAir = 0.001, angularVelocity = 0) {
             const blocks = []
-            const movers = [] //mover(x, y, width, height, VxGoal = -6, force = VxGoal > 0 ? 0.0005 : -0.0005) {
+            const movers = [] //mover(x, y, width, height, VxGoal = -6)
             movers.push(level.mover(-2525, 720, 1100, 50, 0))
             movers.push(level.mover(1050, 620, 1100, 50, 0))
 
@@ -15007,15 +15422,11 @@ const level = {
                                 const speed = Math.floor(2 + 1 * simulation.difficultyMode)
                                 if (i === 0) {
                                     movers[0].VxGoal = -speed
-                                    movers[0].pushForce = -0.0005
                                 } else if (i === 1) {
                                     movers[0].VxGoal = speed
-                                    movers[0].pushForce = 0.0005
                                     movers[1].VxGoal = -speed
-                                    movers[1].pushForce = -0.0005
                                 } else {
                                     movers[1].VxGoal = speed
-                                    movers[1].pushForce = 0.0005
                                 }
                             }
                             if (hazards[i].countdown < 240) {
@@ -15034,9 +15445,7 @@ const level = {
                                 hazards[i].countdown = hazardOffCycles
                                 //stop movers
                                 movers[0].VxGoal = 0
-                                movers[0].pushForce = 0
                                 movers[1].VxGoal = 0
-                                movers[1].pushForce = 0
                             }
                         }
                     }
@@ -15263,9 +15672,12 @@ const level = {
             spawn.mapRect(4000, -350, 600, 75);
             buttonLeft.isUp = true
             buttonRight.isUp = true
-            const hazardSlimeLeft = level.hazard(900, -300, 1638, 2450) //hazard(x, y, width, height, damage = 0.002) {
+            const hazardSlimeLeft = level.hazard(1000, -300, 1538, 2450) //hazard(x, y, width, height, damage = 0.002) {
             const hazardSlimeRight = level.hazard(2812, -300, 1650, 2450) //hazard(x, y, width, height, damage = 0.002) {
+            hazardSlimeLeft.isFloating = hazardSlimeRight.isFloating = true
             const balance = []
+            const dripLeft = level.drip(1035, -1240, 1535, 190, "hsla(160, 100%, 35%, 0.5)", 1835, 450) //drip(x, yMin, yMax, period, color, xMax, periodMax)
+            const dripRight = level.drip(4015, -265, 1765, 150, "hsla(160, 100%, 35%, 0.5)", 4435, 400) //under the top right button
             level.custom = () => {
                 ctx.fillStyle = "hsl(175, 35%, 76%)" //exit
                 ctx.fillRect(2537, 1775, 275, 275)
@@ -15299,6 +15711,10 @@ const level = {
                     hazardSlimeRight.level(buttonRight.isUp, drainRate)
                 }
                 portal.query()
+                dripLeft.draw();
+                if (!buttonRight.isUp) dripRight.draw(); //starts after the top right button is pressed
+                ctx.fillStyle = "rgba(0,0,0,0.05)" //shadow in the shaft above the portal
+                ctx.fillRect(400, -1550, 150, 975);
             };
             level.customTopLayer = () => {
                 doorButtonRight.draw();
@@ -15333,11 +15749,10 @@ const level = {
             spawn.mapRect(-1400, -3525, 1600, 3225);
             spawn.mapRect(550, 0, 450, 2675);
 
-            spawn.mapRect(550, -1550, 450, 125);
-            spawn.mapRect(150, -1550, 250, 125);
+            spawn.mapRect(550, -1550, 450, 975);
+            spawn.mapRect(150, -1550, 250, 975);
             spawn.mapRect(750, -1425, 1100, 175);
-            spawn.mapRect(750, -1400, 250, 825);
-            spawn.mapRect(750, -350, 250, 575);
+            spawn.mapRect(999, -320, 3, 575); //thin wall that holds back the left slime
             spawn.mapRect(625, 2100, 4300, 575); //floor
             spawn.mapRect(-1400, -4425, 7250, 1000); //ceiling
             //left button room  (on the far right in the
@@ -15407,7 +15822,7 @@ const level = {
             // spawn.mapRect(4000, -375, 25, 50);
 
             //blocks
-            spawn.bodyRect(150, -175, 50, 165, 0.2); //block at entrance
+            spawn.bodyRect(150, -175, 50, 160, 0.2); //block at entrance
             spawn.bodyRect(1275, 825, 100, 100, 0.2);
             spawn.bodyRect(2600, -425, 150, 50, 0.2);
             spawn.bodyRect(3900, -150, 50, 100, 0.2);
@@ -15416,6 +15831,7 @@ const level = {
             spawn.bodyRect(1600, 1950, 75, 100, 0.2);
             spawn.bodyRect(725, -1650, 150, 100, 0.2);
             spawn.bodyRect(800, -1700, 75, 50, 0.2);
+            spawn.bodyRect(831.5, -135, 157.5, 135, 1, { friction: 0.1, frictionAir: 0.001 }); //next to the thin wall
 
             const spawnRightMobs = () => {
                 spawn.randomMobPositions = [
@@ -15472,6 +15888,7 @@ const level = {
             const button1 = level.button(6600, 2675)
             // const hazard = level.hazard(4550, 2750, 4550, 150)
             const hazard = level.hazard(simulation.isHorizontalFlipped ? -4550 - 4550 : 4550, 2750, 4550, 150)
+            hazard.isFloating = true
             let balance1, balance2, balance3, balance4, rotor
 
             const drip1 = level.drip(6100, 1900, 2900, 100) // drip(x, yMin, yMax, period = 100, color = "hsla(160, 100%, 35%, 0.5)") {
@@ -15676,6 +16093,7 @@ const level = {
             button2.isUp = true
             // const hazard = level.hazard(4550, 2750, 4550, 150)
             const hazard = level.hazard(simulation.isHorizontalFlipped ? -7200 : 675, 50, 7500, 3000) //1869
+            hazard.isFloating = true
             // hazard.min.y = 3000 //REMOVE THIS IN LIVE VERSION!!!!!   set slime to lowest level
             let balance1, balance2, balance3, rotor1, rotor2
 
@@ -17654,136 +18072,101 @@ const level = {
         },
         office() {
             level.announceMobTypes()
-            let button, door
-            let isReverse = false
-            if (Math.random() < 0.8) { //normal direction start in top left
-                if (simulation.isHorizontalFlipped) {
-                    level.announceText(-1200, -1483, true)
-                } else {
-                    level.announceText(1200, -1483, true)
-                }
-                button = level.button(525, 0)
-                door = level.door(1362, -400, 25, 400, 355, 1.5) //door(x, y, width, height, distance, speed = 1) {
-                level.setPosToSpawn(1200, -1550); //normal spawn
-                level.exit.x = 3088;
-                level.exit.y = -620;
-            } else { //reverse direction, start in bottom right
-                if (simulation.isHorizontalFlipped) {
-                    level.announceText(-3135, 30, true)
-                } else {
-                    level.announceText(3135, 30, true)
-                }
-                isReverse = true
-                button = level.button(3800, 0)
-                door = level.door(3012, -400, 25, 400, 355, 1.5)
-                level.setPosToSpawn(3137, -650); //normal spawn
-                level.exit.x = 1375;
-                level.exit.y = -1520;
-            }
+            level.announceText(1200, -1483, true)
+            const leftButton = level.button(525, 0)
+            const leftDoor = level.door(1362, -400, 25, 400, 355, 1.5)
+            const rightButton = level.button(2275, 20)
+            const rightDoor = level.door(3010, -295, 25, 295, 225, 1.5)
+            level.setPosToSpawn(1200, -1550);
+            level.exit.x = 3088;
+            level.exit.y = -620;
             level.custom = () => {
-                button.query();
-                button.draw();
-                if (button.isUp) {
-                    door.isClosing = true
-                } else {
-                    door.isClosing = false
-                }
-                door.openClose();
+                leftButton.query();
+                leftButton.draw();
+                leftDoor.isClosing = leftButton.isUp
+                leftDoor.openClose();
+                rightButton.query();
+                rightButton.draw();
+                rightDoor.isClosing = rightButton.isUp
+                rightDoor.openClose();
                 ctx.fillStyle = "#ccc"
                 ctx.fillRect(2495, -500, 10, 525)
                 ctx.fillStyle = "#dff"
-                if (isReverse) {
-                    ctx.fillRect(725, -1950, 825, 450)
-                } else {
-                    ctx.fillRect(3050, -950, 625, 500)
-                }
+                ctx.fillRect(3000, -950, 675, 450)
                 level.exit.drawAndCheck();
-
                 level.enter.draw();
             };
             level.customTopLayer = () => {
+                // Fill the adjoining rooms together so the shade stays even at the joins.
+                ctx.beginPath()
+                ctx.rect(-600, -1700, 2000, 1700)
+                ctx.rect(700, -1950, 850, 450)
+                ctx.rect(3000, -950, 650, 950)
+                ctx.rect(3650, -1250, 1300, 1250)
                 ctx.fillStyle = "rgba(0,0,0,0.1)"
-                ctx.fillRect(3650, -1300, 1300, 1300)
-                ctx.fillRect(3000, -1000, 650, 1000)
-                ctx.fillRect(750, -1950, 800, 450)
-                ctx.fillRect(750, -1450, 650, 1450)
-                ctx.fillRect(-550, -1700, 1300, 1700)
-                // ctx.fillRect(0, 0, 0, 0)
-                door.draw();
+                ctx.fill()
+                leftDoor.draw();
+                rightDoor.draw();
+                entranceHinge.draw()
+                exitHinge.draw()
             };
             level.defaultZoom = 1400
             simulation.zoomTransition(level.defaultZoom)
             spawn.mapRect(level.enter.x, level.enter.y + 20, 100, 20);
             document.body.style.backgroundColor = "#e0e5e0";
 
-            spawn.debris(-300, -200, 1000, 6); //ground debris //16 debris per level
-            spawn.debris(3500, -200, 800, 5); //ground debris //16 debris per level
-            spawn.debris(-300, -650, 1200, 5); //1st floor debris //16 debris per level
+            // Debris can be up to 69 tall. Keep it clear of the table and off the left button.
+            spawn.debris(-275, -85, 650, 6);
+            spawn.debris(3500, -75, 800, 5);
+            spawn.debris(-175, -675, 1200, 5);
             powerUps.spawnStartingPowerUps(-525, -700);
 
-            spawn.mapRect(-600, 0, 2000, 325); //ground
-            spawn.mapRect(1400, 25, 1600, 300); //ground
-            spawn.mapRect(3000, 0, 2000, 325); //ground
-            spawn.mapRect(-600, -1700, 50, 2000 - 100); //left wall
-            spawn.bodyRect(-295, -1540, 40, 40); //center block under wall
-            spawn.bodyRect(-298, -1580, 40, 40); //center block under wall
-            spawn.bodyRect(1500, -1540, 30, 30); //left of entrance
-            spawn.mapRect(1550, -2000, 50, 550); //right wall
-            // spawn.mapRect(1350, -2000 + 505, 50, 1295);
-            spawn.mapRect(1350, -1500, 50, 1125); //right wall
-            spawn.mapRect(-600, -2000 + 250, 2000 - 700, 50); //roof left
-            spawn.mapRect(-600 + 1300, -2000, 50, 300); //right roof wall
+            spawn.mapRect(-625, 0, 2025, 690);
+            spawn.mapRect(1400, 25, 1600, 665);
+            spawn.mapRect(3000, 0, 2000, 690);
+            spawn.mapVertex(1410, 16.667, "-10 -16.667  -10 8.333  20 8.333");
+            spawn.mapVertex(2985, 16.667, "15 -16.667  15 8.333  -30 8.333");
 
-            // //center wall
-            spawn.mapRect(700, -2025, 900, 75);
+            spawn.mapRect(-600, -1700, 1, 1900);
+            spawn.bodyRect(-295, -1540, 40, 40);
+            spawn.bodyRect(-298, -1580, 40, 40);
+            spawn.bodyRect(1500, -1540, 30, 30);
+            spawn.mapRect(1550, -2000, 5, 510);
+            spawn.mapRect(1395, -1490, 5, 640);
+            spawn.mapRect(1351, -458, 49, 83);
+            spawn.mapRect(-625, -1750, 1375, 50);
+            spawn.mapRect(700, -2000, 1, 300);
+            spawn.mapRect(650, -2000, 950, 50);
+            spawn.mapRect(-300, -1500, 1900, 20);
+            spawn.mapRect(825, -1480, 25, 375);
+            spawn.bodyRect(825, -1105, 25, 105);
+            spawn.mapRect(-625, -1000, 1125, 25);
+            spawn.mapRect(600, -1000, 500, 25);
+            spawn.spawnStairs(-625, -1025, 4, 250, 350); //stairs 2nd
+            spawn.mapRect(375, -600, 350, 125);
+            spawn.mapRect(-300, -500, 1690, 25);
+            spawn.spawnStairs(1375, -500, 4, 250, 350, true); //stairs
+            spawn.spawnStairs(-625, 0, 4, 250, 350); //stairs ground
+            spawn.bodyRect(700, -200, 100, 100);
+            spawn.bodyRect(700, -300, 100, 100);
+            spawn.bodyRect(700, -400, 100, 100);
 
-            map[map.length] = Bodies.polygon(725, -1700, 0, 15); //circle above door
-            spawn.bodyRect(720, -1675, 15, 170, 1, spawn.propsDoor); // door
-            body[body.length - 1].isNotHoldable = true;
-            //makes door swing
-            consBB[consBB.length] = Constraint.create({
-                bodyA: body[body.length - 1],
-                pointA: { x: 0, y: -90 },
-                bodyB: map[map.length - 1],
-                stiffness: 1
-            });
-            Composite.add(engine.world, consBB[consBB.length - 1]);
-
-            spawn.mapRect(-600 + 300, -2000 * 0.75, 1900, 75); //3rd floor
-            spawn.mapRect(-600 + 2000 * 0.7, -2000 * 0.74, 50, 375); //center wall
-            spawn.bodyRect(-600 + 2000 * 0.7, -2000 * 0.5 - 106, 50, 106); //center block under wall
-            spawn.mapRect(-600, -1000, 1100, 50); //2nd floor
-            spawn.mapRect(600, -1000, 500, 50); //2nd floor
-            spawn.spawnStairs(-600, -1000, 4, 250, 350); //stairs 2nd
-            spawn.mapRect(375, -600, 350, 150); //center table
-            spawn.mapRect(-300, -2000 * 0.25, 1690, 50); //1st floor
-            spawn.spawnStairs(-610 + 2000 - 50, -500, 4, 250, 350, true); //stairs
-            spawn.spawnStairs(-600, 0, 4, 250, 350); //stairs ground
-            spawn.bodyRect(700, -200, 100, 100); //center block under wall
-            spawn.bodyRect(700, -300, 100, 100); //center block under wall
-            spawn.bodyRect(700, -400, 100, 100); //center block under wall
-            spawn.mapRect(1390, 17, 30, 20); //step left
-            spawn.mapRect(1390, 9, 20, 20); //step left
-            spawn.mapRect(2980, 17, 30, 20); //step right
-            spawn.mapRect(2990, 9, 30, 20); //step right
             spawn.bodyRect(4250, -700, 50, 100);
-            spawn.mapRect(3000, -1000, 50, 625); //left wall
-            spawn.mapRect(3000 + 2000 - 50, -1300, 50, 1100); //right wall
-            spawn.mapRect(4150, -600, 350, 150); //table
-            spawn.mapRect(3650, -1300, 50, 700); //exit wall
-            spawn.mapRect(3650, -1325, 1350, 75); //exit wall
-            spawn.bodyRect(3665, -600, 20, 100); //door
-
-            spawn.mapRect(3025, -600, 250, 125);
+            spawn.mapRect(3000, -975, 1, 400);
+            spawn.mapRect(3000, -600, 50, 350);
+            spawn.mapRect(4950, -1300, 1, 1100);
+            spawn.mapRect(4150, -600, 350, 125);
+            spawn.mapRect(3650, -1300, 50, 550);
+            spawn.mapRect(3650, -1325, 1350, 75);
+            spawn.mapRect(2975, -600, 300, 125);
             spawn.mapRect(3175, -550, 175, 75);
-            // spawn.mapVertex(3160, -525, "625 0   300 0   300 -140   500 -140"); //entrance/exit ramp
-
-            spawn.mapRect(3000, -2000 * 0.5, 700, 50); //exit roof
-            spawn.mapRect(3010, -2000 * 0.25, 1690, 50); //1st floor
+            spawn.mapRect(2975, -1025, 725, 75);
+            spawn.mapRect(2975, -500, 1725, 25);
             spawn.spawnStairs(3000 + 2000 - 50, 0, 4, 250, 350, true); //stairs ground
+
             spawn.randomMobPositions = [
                 [4575, -560, true],
-                [1315, -880, true],
+                [1110, -910, true], //leave room for the group to spread right above the stairs
                 [800, -600, true],
                 [4100, -225],
                 [-250, -700],
@@ -17811,52 +18194,16 @@ const level = {
             }
 
             spawn.secondaryBossChance(1875, -675)
-            //spawn.randomHigherTierMob(-139, -610)
-
             powerUps.addResearchToLevel() //needs to run after mobs are spawned
 
-            if (simulation.isHorizontalFlipped) { //flip the map horizontally
-                level.flipHorizontal(); //only flips map,body,mob,powerUp,cons,consBB, exit
-                if (isReverse) { //normal direction start in top left
-                    level.setPosToSpawn(-3137, -650); //normal spawn
-                } else { //reverse direction, start in bottom right
-                    level.setPosToSpawn(-1200, -1550); //normal spawn //-x
-                }
-                button.min.x = -button.min.x - 126 // flip the button horizontally
-                button.max.x = -button.max.x + 126 // flip the button horizontally
-                level.custom = () => {
-                    button.query();
-                    button.draw();
-                    if (button.isUp) {
-                        door.isClosing = true
-                    } else {
-                        door.isClosing = false
-                    }
-                    door.openClose();
-                    ctx.fillStyle = "#ccc"
-                    ctx.fillRect(-2495 - 10, -500, 10, 525)
-                    ctx.fillStyle = "#dff"
-                    if (isReverse) {
-                        ctx.fillRect(-725 - 825, -1950, 825, 450)
-                    } else {
-                        ctx.fillRect(-3050 - 625, -950, 625, 500)
-                    }
-                    level.exit.drawAndCheck();
-
-                    level.enter.draw();
-                };
-                level.customTopLayer = () => {
-                    ctx.fillStyle = "rgba(0,0,0,0.1)"
-                    ctx.fillRect(-3650 - 1300, -1300, 1300, 1300)
-                    ctx.fillRect(-3000 - 650, -1000, 650, 1000)
-                    ctx.fillRect(-750 - 800, -1950, 800, 450)
-                    ctx.fillRect(-750 - 650, -1450, 650, 1450)
-                    ctx.fillRect(550 - 1300, -1700, 1300, 1700)
-                    // ctx.fillRect(0, 0, 0, 0)
-                    door.draw();
-                };
-            }
-
+            spawn.bodyRect(695, -1698, 5, 195);
+            const entranceDoor = body[body.length - 1]
+            entranceDoor.isNotHoldable = entranceDoor.isImmutable = true
+            const entranceHinge = level.joint("hinge", entranceDoor, 697.5, -1675, { limits: [-Math.PI / 2, Math.PI / 2] })
+            spawn.bodyRect(3670, -749, 5, 246);
+            const exitDoor = body[body.length - 1]
+            exitDoor.isNotHoldable = exitDoor.isImmutable = true
+            const exitHinge = level.joint("hinge", exitDoor, 3672.5, -725, { limits: [-Math.PI / 2, Math.PI / 2] })
         },
     },
 };

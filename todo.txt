@@ -1,72 +1,107 @@
-tech: hydrostatic equilibrium - pilot wave merges blocks into a ball,
-tech: chemotaxis - expend 3 research, spores, worms, and fleas can sense unseen mobs and find a path to them
-tech: renormalization - after a boss dies +5 max health and energy, heal to max health and regen to max energy
-tech: replication - expend 4 research, after you construct a bot, construct a second bot of the same type
-tech: ice-VII - 1.5x freeze duration, 1.5x duration for ice IX
-tech: Poincaré recurrence - expend 3 research with time dilation or pilot wave,
-  then restart the level from the pause menu up to 3 times with any field
-tech: wave packet now works with all explosions,
-  explosion and shotgun waves deal 0.9x damage
-tech: the old replication, with +10% duplication and JUNK, is renamed prion
+new level
+  dryDock
 
-historyBoss
-    legs repeat how you walked, crouched, and jumped, and can be hit
-    sent back along your path by stuns, follows it at 1/3 speed while slowed, and can't drain while stunned
-    if it's sent back 10 seconds, as far as it can go, it turns red, pushes everything nearby away,
-      and runs until it catches up, immune to stuns and slows
-boss: hopperBoss - a hopperBaby that stabs in every direction after a big hop,
-  and tosses out 9 eggs each time it loses 1/4 of its health
-boss: AStarBoss - stays put and launches up to 100 orange bullets that find their way
-  around walls to you, wherever you are, some by the fastest route and some wander,
-  they only give up if they can't reach you or you stay cloaked for 4 seconds
-boss: AStarBoss3 - launches pairs of fast bullets from opposite corners that arrive together,
-  their color shows how far they still have to fly, from violet to red when they reach you,
-  at half health the boss flies to another part of the level
-sneaker and sneakBoss use A* path finding
-snakeBoss and kingSnakeBoss use A* path finding to eat every power up they can reach
-mob: zoomer3 now stops to stab in a few directions when it gets close to you,
-  the old zoomer3 is now the tier 2 zoomer2
-quasarBoss is now an inverted pulsarBoss, its blast hits everywhere except
-  the circle it locks around you, and the circle shrinks as it loses health
-orbitalBoss orbitals spin faster as it loses health, up to 3x
-cleaned up the community and level pool interfaces to match the fake js object style
-moved controls into the settings menu as a pop up window
-pause menu
-    a triangle button spreads your tech over as many columns as fit on screen
-    a recent button sorts your tech by newest first
+added community levels
+  JS1000MAPMOVER
+  confound by THEONLYWEEDLEFAN
+
+performance
+    the matter.js physics engine has been improved by about 33% with more on big levels
+      it skips updates for fixed walls and reuses collision data when objects barely move
+    the mob generation code each mobs uses much less memory
+      lots of mobs run faster, up to 15% less time per frame
+    lots of foam, drones, or spores run much faster
+      they check fewer walls on large maps, and foam uses less CPU to grow and shrink
+    experiment mode uses much less CPU because of simplified CSS animations
+    wind zones and angled boost pads run much faster on every level that has them,
+      a frame on chute or HVAC takes about 1/3 less time, even with the new dust
+      chute and HVAC have drifting dust in and near their wind zones that shows which way it blows,
+
+walls and platforms can be very thin and physics objects don't clip them
+  office has glass-thin walls, swinging doors, and a second pressure plate
+  interferometer has glass-thin platforms, paired elevators, and lasers that reflect twice
+blocks float in slime and can carry you, very dense ones sink slowly
+  in community maps they all sink slowly
+  mines float weakly, so you can fire them down at mobs under the slime
+player feet
+  slide instead of walking when you drift down a slope or stop with no keys pressed
+  scramble when you push up a slope that's too steep to climb (it's funny)
+on slopes steeper than 45 degrees jumps kick you off the slope,
+  or get lower the steeper it is if you're pushing into it
+jumping down a slope goes as high as a normal jump, but pushes you forward 0.7x as hard
+hard landings and tungsten carbide's fall damage use how hard you really stop,
+  rising platforms and lifts hurt more, sinking ones, slopes, and loose blocks in the air hurt less
+  landing in a crouch still prevents the stun, but no longer the fall damage
+
+tech: remanence - thrown or flung blocks curve towards mobs for 1 second
+tech: needle gun also gives mines piercing needles, about 1.65x mine damage
+tech: hydrostatic equilibrium generates 30 energy each time pilot wave merges a block
+tech: adhesion makes the surface you're stuck to glow, and turns your body plain white
+  while wall walking is off
+boss: roundwormBoss2 - lassos you with its body and squeezes, take 1/4 of its health
+  from the head to break the loop, or run out of the gap before it closes
+boss: stentorBoss lunges 1.5x harder
+boss: AStarBoss and AStarBoss3 fire less often, and their bullets are 1.5x bigger
+mob: spinner5 charges a bit faster
+quasarBoss is back
+eclipseBoss is the new name of the boss that blasts everywhere except a circle around you
+
+level editor
+    add hinges, sliders, and welds to blocks, with motors, limits, and a breaking point
+    add ropes that let blocks swing and bend around the map, and pulleys that tie two
+      blocks together, a button can cut them
+      ropes can hold mobs and bosses too, they let go when it dies
+      levels with ropes have a ropeColor
+    add winches, ropes that wind in and out to lift blocks, a button can run them
+    the pilot wave can move blocks on ropes and joints even if isHoldable is off
+    blocks have an isLevelPart option, they can't hurt mobs, be picked up, or be destroyed
+    blocks float in new slime and can carry you, turn off isFloating to make them sink
+    slime with rise can also fall or keep rising and falling, down to its minHeight,
+      a trigger can drain it
+    maps and blocks have a belt surface, it carries things along the top
+      turn off isBeltTopOnly to also carry things along walls and ceilings
+      beltLook draws it with dashes, rollers, treads, or nothing
+    square maps have a roundCorners button, type how big the corners are
+    maps and blocks have a scale button
+    the vertices box has one x y pair on each line
+    the vertices + and - buttons keep the other vertices in place, - removes the highlighted
+      one and + adds one before it, with none highlighted + adds one on the longest edge
+    target is a new trigger, a plate that turns on when it's hit hard, like by a thrown block
+    scales weigh with real forces, a leaning block only counts for part of its weight
+    wind zones have an isDust option, it shows the drifting dust from HVAC
+    collisions dots are drawn to grow with how hard things push or hit
+    P freezes time and lets you keep editing, it still opens the pause menu in a test
+    progression levels can set how many levels cleared to test with, instead of a mob tier
+    the explorer remembers what you hide and lock in each level after a reload
+    drips have an xMin and xMax, each drop falls from a random spot between them, and a
+      periodMin and periodMax for the time between drops
 
 bug fixes
-  ending an experiment no longer deletes your saved run
-  game speed no longer drifts on displays like 220 Hz and 280 Hz
-  superfluidity hitting a boss no longer shortens the freeze on nearby mobs
-  causality bots follow the rewind trail after time skips and time dilation
-  bosses that push everything away now also push homing bullets, like ice IX
-  historyBoss no longer starts partly sunk into the ground at the level entrance
-  historyBoss and history effects line up with your path after a level flips upside down
-  zoomers no longer bump into each other or other mobs
-  snakeBoss waits to spawn until you have a gun, so it can't eat your first one
-  walking on a sliding block pushes it back, so you can't surf on it faster and faster
-
-
+  walking on a block doesn't slide it out from under you, unless it's hanging or on ice
+  jumping off the raised end of a toggle or a thin tilted block doesn't launch you extra far
+  aiming the field at a block doesn't stop portals, key buttons, or laser mines from working
+  soft, crimsonTowers, and arena don't slow down every level you play after them
+  the long chain on ace doesn't fly apart and slow the level down
+  transdimensional worms come out of the opposite end of the wormhole from the block
+  people movers pushing you into a wall can't trap you in a crouch, unable to jump
 
 
 
 
 *********************************************************** TODO *****************************************************
 
-do something with lightning bullets
-    maybe redo the graphics for the bullets
-        I like the animation from adhesion - static electricity skin tech
-tech - shotgun lightning mode
-  add to tech shell as well
+very hard physics engine ideas
+    soft bodies
+    fluids
+    concave shapes
 
-tech:   - after _____ convert you momentum into ________
-  into a explosion (that doesn't include you)
-  into a slug (bullet)
-  triggers
-    deflection
-    rewind
-    button, field, tap down x3
+make something stick into walls and let player jump on it
+    what should stick?
+        harpoon, railgun
+    similar to ray field tech?
+    see well dweller game for examples
+        bounce on it
+            make it bend with new joint system?
 
 lore chapter 7
   the narrators don't recognize the player
@@ -108,20 +143,6 @@ lore chapter 7
     new chapter
       -->ask player to enter in console commands to progress
 
-Simplex Noise Vector Flow Field that interacts with the player
-  perlin noise
-  https://chatgpt.com/c/6a39c218-7f44-83e8-9a5d-e2273a68e7cb
-  implementation ideas
-    on/off setting checkbox
-    player effects flow field like wind
-    wind can add velocity to stuff
-      blocks, power ups
-    map elements block wind?
-
-ngon means tasty in vietnamese
-  make a JUNK tech around this?
-
-
 filament
   tech: - filament tip is pulled towards blocks?, power ups?, mobs?
     and does something good when it touches them
@@ -130,10 +151,6 @@ filament
 make a new power up that is
   large and orange or red
   trade health for +dmg
-
-mob attack - crash on top of player when above
-  mob flies towards player, but aims for a space above the player (if there is no map of body elements int the way)
-mob attack - run towards player when in same vertical row
 
 Boltzmann brain
   do something with a low probability to occur.
@@ -150,16 +167,6 @@ tech, field? base game? - doing damage heals 1x (less?) of the last damage taken
   makes sense as a field tech
     ?plasma torch, pilot wave, molecular assembler
     couple scale with coupling
-
-mob: weeping angle - spawns long lasting bullets, like seekers, but called weepers
-  tier 3
-mob: weepers - bullet
-  when you aren't facing it or blocked line of site
-    moves extra fast
-    can harm player on collision
-  player can see
-    invincible
-    frozen/not moving/slow moving?
 
 tech - benefit if you haven't killed any mobs on this level
   what about mobs that die on level spawn from falling blocks?
@@ -387,162 +394,7 @@ list of powerful synergies
   Unified Field Theory+Lots of duplication tech (and wormhole)+Inductive Charging+Energy Conservation+Virtual Particles+Residual Dipolar Coating
 
 
-******************************************************* PERFORMANCE REFERENCE ******************************************************
-
-measured 2026-10-08 on the old computer (about 7 year old Intel Mac desktop), headless Chrome 154.0.8037.99, 1280 x 800 canvas, zoom 1600
-all times below are approximate microseconds (µs); 1 ms = 1,000 µs; a 60 fps frame has a 16,667 µs budget
-
-quiet initial: 23 map pieces, 3 native blocks, no mobs, power ups, bullets, bots, or extra tech
-quiet ruins: 934 map pieces, 38 native blocks, no mobs, power ups, bullets, bots, or extra tech
-"empty" below uses these quiet maps, keeping their native blocks and terrain
-
-whole-frame baselines (total cost, not added cost):
-  empty initial, with background graphics                 ~41 µs
-  empty initial, without decorative background graphics   ~35 µs  (~4 µs saved in paired measurements)
-  initial with 30 research power ups                      ~49 µs
-  empty ruins                                            ~415 µs
-  physics update alone in these baselines                 ~13 µs initial / ~365 µs ruins
-  removing initial's background keeps terrain, blocks, physics, and the exit; removes wires, room fills, and ceiling shades
-
-thing                                         added per frame: initial   added per frame: ruins   code alone: initial / ruins
-30 research power ups                         ~15 µs                     ~25 µs                   ~6 / ~6 µs
-100 research power ups                        ~45 µs                     ~80 µs                   ~17 / ~17 µs
-30 extra loose 30 x 30 blocks                 ~9 µs (noise)              ~20 µs                   ~5 / ~8 µs
-100 extra loose 30 x 30 blocks                ~35 µs                     ~65 µs                   ~13 / ~17 µs
-negative mass selected, field off             noise                      ~20 µs (noisy)           <1 / ~1.5 µs
-negative mass on, drifting, radius 650        ~3 µs (noise)              ~6 µs (noise)            ~2.9 / ~4 µs
-base plasma torch on                          ~4 µs (noise)              ~20 µs                   ~4 / ~15 µs
-one plasma ball in flight, radius 40          ~8 µs (noise)              ~25 µs (noisy)           ~7 / ~20 µs
-standing wave, passive shield                 ~4 µs (noise)              ~6 µs (noise)            ~4 / ~5 µs
-perfect diamagnetism, field button held       noise                      ~4 µs (noise)            ~40 / ~60 µs
-metamaterial cloaking, cloaked vs decloaked   ~6 µs (noise)              noise                    ~5 / ~7 µs
-30 nails in flight                            ~25 µs                     ~30 µs                   <1 / <1 µs
-30 super balls in flight, radius 8            ~30 µs                     ~40 µs (noisy)           <1 / ~1.3 µs
-30 spores, no targets                         ~20 µs                     ~30 µs (noisy)           <1 / ~1.5 µs
-20 drones, no targets or power ups            ~20 µs                     ~30 µs (noisy)           ~1.3 / ~1.3 µs
-30 unattached foam blobs, radius 10           ~170 µs                    ~490 µs                  ~125 / ~420 µs
-10 nail bots, idle with no targets            ~8 µs (noise)              ~10 µs (noisy)           <1 / ~1.4 µs
-20 starter mobs, radius 16, active AI         ~45 µs                     ~65 µs                   ~15 / ~20 µs
-final boss, full health, before damage        ~6 µs (noise)              ~9 µs (noise)            <1 / ~1.2 µs
-final boss, damaged, first active attack      ~580 µs                    ~760 µs                  ~505 / ~610 µs
-line-of-sight setting on (before sight grid)  ~240 µs                    ~5,150 µs                ~220 / ~4,950 µs
-16 base shotgun pellets, one airborne volley  ~30 µs                     ~30 µs                   ~17 / ~20 µs
-10 longitudinal wave arcs, radius 200-300     ~140 µs                    ~375 µs                  ~125 / ~360 µs
-10 base missiles in flight, no targets        ~15 µs                     ~20 µs (noisy)           ~3 / ~3 µs
-10 base grenades in flight, before explosion  ~15 µs                     ~15 µs (noisy)           <1 / <1 µs
-10 unguided harpoons in flight, no rope       ~10 µs                     ~30 µs                   <1 / <1 µs
-20 unarmed mines still in flight              ~30 µs                     ~240 µs                  ~3 / ~220 µs
-20 armed mines, no targets                    ~20 µs                     ~15 µs                   <1 / <1 µs
-30 ice IX projectiles, no targets             ~30 µs                     ~35 µs (noisy)           ~2.8 / ~4 µs
-30 worms, no targets                          ~45 µs                     ~60 µs                   ~13 / ~15 µs
-30 fleas, no targets                          ~30 µs                     ~295 µs                  ~4 / ~275 µs
-10 extra loose 30 x 30 blocks                 ~6 µs (noise)              ~8 µs (noise)            ~3 / ~6 µs
-300 extra loose 30 x 30 blocks                ~220 µs                    ~255 µs                  ~35 / ~35 µs
-600 extra loose 30 x 30 blocks                ~465 µs                    ~500 µs                  ~60 / ~65 µs
-one visible 100 x 250 mirror vs none          ~8 µs (noise)              ~7 µs (noise)            ~16 / ~20 µs
-one visible 1000 x 1000 mirror vs none        ~10 µs                     ~10 µs (noise)           ~15 / ~20 µs
-10 visible 100 x 250 mirrors vs none          ~120 µs (noisy)            ~255 µs (noisy)          ~110 / ~135 µs
-10 offscreen 100 x 250 mirrors vs none        noise                      ~5 µs (noise)            ~3 / ~3 µs
-visible idle exit vs exit function disabled   ~20 µs (noisy)             ~9 µs (noise)            ~19 / ~25 µs
-visible half-charged exit vs disabled         ~15 µs (noisy)             ~10 µs                   ~19 / ~25 µs
-offscreen idle exit vs function disabled      ~7 µs (noise)              ~15 µs (noisy)           ~2.6 / ~2.8 µs
-visible idle exit reflection on vs off        ~7 µs (noise)              ~5 µs (noise)            ~19 / ~25 µs
-
-new computer: MacBook, Apple M6, 24 GB, measured 2026-12-26, headless Chrome 159.0.8154.113, same canvas and zoom
-the first two rows are totals, the rest are added per frame; old numbers are copied from above
-
-thing                                         initial: old   initial: M6    ruins: old        ruins: M6
-empty map, whole frame                        ~41 µs         ~11 µs         ~415 µs           ~84 µs
-empty map, physics update alone               ~13 µs         ~4 µs          ~365 µs           ~67 µs
-30 research power ups                         ~15 µs         ~5 µs          ~25 µs            ~6 µs
-100 research power ups                        ~45 µs         ~15 µs         ~80 µs            ~21 µs
-100 extra loose 30 x 30 blocks                ~35 µs         ~12 µs         ~65 µs            ~16 µs
-300 extra loose 30 x 30 blocks                ~220 µs        ~40 µs         ~255 µs           ~52 µs
-600 extra loose 30 x 30 blocks                ~465 µs        ~88 µs         ~500 µs           ~110 µs
-30 nails in flight                            ~25 µs         ~4 µs          ~30 µs            ~5 µs
-20 drones, no targets or power ups            ~20 µs         ~4 µs          ~30 µs (noisy)    ~5 µs
-10 base missiles in flight, no targets        ~15 µs         ~2.5 µs        ~20 µs (noisy)    ~2.5 µs
-30 unattached foam blobs, radius 10           ~170 µs        ~45 µs         ~490 µs           ~142 µs
-30 fleas, no targets                          ~30 µs         ~7 µs          ~295 µs           ~150 µs
-20 starter mobs, radius 16, active AI         ~45 µs         ~15 µs         ~65 µs            ~17 µs
-line-of-sight setting on                      ~240 µs        ~52 µs         ~5,150 µs         ~425 µs
-
-  M6 numbers use the 2026-12-26 code; the same M6 running the 2026-10-08 code matched within ~10% except on ruins:
-    empty ruins ~72 µs, foam ~118 µs, fleas ~110 µs, line of sight ~1,420 µs (before the sight grid)
-  with the same 2026-10-08 code the M6 is roughly 3x to 6x faster than the old computer in most rows
-  measured with tools/performance.js (npm run performance), rewritten because the old one wasn't saved, so object positions differ; trust the rough scale, not small differences
-  medians of 12 paired rounds of 256 frames, run twice; the CPU was kept busy so it stayed at full clock speed
-  with one frame per screen refresh the M6 slows its clock to save power, and an empty initial frame varied from ~130 to ~360 µs between runs, not ~11 µs (--paced)
-  rows from the table above that are missing here, code alone, and the menu costs were not measured on the M6
-
-how to read these numbers:
-  added per frame is the paired difference in the complete production normalLoop(), including live physics and draw calls
-  added cost uses each case's paired idle frame, not subtraction of the baseline totals listed above
-  entity additions compare against the same quiet map; negative mass off and standing wave compare against the base field emitter
-  negative mass on, torch, diamagnetism, and plasma ball compare against that same field with its active effect off
-  code alone times powerUps.do(), block drawing, m.hold(), b.bulletDo(), mobs.loop(), or map drawing, as appropriate
-  those code-alone values are the entire named function, including any idle/native work; they are not added costs
-  projectile/bot code alone excludes projectile drawing and physics; mob code includes graphics drawn inside its AI function
-  therefore code alone can be much smaller than added cost, or exceed it when the baseline already does similar work
-  bots/drones/spores have no combat targets; these rows do not estimate their cost while attacking a crowd
-  final boss is spawned into each quiet map at its normal radius 300, at 98.9% health for the damaged row
-  damaged boss has cleared its opening add-wave and uses motionLaser as its first attack; its fractal health graphic is active
-  boss modes are normally randomized; later phases, other attacks, and spawned mobs have different costs
-
-measurement details and limits:
-  rounded medians of six paired round averages; each round times 256 frames per state after warm-up, alternating state order
-  code alone uses a separate instrumented pass of 128 frames per state per round; timers are outside scene resets
-  geometry, energy, projectile counts, and foam size are restored before each frame so cases do not expire or drift
-  rendering runs in short bursts with browser yields between them; normal gameplay files and the testing loadout are unchanged
-  "noise" means the cost is too small to distinguish reliably from normal timing fluctuations; it does not mean zero cost
-  "noisy" means the reported estimate varied substantially between runs; use it for rough scale, not precise comparisons
-  these are CPU execution/Canvas submission timings, not complete GPU/presentation times or measured fps
-  asynchronous graphics work can add costs that these timings miss, particularly fields using compositing
-  this harness differs from the earlier three-row chart; compare rows within this block, not absolute numbers across the two
-  before the sight grid, line of sight on ruins used about 31% of a 60 fps frame budget in added CPU time
-  the damaged boss used about 4.6% of the frame budget and foam used about 3%
-  costs depend on hardware, camera position, collisions, targets, and tech combinations; rows are reference cases and do not simply add together
-
-additional projectile, block, mirror, and exit setup notes:
-  the new projectile rows complete coverage of the remaining base gun projectiles; laser was already measured in the earlier three-row chart
-  projectile rows time existing projectiles, not the cost of spawning a shot, explosions, impact effects, or a gun's sustained firing rate
-  shotgun pellets and ice IX geometry are restored before each timed frame so shrinking does not change the case
-  wave count/radius are restored; the 10 arcs represent overlapping waves already in progress, not 10 waves fired every frame
-  unarmed mines repeatedly scan terrain for landing; armed mines already finished their arming delay and have no targets
-  blocks are spread over clear, non-overlapping grid positions; native blocks remain in the scene
-  these block rows measure mostly free bodies, not the more expensive case of a tightly packed pile or chain of constraints
-  mirror dimensions are world units; at this camera scale 100 x 250 is about 50 x 125 canvas pixels, 1000 x 1000 about 500 x 500
-  mirror off is removal of the effect; offscreen mirrors remain registered and perform their normal culling check
-  mirror code alone includes the ephemera dispatcher; wave code alone includes its drawing and collision queries
-  10 visible mirrors on ruins varied from ~145 to ~430 µs added across the six round averages; the table gives the median
-  exit on vs disabled includes both exit checks and graphics; the reflection-only row keeps checks, ripple, tint, and outline on both sides
-  half-charged exit is held at about 50% charge so it never changes levels; exit positions are placed relative to the same fixed camera
-  exit code alone includes its early request and final draw calls; an offscreen exit still updates and traces its outline
-  normal styles were loaded and representative projectile, mirror, exit, and menu screenshots checked for this expanded reference
-  earlier gameplay rows were refreshed using the same corrected stylesheet setup; normal gameplay source files were not edited
-
-menu costs (different units and meaning from the gameplay table):
-  gameplay is paused for these menus, so there is no recurring game-frame cost while they remain open
-  opening costs are warm repeated opens, not the first page load; the layout column forces the browser to resolve styles/layout after opening
-  opening timings are elapsed function time, including any awaited work; they exclude later paint/GPU presentation and are not isolated CPU samples
-
-menu                                     opening function alone   opening plus style/layout   idle added main-thread CPU
-base experiment menu, full open/reset    ~27,350 µs                ~64,300 µs                  ~414 ms/s
-base pause menu, no guns or extra tech   ~900 µs                   ~1,750 µs                   ~2.2 ms/s (noise)
-tech choose menu, 3 options              ~950 µs                   ~1,900 µs                   ~0.4 ms/s (noise)
-tech choose menu, 6 options              ~1,050 µs                 ~2,400 µs                   ~16 ms/s (choice-dependent)
-
-  idle added CPU is the visible menu's Chrome main-thread task time minus the same page with menu panels hidden
-  sampled three 1.2-second windows per state after settling; ms/s means milliseconds of CPU time per second, not milliseconds per game frame
-  experiment open includes resetting the build/run plus generating the full grid; pause and tech rows generate their respective menus
-  experiment grid had about 6,500 elements; base pause had about 150; choosing different tech changes text, layout, and animations
-  animated descriptions can keep the browser busy even with the game loop stopped; choice-menu idle values are examples, not fixed costs
-  3-option idle samples were ~0.35-2.1 ms/s; 6-option samples ~13-20 ms/s; base pause ~0.8-3.2 ms/s
-  experiment menu's ~414 ms/s extra main-thread work is about 41% of one CPU core; it is not 41% of the whole computer
-  separate paired check: the visible experiment menu used ~420 ms/s total main-thread time normally, ~17 ms/s with CSS animations disabled
-  that animation check kept the game cycle unchanged in every window; the ~17 ms/s includes the browser's background overhead
-  disabling animations was a temporary measurement-only browser override; no menu styles or game behavior were changed
-  menu measurements omit complete GPU/compositor costs, scrolling, typing, tooltips, and cold asset/font loading
+performance benchmarks in n-gon-experimental/docs/performance-benchmarks.md
 
 ******************************************************** LORE ********************************************************
 
@@ -639,7 +491,7 @@ possible names for tech
   birefringence - light, laser: light ray to split into two distinct rays traveling at different speeds
   kinetic bombardment - maybe blocks?
   Hermitian matrix
-
+  ngon means tasty in vietnamese
 
 ************************************  level ideas ********************************************************
 
@@ -714,3 +566,17 @@ Swallowed. A boss made of a hinged cage of plates eats you, and the fight happen
 Mirror. The boss is your reflection across a line, so your movement drives it. When you fire, it fires the mirrored shot. You can't simply shoot it; you have to steer it into hazards or bank shots off walls. History boss is a time-delayed copy of you; this one is an instant mirror image you control, which makes it a puzzle.
 
 Katamari. A rolling boss welds blocks, power ups and dead mobs onto its surface with rigid offset constraints. As it grows it gets lumpier and rolls unevenly. Shooting off the junk changes how it moves, and the pieces that fly off become hazards.
+
+mob attack - crash on top of player when above
+  mob flies towards player, but aims for a space above the player (if there is no map of body elements int the way)
+mob attack - run towards player when in same vertical row
+
+mob: weeping angle - spawns long lasting bullets, like seekers, but called weepers
+  tier 3
+mob: weepers - bullet
+  when you aren't facing it or blocked line of site
+    moves extra fast
+    can harm player on collision
+  player can see
+    invincible
+    frozen/not moving/slow moving?

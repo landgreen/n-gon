@@ -54,6 +54,10 @@ const titlePage = {
             composite = []
             simulation.ephemera = []
             level.surfacePortals.length = 0
+            level.belts.length = 0
+            level.pushes.clear()
+            level.overMap.clear()
+            if (typeof windField !== "undefined") windField.clear()
             lastTouchedBlock = null
             //set up the player the way simulation.startGame() does, so tech from the last run doesn't carry over
             m.spawn() //before the map, engine.js only finds the ground when the jump sensor is first in a collision pair
@@ -76,7 +80,11 @@ const titlePage = {
             m.onGround = false
             m.crouch = false
             m.yOff = m.yOffGoal = m.yOffWhen.jump
-            m.hardLandCD = 0
+            m.hardLandCD = m.landingUntil = m.softLandingCycle = 0
+            if (typeof playerSweep !== "undefined") {
+                playerSweep.body = null
+                playerSweep.impact = 0
+            }
             powerUps.boost.endCycle = 0
             titlePage.buildRoom()
             titlePage.placePlayer()
@@ -115,7 +123,11 @@ const titlePage = {
         titlePage.frameRequest = null
         m.drop()
         if (m.crouch) m.undoCrouch()
-        m.hardLandCD = 0
+        m.hardLandCD = m.landingUntil = m.softLandingCycle = 0
+        if (typeof playerSweep !== "undefined") {
+            playerSweep.body = null
+            playerSweep.impact = 0
+        }
         Composite.clear(engine.world, false)
         Engine.clear(engine)
         map = []

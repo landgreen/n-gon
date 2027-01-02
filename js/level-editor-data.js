@@ -433,6 +433,7 @@ Object.assign(levelData, {
                 background: document.body.style.backgroundColor || "#ddd",
                 mapColor: color.map,
                 blockColor: color.block,
+                ropeColor: color.rope,
                 author: levelData.authorOf(source),
                 elements: levelData.fromSource(source),
             })

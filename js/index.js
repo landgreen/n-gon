@@ -108,6 +108,7 @@ let color = { //light
     // background: "#ddd", // used instead:  document.body.style.backgroundColor
     block: "rgba(140,140,140,0.85)",
     blockS: "#222",
+    rope: "#554637",
     map: "#444",
     bullet: "#000"
 }
@@ -543,7 +544,7 @@ const build = {
         <div class="pause-details settings-code-drawer">
             <div class="le-code"><span class="color-symbol">{</span>
                 ${build.settingToggleHTML("show-num", "isDamageNumbers", "show in game combat text", localSettings.showDmgNumbers, "settings.isDamageNumbers = !settings.isDamageNumbers")}
-                ${build.settingToggleHTML("hide-hud", "isPerformanceMode", "hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks", localSettings.isHideHUD, "settings.isPerformanceMode = !settings.isPerformanceMode")}
+                ${build.settingToggleHTML("hide-hud", "isPerformanceMode", "hide: tech, damage taken bar, in game console, final boss health bar, tech: filament, tech: pair production, duplication animation, eigen animation, lower max body caps, fewer grappling hook rope wraps, no stroke on blocks, arrows instead of dust on levels with wind", localSettings.isHideHUD, "settings.isPerformanceMode = !settings.isPerformanceMode")}
                 ${build.settingToggleHTML("line-of-sight", "isLineOfSight", "walls block your view on every level, like on subway", localSettings.isLineOfSight, "settings.isLineOfSight = !settings.isLineOfSight")}
                 ${saveGame.exportHTML()}
                 ${build.settingToggleHTML("rounded-corners", "isRoundedCorners", "use rounded corners on menus, buttons, and power ups", localSettings.isRoundedCorners, "settings.isRoundedCorners = !settings.isRoundedCorners")}
@@ -705,6 +706,7 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         el.classList.add("is-columns")
     },
     //splits cards, in order, into the fewest columns that fit on screen, or maxColumns if they can't, with heights as even as possible
+    //if the heights can't be even the longer columns are on the right
     //bottoms has the top of the first card, then the bottom of each card. returns how many cards come before the end of each column
     balanceColumns(bottoms, maxColumns, screenHeight) {
         const len = bottoms.length - 1
@@ -720,6 +722,8 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
         if (columns < 2) return [len]
 
         //the smallest sum of squared heights is the most even split, solved from the last column back to the first
+        //each column aims to be a bit longer than the one on its left, adding up to less than a card so even columns stay even
+        const lean = 0.9 * (bottoms[len] - bottoms[0]) / len / (columns - 1)
         let costs = Array(len + 1).fill(Infinity) //cost of the cards from each index on
         costs[len] = 0
         const splits = []
@@ -730,8 +734,8 @@ ${b.guns[b.inventory[i]].descriptionFunction()}</div> </div>`
                 for (let end = start + 1; end <= len; end++) {
                     const height = bottoms[end] - bottoms[start]
                     if (isFit && height > screenHeight && end > start + 1) break
-                    const cost = height * height + costs[end]
-                    if (cost < Infinity && cost <= next[start] + 0.01) { //ties go to the longer column on the left
+                    const cost = height * height + 2 * lean * c * height + costs[end] //c counts from the right
+                    if (cost < Infinity && cost < next[start] - 0.01) { //ties go to the longer column on the right
                         next[start] = cost
                         split[start] = end
                     }

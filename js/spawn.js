@@ -30,9 +30,9 @@ const spawn = {
     bossTier: [
         [],//T0
         ["snakeBoss", "dragonFlyBoss", "slashBoss", "revolutionBoss", "streamBoss", "launcherBoss", "grenadierBoss", "shooterBoss", "orbitalBoss", "spiderBoss", "shieldingBoss", "hydraBoss", "centipedeBoss", "roundwormBoss", "tubeWormBoss", "jellyBoss", "stentorBoss", "penroseBoss", "stingrayBoss", "mirrorBoss"],//T1
-        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2", "hopperBoss", "AStarBoss"],//T2
+        ["powerUpBossBaby", "sneakBoss", "blockBoss", "laserTargetingBoss", "blinkBoss", "pulsarBoss", "spawnerBossCulture", "growBossCulture", "spiderBoss2", "tendrilBoss", "hydraBoss2", "roundwormBoss2", "caterpillarBoss", "mayflyBoss", "jellyBoss2", "floodFillBoss", "penroseBoss2", "zoomerBoss2", "mirrorBoss2", "hopperBoss", "AStarBoss"],//T2
         ["powerUpBoss", "laserLayerBoss", "historyBoss", "beetleBoss", "snakeSpitBoss", "mantisBoss", "laserBombingBoss", "cellBossCulture", "bomberBoss", "timeSkipBoss", "conductorBoss", "metronomeBoss", "spiderBoss3", "tendrilBoss3", "larvaBoss", "stentorBoss3", "stingrayBoss3", "AStarBoss3"],//T3
-        ["stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "spiderBoss4", "roundwormBoss4", "jellyBoss4", "penroseBoss4", "zoomerBoss4"] //T4
+        ["stagBeetleBoss", "kingSnakeBoss", "iceBlockBoss", "fabricatorBoss", "pentaLaserBoss", "defendingBoss", "quasarBoss", "eclipseBoss", "spiderBoss4", "roundwormBoss4", "jellyBoss4", "penroseBoss4", "zoomerBoss4"] //T4
         //finalBoss is T5
     ],
     // tier-n bosses: suckerBoss, laserBoss, tetherBoss, bounceBoss, sprayBoss, mineBoss, hopMotherBoss, trainBoss, trainBoss2    //these need a particular level to work so they scale with level.levelsCleared
@@ -179,6 +179,24 @@ const spawn = {
             cons.push(who.constraint) //in cons so clearing the map removes it with the boss
             Composite.add(engine.world, who.constraint);
         })
+    },
+    rope(who, to, options = {}) { //ties a mob to a point like { x, y }, or to another mob or block. It bends around the map, draws itself, and lets go when either one dies
+        //options are level.rope()'s, like slack, length, breakForce, and reel. Set isOn to false on what this returns to stop its winch, snap() cuts it
+        const isBody = !!to.position
+        const rope = level.rope(who, who.position, isBody ? to.position : to, isBody ? { bodyA: to, ...options } : options)
+        rope.isOn = true
+        simulation.ephemera.push({
+            name: "mob rope", //simulation.clearMap() removes these
+            do() {
+                if (rope.isBroken || !who.alive || to.alive === false) {
+                    if (!rope.isBroken) rope.snap()
+                    return simulation.removeEphemera(this) //blocks don't have alive
+                }
+                if (!m.isTimeDilated) rope.do(rope.isOn)
+                rope.draw()
+            },
+        })
+        return rope
     },
     removeBlock(i) { //remove body[i], dropping it first if the player is holding it
         if (body[i] === m.holdingTarget) m.drop()
@@ -418,8 +436,7 @@ const spawn = {
     //mob templates *********************************************************************************************
     //***********************************************************************************************************
     darkMatter(x = m.pos.x, y = m.pos.y) { //immortal mob that follows player         //if you have the tech it spawns at start of every level at the player
-        mobs.spawn(x, y, 3, 0.1, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, 0.1, "transparent");
         me.stroke = "transparent"
         me.isShielded = true; //makes it immune to damage
         me.leaveBody = false;
@@ -430,6 +447,7 @@ const spawn = {
         me.collisionFilter.mask = 0; //cat.player //| cat.body
         me.chaseSpeed = 3.3
         me.isDarkMatter = true;
+        me.surfaceGrip = 0 //belts don't move it
         me.frictionAir = 0.006
         me.onDeath = function () {
             tech.isHarmDarkMatter = false;
@@ -527,8 +545,7 @@ const spawn = {
         }
     },
     WIMP(x = level.exit.x + tech.wimpCount * 200 * (Math.random() - 0.5), y = level.exit.y + tech.wimpCount * 200 * (Math.random() - 0.5)) { //immortal mob that follows player //if you have the tech it spawns at start of every level at the exit
-        mobs.spawn(x, y, 3, 0.1, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, 0.1, "transparent");
         me.stroke = "transparent"
         me.isShielded = true; //makes it immune to damage
         me.leaveBody = false;
@@ -588,8 +605,7 @@ const spawn = {
         };
     },
     finalBoss(x, y, radius = 300) {
-        mobs.spawn(x, y, 6, radius, "rgb(150,150,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgb(150,150,255)");
         me.stroke = "transparent"
         spawn.fixInPlace(me, 1, 1, 60) //after a delay in case the level gets flipped left right
         me.tier = 5
@@ -1211,9 +1227,8 @@ const spawn = {
             }
         }
         me.boulder = function (x, y) {
-            mobs.spawn(x, y, 6, Math.floor(50 + 50 * Math.random()), this.fill);
+            let me = mobs.spawn(x, y, 6, Math.floor(50 + 50 * Math.random()), this.fill);
             let boss = this
-            let me = mob[mob.length - 1];
             me.stroke = "transparent";
             me.onHit = function () {
                 this.timeLeft = 0
@@ -1284,8 +1299,7 @@ const spawn = {
         }
         me.orbitalNoVelocity = function (who, radius, phase, speed) { //orbitals that don't include their host velocity  //specifically for finalBoss
             let boss = this
-            mobs.spawn(who.position.x, who.position.y, 6, 20, "rgb(255,0,150)");
-            let me = mob[mob.length - 1];
+            let me = mobs.spawn(who.position.x, who.position.y, 6, 20, "rgb(255,0,150)");
             me.stroke = "transparent";
             Matter.Body.setDensity(me, 0.001); //normal is 0.001
             me.leaveBody = false;
@@ -1493,8 +1507,7 @@ const spawn = {
         }
     },
     zombie(x, y, radius = 20, sides = 4, color = "#000") { //mob that attacks other mobs
-        mobs.spawn(x, y, sides, radius, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, color);
         me.damageReduction = 0 //take NO damage, but also slowly lose health
         Matter.Body.setDensity(me, 0.0001) // normal density is 0.001
         me.isZombie = true
@@ -1632,8 +1645,7 @@ const spawn = {
         }
     },
     starter(x, y, radius = Math.floor(15 + 20 * Math.random())) { //easy mob for on level 1
-        mobs.spawn(x, y, 8, radius, "#9ccdc6");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 8, radius, "#9ccdc6");
         me.tier = 0
         // console.log(`mass=${me.mass}, radius = ${radius}`)
         me.accelMag = 0.0002 * spawn.fasterMobs(1.2)
@@ -1651,8 +1663,7 @@ const spawn = {
         };
     },
     hallucinationMob(x = 0, y = 0, radius = Math.floor(11 + 60 * Math.random() * Math.random())) { //easy mob for on level 1
-        mobs.spawn(x, y, 3 + Math.floor(5 * Math.random()), radius, "#fff");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3 + Math.floor(5 * Math.random()), radius, "#fff");
         me.tier = 0
         // console.log(`mass=${me.mass}, radius = ${radius}`)
         me.accelMag = 0.0001 + 0.0004 * Math.random()
@@ -1724,8 +1735,7 @@ const spawn = {
         }
     },
     blockGroupMob(x, y, radius = 25 + Math.floor(Math.random() * 20)) {
-        mobs.spawn(x, y, 4, radius, "#999");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "#999");
         me.g = 0.00015; //required if using this.gravity
         me.accelMag = 0.0008 * simulation.accelScale;
         me.groupingRangeMax = 250000 + Math.random() * 100000;
@@ -1874,8 +1884,7 @@ const spawn = {
         }
     },
     blockBoss(x, y, radius = 60) {
-        mobs.spawn(x, y, 4, radius, "#999"); //#54291d
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, 4, radius, "#999"); //#54291d
         me.tier = 2
         me.memory = 240
         me.isBoss = true;
@@ -1893,8 +1902,7 @@ const spawn = {
         }
     },
     iceBlockBoss(x, y, radius = 60) {
-        mobs.spawn(x, y, 4, radius, "#999"); //#54291d
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, 4, radius, "#999"); //#54291d
         me.tier = 4
         me.memory = 420
         me.isBoss = true;
@@ -1937,17 +1945,16 @@ const spawn = {
         }
     },
     blockMob(x, y, host, growCycles = 60, isIce = false) {
+        let me
         if (host === null) {
-            mobs.spawn(x, y, 4, 1.25 + 3.5 * Math.random(), "#999");
+            me = mobs.spawn(x, y, 4, 1.25 + 3.5 * Math.random(), "#999");
         } else {
             const sideLength = (Vector.magnitude(Vector.sub(host.vertices[0], host.vertices[1])) + Vector.magnitude(Vector.sub(host.vertices[1], host.vertices[2]))) / 2 //average of first 2 sides
-            mobs.spawn(x, y, 4, Math.min(70, sideLength), "#999");
+            me = mobs.spawn(x, y, 4, Math.min(70, sideLength), "#999");
             if (host.bounds.max.x - host.bounds.min.x < 150 && host.bounds.max.y - host.bounds.min.y < 150) {
-                Matter.Body.setVertices(mob[mob.length - 1], host.vertices) //if not too big match vertices of host exactly
-                // mob[mob.length - 1].radius =
+                Matter.Body.setVertices(me, host.vertices) //if not too big match vertices of host exactly
             }
         }
-        const me = mob[mob.length - 1];
         me.damageReduction = 0.5; //only until done growing
         me.isNecroMob = true
         me.g = 0.00012; //required if using this.gravity
@@ -1986,8 +1993,7 @@ const spawn = {
         }
     },
     cellBoss(x, y, radius = 20, cellID) {
-        mobs.spawn(x + Math.random(), y + Math.random(), 20, radius * (1 + 1.2 * Math.random()), "rgba(0,80,125,0.3)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x + Math.random(), y + Math.random(), 20, radius * (1 + 1.2 * Math.random()), "rgba(0,80,125,0.3)");
         me.tier = 3
         me.stroke = "transparent"
         me.isBoss = true;
@@ -2066,8 +2072,7 @@ const spawn = {
         for (let i = 0; i < num; i++) spawn.spawnerBoss(x, y, radius, spawnID)
     },
     spawnerBoss(x, y, radius, spawnID) {
-        mobs.spawn(x + Math.random(), y + Math.random(), 4, radius, "rgba(255,0,70,1)") //);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x + Math.random(), y + Math.random(), 4, radius, "rgba(255,0,70,1)") //);
         me.tier = 2
         me.isBoss = true;
 
@@ -2399,8 +2404,7 @@ const spawn = {
     roundwormBoss(x, y) {
         const radius = 14
         const color = "#5bc"
-        mobs.spawn(x, y, 7, radius + 6, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius + 6, color);
         me.tier = 1
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -2427,10 +2431,300 @@ const spawn = {
             }
         };
     },
+    roundwormBoss2(x, y) { //flies circles around the player like a lasso, bites its own tail to close the loop, then tightens it
+        //only one end can be hurt, the tail while the loop is open, and the head while it's closed
+        const radius = 13
+        const color = "#e90"
+        const linkLength = 36
+        const softID = Math.random()
+        const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value))
+        const steer = (who, velocity, gain) => { //accelerate towards a velocity
+            const a = gain * who.mass / simulation.delta ** 2
+            who.force.x += (velocity.x - who.velocity.x) * a
+            who.force.y += (velocity.y - who.velocity.y) * a
+        }
+        const turn = (who, direction) => {
+            const diff = Math.atan2(direction.y, direction.x) - who.angle
+            Matter.Body.setAngularVelocity(who, 0.2 * Math.atan2(Math.sin(diff), Math.cos(diff)))
+        }
+        const spawnEnd = () => {
+            const who = mobs.spawn(x, y, 7, radius + 6, color);
+            who.tier = 2
+            who.isBoss = true;
+            who.softID = softID //hitting any segment wakes up both ends
+            who.vertices = Matter.Vertices.rotate(who.vertices, Math.PI, who.position); //make the pointy side of triangle the front
+            Matter.Body.setDensity(who, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
+            who.frictionStatic = 0;
+            who.friction = 0;
+            who.frictionAir = 0.02;
+            return who
+        }
+        const me = spawnEnd()
+        const tail = spawnEnd()
+        me.memory = 600 //long enough to burrow to a player that got away
+        tail.isDropPowerUp = false
+        tail.leaveBody = false
+        tail.collisionFilter.mask = cat.player | cat.bullet | cat.body
+
+        //the body
+        me.segments = [] //from the head to the tail, without either end
+        me.links = []
+        const link = (bodyA, bodyB) => {
+            const constraint = Constraint.create({ bodyA, bodyB, stiffness: 0.9, damping: 0.05, length: linkLength });
+            consBB.push(constraint)
+            Composite.add(engine.world, constraint);
+            return constraint
+        }
+        const addSegment = where => { //between the last segment and the tail
+            spawn.softBody(where.x, where.y, radius, softID)
+            const who = mob[mob.length - 1]
+            who.tier = 2
+            who.madeBy = "roundwormBoss2"
+            who.isInvulnerable = true
+            who.damageReduction = 0
+            who.isBadTarget = true
+            who.damageScale = () => 0.5 * me.damageScale() //the player gets wrapped up, so many segments can touch them
+            who.frictionAir = 0.02
+            who.collisionFilter.mask = cat.player | cat.bullet | cat.body
+            who.onDeath = () => { }
+            me.segments.push(who)
+            me.links[me.links.length - 1].bodyB = who
+            me.links.push(link(who, tail))
+        }
+        const loopRadius = () => linkLength * (me.segments.length + 2) / (2 * Math.PI) //when the head is holding the tail
+        me.links.push(link(me, tail))
+        const startCount = 24
+        const startRadius = linkLength * (startCount + 2) / (2 * Math.PI)
+        const startPosition = i => { //curled up above the head
+            const angle = Math.PI / 2 + 2 * Math.PI * i / (startCount + 2)
+            return { x: x + startRadius * Math.cos(angle), y: y - startRadius + startRadius * Math.sin(angle) }
+        }
+        for (let i = 1; i <= startCount; i++) addSegment(startPosition(i))
+        Matter.Body.setPosition(tail, startPosition(startCount + 1))
+
+        //both ends share health
+        me.damageReduction = 0.07 //normal is 1,  most bosses have 0.25
+        tail.damageReduction = 0
+        me.startingDamageReduction = me.damageReduction
+        me.nextHealthThreshold = Math.floor(Math.max(0, me.health - 1e-6) * 4) / 4
+        me.sharedHealth = me.health
+        me.shareHealth = function () { //add up what happened to each end since last time
+            const headDelta = this.health - this.sharedHealth
+            const tailDelta = tail.health - this.sharedHealth
+            const delta = headDelta > 0 && tailDelta > 0 ? Math.max(headDelta, tailDelta) : headDelta + tailDelta //don't double-heal when a constraint heals both ends
+            this.sharedHealth = this.health = tail.health = Math.min(1, this.sharedHealth + delta)
+        }
+        me.expose = function (end) { //the end that can be hurt has color, armor is white like the body
+            for (const who of [this, tail]) {
+                if (!who.isInvulnerable && who.damageReduction > 0) this.startingDamageReduction = who.damageReduction //keep regression or other multipliers across phase swaps
+            }
+            for (const who of [this, tail]) {
+                who.isInvulnerable = who !== end
+                who.damageReduction = who === end ? this.startingDamageReduction : 0
+                who.isBadTarget = who !== end
+                who.fill = who === end ? color : "#fff"
+            }
+        }
+        me.onDamage = function () {
+            this.shareHealth()
+            if (this.health < this.nextHealthThreshold && this.alive) {
+                this.health = tail.health = this.sharedHealth = this.nextHealthThreshold - 0.01
+                this.nextHealthThreshold = Math.floor(this.health * 4) / 4
+                this.release()
+                this.expose(null)
+                this.mode = this.growLonger
+            }
+        }
+        tail.onDamage = function () {
+            me.onDamage()
+            if (me.health < 0.01 && me.alive) me.death()
+        }
+        me.onDeath = function () {
+            this.isUnraveled = true
+            for (const who of this.segments) if (who.alive) who.death()
+            if (tail.alive) tail.death()
+            powerUps.spawnBossPowerUp(this.position.x, this.position.y)
+        }
+        tail.onDeath = function () { if (!me.isUnraveled) me.death() }
+
+        //movement
+        me.speedScale = spawn.fasterBoss(1.2) //faster mobs
+        me.speedGoal = () => me.speedScale * 2 * Math.PI * loopRadius() / 75 //a longer worm is faster, so its loops always take the same time to close
+        me.count = 0
+        me.grip = 1 //1 is a loose loop, smaller is tighter
+        me.spin = 1
+        me.center = { x, y }
+        me.onLevelFlip = function (axis, offset) {
+            this.center[axis] = -this.center[axis] + offset
+            this.spin *= -1
+            if (this.sway) this.sway *= -1
+            if (typeof this.holdAngle === "number") this.holdAngle = axis === "x" ? Math.PI - this.holdAngle : -this.holdAngle
+        }
+        me.bite = null //constraint from the head to the tail
+        me.follow = function () { //each segment crawls towards the one in front of it
+            const speed = this.speedGoal()
+            let front = this
+            for (const who of [...this.segments, tail]) {
+                const sub = Vector.sub(front.position, who.position)
+                const length = Vector.magnitude(sub)
+                if (length > 0) steer(who, Vector.mult(sub, Math.min(speed, this.speed + 1) / length), 0.1)
+                front = who
+            }
+        }
+        me.moveCenter = function (limit) { //slower than the player, so they can outrun it
+            const sub = Vector.sub(this.playerTarget(), this.center)
+            const distance = Vector.magnitude(sub)
+            this.center = Vector.add(this.center, Vector.mult(sub, Math.min(1, limit / (distance || 1))))
+        }
+        me.setLinks = function () {
+            for (const who of this.links) who.length = linkLength * this.grip
+            if (this.bite) this.bite.length = linkLength * this.grip
+        }
+        me.release = function () { //open the loop
+            if (this.bite) {
+                Composite.remove(engine.world, this.bite)
+                const index = consBB.indexOf(this.bite)
+                if (index !== -1) consBB.splice(index, 1)
+                this.bite = null
+            }
+            this.count = 0
+            this.expose(tail)
+            this.mode = this.circle
+        }
+        me.hover = function () { //sway back and forth over the player
+            if (this.grip < 1) {
+                this.grip = Math.min(1, this.grip + 0.02)
+                this.setLinks()
+            }
+            const target = this.seePlayer.position
+            const up = Vector.rotate(m.toWorld(0, -1), 1.1 * Math.sin(this.count * 0.025))
+            const goal = this.isClearShot ? Vector.add(target, Vector.mult(up, 2.4 * loopRadius())) : target
+            steer(this, Vector.mult(Vector.normalise(Vector.sub(goal, this.position)), this.speedGoal()), 0.12)
+            turn(this, this.velocity)
+            this.follow()
+        }
+        me.circle = function () { //wait for a chance to throw, with the tail exposed
+            if (!this.seePlayer.recall) {
+                this.count = 0
+                return
+            }
+            this.count++
+            if (!(this.count % 10)) { //the ray also hits the wall the head is inside of
+                this.isClearShot = !Matter.Query.rayAny(map, this.position, this.playerTarget())
+                if (this.isClearShot) this.collisionFilter.mask |= cat.map
+                else if (this.count > 60) this.collisionFilter.mask &= ~cat.map //burrow to the player
+            }
+            this.hover()
+            if (this.count > 180 && this.isClearShot && this.distanceToPlayer() < 800) {
+                this.count = 0
+                this.wrapped = 0
+                this.center = { x: this.playerTarget().x, y: this.playerTarget().y }
+                this.spin = Vector.cross(Vector.sub(this.position, this.center), this.velocity) > 0 ? 1 : -1
+                this.collisionFilter.mask &= ~cat.map //the body goes through walls, so the head has to follow the whole loop
+                this.mode = this.throw
+            }
+        }
+        me.throw = function () { //fly once around the player, the gap between the head and the tail is the way out
+            this.count++
+            this.moveCenter(3)
+            const size = loopRadius()
+            const speed = this.speedGoal()
+            const sub = Vector.sub(this.position, this.center)
+            const distance = Vector.magnitude(sub) || 1
+            const out = Vector.div(sub, distance)
+            const around = { x: -out.y * this.spin, y: out.x * this.spin }
+            if (distance < 1.25 * size) this.wrapped += Math.max(0, Vector.dot(this.velocity, around)) / distance
+            const toTail = Vector.sub(tail.position, this.position)
+            const tailDistance = Vector.magnitude(toTail)
+            const isReaching = this.wrapped > 4.5 && tailDistance < 200
+            if (isReaching) { //the ends reach for each other
+                steer(tail, Vector.mult(toTail, -speed / (tailDistance || 1)), 0.4)
+                steer(this, Vector.mult(toTail, speed / (tailDistance || 1)), 0.4)
+            } else {
+                const outward = clamp(0.2 * (size - distance), speed)
+                steer(this, Vector.add(Vector.mult(out, outward), Vector.mult(around, Math.sqrt(speed * speed - outward * outward))), 0.4)
+            }
+            turn(this, this.velocity)
+            this.follow()
+            for (const who of [...this.segments, tail]) { //wrap around the outside of the loop
+                const sub = Vector.sub(who.position, this.center)
+                const distance = Vector.magnitude(sub) || 1
+                const outward = 0.15 * (size - distance) - Vector.dot(sub, who.velocity) / distance
+                if (distance < size && outward > 0) {
+                    const push = 0.4 * outward * who.mass / simulation.delta ** 2 / distance
+                    who.force.x += sub.x * push
+                    who.force.y += sub.y * push
+                }
+            }
+            this.stingerBeam(color, 90 + 30 * Math.random(), 0.0015 * this.damageScale())
+            if (isReaching && tailDistance < 1.6 * linkLength) {
+                if (Vector.magnitude(Vector.sub(player.position, this.center)) < size) {
+                    this.bite = link(this, tail)
+                    this.count = 0
+                    this.holdAngle = Math.atan2(sub.y, sub.x)
+                    this.sway = this.spin
+                    this.expose(this)
+                    this.mode = this.hold
+                } else {
+                    this.release()
+                }
+            } else if (this.count > 260 || !this.seePlayer.recall) {
+                this.release()
+            }
+        }
+        me.hold = function () { //squeeze the player with the head exposed, only the next health threshold opens the loop
+            this.count++
+            this.moveCenter(3)
+            const size = loopRadius()
+            if (!this.isStunned) {
+                const minGrip = Math.min(1, 95 * player.scale / size)
+                this.grip = Math.max(minGrip, this.grip - (1 - minGrip) / 60)
+                this.stingerBeam(color, 85 + 25 * Math.random(), 0.0015 * this.damageScale())
+            }
+            this.setLinks()
+            //the head slides along the loop, and turns back before it goes inside a wall
+            const spot = (angle, r) => ({ x: this.center.x + r * Math.cos(angle), y: this.center.y + r * Math.sin(angle) })
+            if (!(this.count % 10)) {
+                const isBlocked = angle => Matter.Query.rayAny(map, this.center, spot(angle, size * this.grip))
+                this.isInWall = isBlocked(this.holdAngle)
+                if (!this.isInWall && isBlocked(this.holdAngle + 0.35 * this.sway)) this.sway *= -1
+            }
+            this.holdAngle += (this.isInWall ? 0.04 : 0.01) * this.speedScale * this.sway //hurry out of walls, they block the ray
+            const around = [this, ...this.segments, tail]
+            const step = this.spin * 2 * Math.PI / around.length
+            for (let i = 0; i < around.length; i++) {
+                const sub = Vector.sub(spot(this.holdAngle - i * step, size * this.grip), around[i].position)
+                steer(around[i], { x: clamp(0.2 * sub.x, 15), y: clamp(0.2 * sub.y, 15) }, 0.25)
+            }
+            turn(this, Vector.sub(this.playerTarget(), this.position))
+            if (Vector.magnitude(Vector.sub(player.position, this.center)) > size * this.grip + 30) this.release() //teleported out
+        }
+        me.growLonger = function () { //fly off and get longer while immune
+            this.count++
+            if (!(this.count % 20)) addSegment(tail.position)
+            this.hover()
+            if (this.count > 90) this.release()
+        }
+        tail.do = function () {
+            this.checkStatus()
+            const last = me.segments[me.segments.length - 1]
+            turn(this, Vector.sub(this.position, last.position))
+            if (this.isPhaseInvulnerable) this.drawPhaseOutline(6)
+            else if (me.seePlayer.recall) this.healthBar2()
+        }
+        me.do = function () {
+            this.seePlayerByHistory()
+            this.checkStatus();
+            this.shareHealth() //for changes that aren't damage, like regeneration
+            this.mode()
+            if (this.isPhaseInvulnerable) this.drawPhaseOutline(6)
+            else if (this.seePlayer.recall) this.healthBar2()
+        };
+        me.release()
+    },
     roundwormBoss4(x, y) {
         const radius = 16
-        mobs.spawn(x, y, 5, radius + 6, "rgba(182, 99, 124, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius + 6, "rgba(182, 99, 124, 1)");
         me.tier = 4
         me.memory = 420
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -2861,8 +3155,7 @@ const spawn = {
             group.spawnTile = function (slot, isRegen = false) {
                 const wp = slotWorldPos(slot, group.angle);
                 const fill = slot.type === "thick" ? o.thickFill : o.thinFill;
-                mobs.spawn(wp.x, wp.y, 4, o.edgeLen * 0.5, fill);
-                const tile = mob[mob.length - 1];
+                const tile = mobs.spawn(wp.x, wp.y, 4, o.edgeLen * 0.5, fill);
                 Matter.Body.setVertices(tile, slot.localVerts);
                 Matter.Body.setPosition(tile, wp);
                 Matter.Body.setAngle(tile, group.angle);
@@ -3269,8 +3562,7 @@ const spawn = {
             exposedTime: Infinity, //cycles the core stays exposed after the membrane bursts before it grows a new one anyway
         }, options)
         const color = `rgb(${o.rgb})`
-        mobs.spawn(x, y, 7, o.coreRadius, color);
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, 7, o.coreRadius, color);
         me.tier = o.tier
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -3416,8 +3708,7 @@ const spawn = {
             for (let i = 0; i < num; i++) {
                 let where = spot(i, startScale)
                 if (isBlocked(where)) where = { x: this.position.x, y: this.position.y } //nodes don't collide with the core, so they can start inside it
-                mobs.spawn(where.x, where.y, 0, o.nodeRadius, color);
-                const node = mob[mob.length - 1]
+                const node = mobs.spawn(where.x, where.y, 0, o.nodeRadius, color);
                 node.tier = this.tier
                 node.isDropPowerUp = false
                 node.leaveBody = false
@@ -3976,9 +4267,8 @@ const spawn = {
         }
     },
     softBody(x, y, radius, softID, color = "hsl(0, 0%, 100%)") {
-        mobs.spawn(x + Math.random(), y + Math.random(), 5, radius, color) //);
+        let me = mobs.spawn(x + Math.random(), y + Math.random(), 5, radius, color) //);
         const lineWidth = Math.floor(radius / 2)
-        let me = mob[mob.length - 1];
         // me.tier = 2
         me.isBoss = true;
         me.isDropPowerUp = false
@@ -4025,9 +4315,8 @@ const spawn = {
         }
     },
     softFlutter(x, y, radius, softID, isLeftWing) {
-        mobs.spawn(x, y, 7, radius, "hsl(0, 0%, 100%)");
+        let me = mobs.spawn(x, y, 7, radius, "hsl(0, 0%, 100%)");
         const lineWidth = Math.floor(radius / 2)
-        let me = mob[mob.length - 1];
         me.tier = 1
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger
         // me.damageReduction = 0.04 
@@ -4078,8 +4367,7 @@ const spawn = {
     },
     softStinger(x, y, radius, softID) {
         const color = '#5bc'
-        mobs.spawn(x, y, 7, radius, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, color);
         me.tier = 1
         me.softID = softID
         me.isBoss = true;
@@ -4122,8 +4410,7 @@ const spawn = {
     },
     softSlicer(x, y, radius, softID) {
         const sides = 5
-        mobs.spawn(x, y, sides, radius, "rgba(182, 99, 124, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgba(182, 99, 124, 1)");
         me.tier = 2
         me.memory = 240 //the head is the only part that sees, used by caterpillar and mayfly bosses
         me.softID = softID
@@ -4186,8 +4473,7 @@ const spawn = {
         spawn.constrain2AdjacentMobs(nodes, 0.0001, false); //loop mobs together
     },
     growBoss(x, y, radius, buffID) {
-        mobs.spawn(x + Math.random(), y + Math.random(), 6, radius, "hsl(144, 15%, 50%)") //);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x + Math.random(), y + Math.random(), 6, radius, "hsl(144, 15%, 50%)") //);
         me.tier = 2
         me.isBoss = true;
         me.isBuffBoss = true;
@@ -4259,8 +4545,7 @@ const spawn = {
         }
     },
     powerUpBossBaby(x, y, vertices = 9, radius = 60) {
-        mobs.spawn(x, y, vertices, radius, "rgba(225,240,245,0.4)"); //"rgba(120,140,150,0.4)"
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, vertices, radius, "rgba(225,240,245,0.4)"); //"rgba(120,140,150,0.4)"
         me.tier = 2
         me.isBoss = true;
         me.frictionAir = 0.006
@@ -4319,8 +4604,7 @@ const spawn = {
         };
     },
     powerUpBoss(x, y, vertices = 9, radius = 130) {
-        mobs.spawn(x, y, vertices, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, vertices, radius, "transparent");
         me.tier = 3
         me.isBoss = true;
         me.frictionAir = 0.01
@@ -4396,8 +4680,7 @@ const spawn = {
         };
     },
     grower(x, y, radius = 15) {
-        mobs.spawn(x, y, 7, radius, "hsl(144, 15%, 50%)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, "hsl(144, 15%, 50%)");
         me.tier = 1
         me.isVerticesChange = true
         me.big = false; //required for grow
@@ -4415,8 +4698,7 @@ const spawn = {
         };
     },
     springer(x, y, radius = 20 + Math.ceil(Math.random() * 35)) {
-        mobs.spawn(x, y, 10, radius, "#b386e8");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 10, radius, "#b386e8");
         me.tier = 2
         me.friction = 0;
         me.frictionAir = 0.006;
@@ -4437,8 +4719,7 @@ const spawn = {
         spawn.shield(me, x, y);
     },
     hopsploder(x, y, radius = 35) {
-        mobs.spawn(x, y, 5, radius, "rgb(33, 174, 160)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(33, 174, 160)");
         me.tier = 4
         Matter.Body.setDensity(me, 0.004); //normal is 0.001
         me.accelMag = 0.05;
@@ -4563,16 +4844,14 @@ const spawn = {
     },
     zoomer(x, y, radius = 28 + Math.ceil(Math.random() * 14)) {
         const sides = 6;
-        mobs.spawn(x, y, sides, radius, "rgb(245, 130, 50)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(245, 130, 50)");
         me.tier = 1;
         spawn.shield(me, x, y);
         spawn.setupZoomer(me, sides, radius, 6 * spawn.fasterMobs(1.2), "healthBar1");
     },
     zoomer2(x, y, radius = 32 + Math.ceil(Math.random() * 14)) {
         const sides = 8;
-        mobs.spawn(x, y, sides, radius, "rgb(215, 45, 70)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(215, 45, 70)");
         me.tier = 2;
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001
         spawn.shield(me, x, y);
@@ -4581,8 +4860,7 @@ const spawn = {
     },
     zoomer3(x, y, radius = 32 + Math.ceil(Math.random() * 14)) { //a zoomer2 that stops to stab when it gets close to the player
         const sides = 8;
-        mobs.spawn(x, y, sides, radius, "rgb(130, 20, 85)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(130, 20, 85)");
         me.tier = 3;
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001
         spawn.shield(me, x, y);
@@ -4707,8 +4985,7 @@ const spawn = {
         };
     },
     hopper(x, y, radius = 35 + Math.ceil(Math.random() * 30)) {
-        mobs.spawn(x, y, 5, radius, "rgb(0,200,180)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(0,200,180)");
         me.tier = 1
         Matter.Body.setDensity(me, 0.0015); //normal is 0.001
         me.accelMag = 0.05;
@@ -4731,8 +5008,7 @@ const spawn = {
         };
     },
     hopperBaby(x, y, radius = 20 + Math.ceil(Math.random() * 15), canShield = true) {
-        mobs.spawn(x, y, 5, radius, "rgba(0, 220, 198, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgba(0, 220, 198, 1)");
         me.tier = 2
         Matter.Body.setDensity(me, 0.0015); //normal is 0.001
         me.g = 0.01; //required if using this.gravity
@@ -4789,13 +5065,12 @@ const spawn = {
             tier: 2, color: "rgb(255,110,0)", density: 0.003, damageReduction: 0.05,
             sides: 5,
             burst: 1, //AStars per launch, 2 come from opposite vertices, so it needs an even number of sides
-            delay: 90, //cycles between launches
+            delay: 191, //cycles between launches
             isMover: false, //at half health it flies to one of the level's other mob locations
             isColorful: false, //wanders through random colors
             ...options
         }
-        mobs.spawn(x, y, o.sides, radius, o.color)
-        const me = mob[mob.length - 1]
+        const me = mobs.spawn(x, y, o.sides, radius, o.color)
         me.tier = o.tier
         me.isBoss = true
         Matter.Body.setDensity(me, o.density) //normal is 0.001
@@ -4862,7 +5137,7 @@ const spawn = {
                 const { out, where } = open[i % open.length]
                 spawn.AStar(where.x, where.y, this.tier)
                 const who = mob[mob.length - 1]
-                Matter.Body.setVelocity(who, Vector.mult(out, 20))
+                Matter.Body.setVelocity(who, Vector.mult(out, 16))
                 who.coast = 25 + Math.floor(20 * Math.random())
                 if (o.burst > 1) { //every lane gets some, and they try to arrive together
                     who.lane = this.nextLane
@@ -4926,7 +5201,7 @@ const spawn = {
             this.checkStatus()
             if (o.isColorful) {
                 if (!((simulation.cycle + this.idlePhase) % pathFinding.refresh)) {
-                    const route = pathFinding.toPlayer(this.position, 8)
+                    const route = pathFinding.toPlayer(this.position, 12)
                     if (route) this.shotColor = pathFinding.lengthColor(pathFinding.routeLength(this.position, route, player.position))
                 }
                 this.wanderColor()
@@ -4943,7 +5218,7 @@ const spawn = {
                 this.charge++
             } else if (!m.isCloak && !(simulation.cycle % 6)) {
                 this.shots = this.shots.filter(who => who.alive)
-                if (this.shots.length + o.burst <= this.maxShots && pathFinding.toPlayer(this.position, 8)) this.launch()
+                if (this.shots.length + o.burst <= this.maxShots && pathFinding.toPlayer(this.position, 12)) this.launch()
             }
             //the next AStars grow on their vertices
             const size = 12 * this.charge / this.fireDelay
@@ -4958,7 +5233,7 @@ const spawn = {
         }
     },
     AStarBoss3(x, y) { //launches pairs of faster AStars from opposite vertices that arrive together, and moves once at half health
-        spawn.AStarBoss(x, y, 70, { tier: 3, color: pathFinding.lengthColor(Infinity), isColorful: true, damageReduction: 0.08, sides: 6, burst: 2, delay: 85, isMover: true })
+        spawn.AStarBoss(x, y, 70, { tier: 3, color: pathFinding.lengthColor(Infinity), isColorful: true, damageReduction: 0.08, sides: 6, burst: 2, delay: 180, isMover: true })
         mob[mob.length - 1].mobName = "AStarBoss3" //for the death summary, or it would say AStarBoss
     },
     hopperBoss(x, y) { //chases the player's path with aimed hops, like a flea bullet, stabs in every direction when it lands a big hop, and tosses out eggs while it's invulnerable, every 1/4 of its health
@@ -5158,8 +5433,7 @@ const spawn = {
         };
     },
     hopMother(x, y, radius = 20 + Math.ceil(Math.random() * 20)) {
-        mobs.spawn(x, y, 5, radius, "rgb(50,170,200)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(50,170,200)");
         me.tier = 3
         Matter.Body.setDensity(me, 0.00096); //normal is 0.001
         me.accelMag = 0.05;
@@ -5199,8 +5473,7 @@ const spawn = {
         };
     },
     hopEgg(x, y, tier, velocity = null) { //with a velocity it's thrown, and sticks to the map where it lands
-        mobs.spawn(x, y, 10, 9 + Math.floor(3 * Math.random()), "rgba(50, 150, 150,0.3)"); //"rgb(100,170,150)" //"rgb(61, 125, 121)"
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 10, 9 + Math.floor(3 * Math.random()), "rgba(50, 150, 150,0.3)"); //"rgb(100,170,150)" //"rgb(61, 125, 121)"
         me.tier = tier
         me.stroke = "transparent";
         Matter.Body.setDensity(me, 0.0001); //normal is 0.001
@@ -5273,8 +5546,7 @@ const spawn = {
         };
     },
     hopBullet(x, y, tier, radius = 10 + Math.ceil(Math.random() * 8)) {
-        mobs.spawn(x, y, 5, radius, "rgb(0,200,180)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(0,200,180)");
         me.tier = tier
         me.stroke = "transparent";
         me.leaveBody = false;
@@ -5315,8 +5587,7 @@ const spawn = {
         };
     },
     hopMotherBoss(x, y, radius = 120) {
-        mobs.spawn(x, y, 5, radius, "rgb(0,200,180)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(0,200,180)");
         me.isBoss = true;
         me.damageReduction = 0.15
         me.accelMag = 0.05; //jump height
@@ -5347,8 +5618,7 @@ const spawn = {
         };
     },
     spinner(x, y, radius = 30 + Math.ceil(Math.random() * 35)) {
-        mobs.spawn(x, y, 5, radius, "#28b");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "#28b");
         me.tier = 2
         me.cd = 0;
         const waitScale = 1 / spawn.fasterBoss(1.2) //faster mobs changes the wind up and the wait between charges
@@ -5394,8 +5664,7 @@ const spawn = {
         }
     },
     spinner5(x, y, radius = 40 + Math.ceil(Math.random() * 25)) { //spinner that spins up faster, charges harder, and charges twice
-        mobs.spawn(x, y, 5, radius, spawn.tier5Color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, spawn.tier5Color);
         me.tier = 5
         spawn.tier5Mob(me, 2) //2x damage on top of the T5 bonus
         Matter.Body.setDensity(me, 0.002); //normal is 0.001
@@ -5443,7 +5712,7 @@ const spawn = {
             ctx.setLineDash([]);
             if (this.cd < simulation.cycle) {
                 if (this.burstsLeft === 1) Matter.Body.setVelocity(this, Vector.mult(this.velocity, 0.3)) //brake so the second charge can turn
-                this.force = Vector.mult(this.burstDir, this.mass * 0.23 * spawn.fasterMobs(1.2)); //faster can pass through thin walls
+                this.force = Vector.mult(this.burstDir, this.mass * 0.25 * spawn.fasterMobs(1.2)); //as fast as spinner
                 if (--this.burstsLeft > 0) {
                     this.cd = simulation.cycle + Math.max(60, 60 * waitScale) //spin up again for the second charge, at least 1 second between strikes
                 } else {
@@ -5454,8 +5723,7 @@ const spawn = {
         }
     },
     pitcher(x, y, radius = 35 + Math.ceil(Math.random() * 25)) {
-        mobs.spawn(x, y, 3, radius, "#28b");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "#28b");
         me.tier = 1
         me.revolutions = 0;
         me.isDotNeg = false
@@ -5527,8 +5795,7 @@ const spawn = {
         }
     },
     pitcher3(x, y, radius = 25 + Math.ceil(Math.random() * 15)) {
-        mobs.spawn(x, y, 3, radius, "rgba(41, 49, 197, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgba(41, 49, 197, 1)");
         me.tier = 3
         me.revolutions = 0;
         me.isDotNeg = false
@@ -5600,8 +5867,7 @@ const spawn = {
         }
     },
     pitcher4(x, y, radius = 20 + Math.ceil(Math.random() * 10)) {
-        mobs.spawn(x, y, 3, radius, "rgba(99, 106, 237, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgba(99, 106, 237, 1)");
         me.tier = 4
         me.revolutions = 0;
         me.vertexAngleCount = -1 //offsets angle used in dot product to account for different vertexes of balls
@@ -5691,8 +5957,7 @@ const spawn = {
         }
     },
     ball(x, y, radius = 20, time = 660) { //bullets
-        mobs.spawn(x, y, 7, radius, "#f55");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, "#f55");
         me.stroke = "transparent";
         me.onHit = function () {
             this.explode(this.mass * 20);
@@ -5733,8 +5998,7 @@ const spawn = {
         };
     },
     bigSucker(x, y, radius = 10) {
-        mobs.spawn(x, y, 9, radius, "#fff");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 9, radius, "#fff");
         Matter.Body.setDensity(me, 0.009); //normal is 0.001
         me.tier = 4
         me.isVerticesChange = true
@@ -5777,8 +6041,7 @@ const spawn = {
     },
     sucker(x, y, radius = 30 + Math.ceil(Math.random() * 25)) {
         radius = 9 + radius / 8; //extra small
-        mobs.spawn(x, y, 6, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "transparent");
         me.tier = 2
         me.stroke = "transparent"; //used for drawSneaker
         me.eventHorizon = radius * 30; //required for blackhole
@@ -5812,8 +6075,7 @@ const spawn = {
         if (level.isMobShields) spawn.shield(me, x, y);
     },
     suckerBoss(x, y, radius = 25) {
-        mobs.spawn(x, y, 12, radius, "#000");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 12, radius, "#000");
         me.isBoss = true;
 
         me.stroke = "transparent"; //used for drawSneaker
@@ -5959,8 +6221,7 @@ const spawn = {
     },
     spiderBoss(x, y, radius = 60) {
         let targets = [] //track who is in the node boss, for shields
-        mobs.spawn(x, y, 6, radius, "#b386e8");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#b386e8");
         me.tier = 1
         Matter.Body.setDensity(me, 0.0025); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
         me.isBoss = true;
@@ -6027,8 +6288,7 @@ const spawn = {
     },
     spiderBoss2(x, y, radius = 55) {
         let targets = [] //track who is in the node boss, for shields
-        mobs.spawn(x, y, 6, radius, "rgba(182, 99, 124, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgba(182, 99, 124, 1)");
         me.tier = 2
         me.memory = 240
         Matter.Body.setDensity(me, 0.003); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -6093,8 +6353,7 @@ const spawn = {
     },
     spiderBoss3(x, y, radius = 45) {
         let targets = [] //track who is in the node boss, for shields
-        mobs.spawn(x, y, 6, radius, "#446");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#446");
         me.tier = 3
         me.memory = 240
         Matter.Body.setDensity(me, 0.0025); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -6166,8 +6425,7 @@ const spawn = {
     },
     spiderBoss4(x, y, radius = 55) {
         let targets = [] //track who is in the node boss, for shields
-        mobs.spawn(x, y, 6, radius, "#446");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#446");
         me.tier = 4
         me.memory = 420
         Matter.Body.setDensity(me, 0.001); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -6305,8 +6563,7 @@ const spawn = {
         me.ring()
     },
     tendrilBoss(x, y, radius = 35) {
-        mobs.spawn(x, y, 6, radius, "#6b1616ff");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#6b1616ff");
         me.tier = 2
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
         me.damageReduction = 0.0833 //normal is 1,  most bosses have 0.25
@@ -6315,8 +6572,7 @@ const spawn = {
         spawn.tendrilSetup(me, radius, { count: 7, sideMob: "dodger", belowMob: "striker", segmentTier: 1, phaseCycles: 60, healthBar: "healthBar2", isSeePlayerCheck: false })
     },
     tendrilBoss3(x, y, radius = 35, tier = 3) {
-        mobs.spawn(x, y, 6, radius, "#378e9dff");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#378e9dff");
         me.tier = tier
         me.memory = 240
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -6418,8 +6674,7 @@ const spawn = {
         me.ring()
     },
     hydraBoss(x, y, radius = 35, tier = 1) {
-        mobs.spawn(x, y, 6, radius, "#378e9dff");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#378e9dff");
         me.tier = tier
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
         me.damageReduction = 0.03  //normal is 1,  most bosses have 0.25
@@ -6427,8 +6682,7 @@ const spawn = {
         spawn.hydraSetup(me, radius, (x, y, r) => spawn.flutter(x, y, r), tier, "healthBar1")
     },
     hydraBoss2(x, y, radius = 35) {
-        mobs.spawn(x, y, 6, radius, "rgba(227, 77, 122, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgba(227, 77, 122, 1)");
         me.tier = 2
         me.memory = 240
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger  and damage on collision
@@ -6437,8 +6691,7 @@ const spawn = {
         spawn.hydraSetup(me, radius, (x, y, r) => spawn.sliceSpiderLeg(x, y, r), 1, "healthBar2", 0)
     },
     tendrilBody(x, y, radius = 10) { //callers set the tier
-        mobs.spawn(x, y, 6, radius, "#444");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#444");
         me.collisionFilter.mask = cat.bullet | cat.body | cat.player//| cat.mob
         me.damageReduction = 0
         Matter.Body.setDensity(me, 0.001); //normal is 0.001
@@ -6461,8 +6714,7 @@ const spawn = {
     },
     slasherSpiderLeg(x, y, radius = 33 + Math.ceil(Math.random() * 30)) {
         const sides = 6
-        mobs.spawn(x, y, sides, radius, "rgb(95, 61, 188)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(95, 61, 188)");
         me.tier = 4
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         Matter.Body.setDensity(me, 0.0022); //normal is 0.001
@@ -6545,8 +6797,7 @@ const spawn = {
         me.spearColor = ["rgba(100,100,255,0.1)", "rgba(100,100,255,0.5)"] //purple
     },
     sniperSpiderLeg(x, y, radius = 35 + Math.ceil(Math.random() * 30)) {
-        mobs.spawn(x, y, 3, radius, "#446"); //"rgb(25,0,50)")
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "#446"); //"rgb(25,0,50)")
         me.tier = 3
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         me.isVerticesChange = true
@@ -6623,8 +6874,7 @@ const spawn = {
     },
     sliceSpiderLeg(x, y, radius = 12 + Math.ceil(Math.random() * 15)) {
         const sides = 5
-        mobs.spawn(x, y, sides, radius, "rgba(182, 99, 124, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgba(182, 99, 124, 1)");
         me.tier = 2
         me.isDropPowerUp = false
         const speed = spawn.fasterBoss(1.2)
@@ -6686,8 +6936,7 @@ const spawn = {
         me.sword = () => { } //base function that changes during different aspects of the sword swing
     },
     mantisBoss(x, y, radius = 35, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 5, radius, "#6ba");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "#6ba");
         me.tier = 3
         me.memory = 240
         me.babyList = [] //list of mobs that are apart of this boss
@@ -6897,8 +7146,7 @@ const spawn = {
         spawn.allowShields = true;
     },
     beamer(x, y, radius = 15 + Math.ceil(Math.random() * 15)) {
-        mobs.spawn(x, y, 4, radius, "rgb(255,0,190)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "rgb(255,0,190)");
         me.tier = 1
         me.repulsionRange = 73000; //squared
         me.laserRange = 370;
@@ -6923,8 +7171,7 @@ const spawn = {
         spawn.mirrorBossSetup(x, y, radius, { tier: 2, damageReduction: 0.14, immuneCycles: 75, hitScale: 0.55, color: "#d6c3c8", isShooter: true, stageViews: [3.5, 4.5, 6, 7, 9] })
     },
     mirrorBossSetup(x, y, radius, o) { //shared by mirrorBoss and mirrorBoss2, a charging ball filled with a reflection of the space next to it, on the player's side, starting zoomed out 5x until damaged, then zooming out (and splitting/warping) at 1/5th health thresholds
-        mobs.spawn(x, y, 0, radius, o.color);
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, 0, radius, o.color);
         me.tier = o.tier
         me.isBoss = true;
         me.stroke = "transparent"; //no outline, it would give the boss away
@@ -7365,8 +7612,7 @@ const spawn = {
         })
     },
     historyBoss(x, y, radius = 30) {
-        mobs.spawn(x, y, 0, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, "transparent");
         me.tier = 3
         Matter.Body.setDensity(me, 0.21); //extra dense //normal is 0.001
         me.laserRange = 350;
@@ -7398,7 +7644,7 @@ const spawn = {
         me.pose = { hip: {}, knee: {}, foot: {} }
         //Only the legs need a private history. Follow the real path even if the boss spawned mid-level.
         const poses = new Array(600)
-        const standing = { isShip: m.isShipMode, onGround: true, flipLegs: 1, legPhase: 0, stepSize: 0, legSlope: 0, legGap: 0, legEdgeShift: 0, legStrideScale: 1, legTuck: 0 }
+        const standing = { isShip: m.isShipMode, onGround: true, flipLegs: 1, legPhase: 0, stepSize: 0, legSlope: 0, legGap: 0, legEdgeShift: 0, legStrideScale: 1, legLift: 1, legTuck: 0 }
         const spawnCycle = simulation.cycle
         const spawnPlayerCycle = m.cycle
         let firstSlot = m.history[0]
@@ -7426,7 +7672,7 @@ const spawn = {
             const pose = poses[index] ??= {}
             pose.cycle = simulation.cycle
             pose.isShip = m.isShipMode
-            pose.onGround = m.onGround
+            pose.onGround = m.isLegGround
             pose.flipLegs = m.flipLegs
             pose.legPhase = m.legPhase
             pose.stepSize = m.stepSize
@@ -7434,6 +7680,7 @@ const spawn = {
             pose.legGap = m.legGap
             pose.legEdgeShift = m.legEdgeShift
             pose.legStrideScale = m.legStrideScale
+            pose.legLift = m.legLift
             pose.legTuck = m.legTuck
         }
         function poseAt(cycle) {
@@ -7694,8 +7941,7 @@ const spawn = {
     },
     focuser(x, y, radius = 30 + Math.ceil(Math.random() * 10)) {
         radius = Math.ceil(radius * 0.7);
-        mobs.spawn(x, y, 4, radius, "rgb(0,0,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "rgb(0,0,255)");
         me.tier = 2
         Matter.Body.setDensity(me, 0.003); //extra dense //normal is 0.001
         me.restitution = 0;
@@ -7764,8 +8010,7 @@ const spawn = {
     },
     focuser5(x, y, radius = 30 + Math.ceil(Math.random() * 10)) { //focuser with a longer laser that locks on faster and drains more energy
         radius = Math.ceil(radius * 0.7);
-        mobs.spawn(x, y, 4, radius, spawn.tier5Color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, spawn.tier5Color);
         me.tier = 5
         spawn.tier5Mob(me, 3) //3x damage on top of the T5 bonus
         Matter.Body.setDensity(me, 0.005); //extra dense //normal is 0.001
@@ -7834,8 +8079,7 @@ const spawn = {
         }
     },
     flutter(x, y, radius = 20 + 6 * Math.random()) {
-        mobs.spawn(x, y, 7, radius, '#16576b');
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, '#16576b');
         me.tier = 1
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger
         // me.damageReduction = 0.04 
@@ -7887,8 +8131,7 @@ const spawn = {
     },
     stinger(x, y, radius = 18 + 4 * Math.random()) {
         const color = '#5bc'
-        mobs.spawn(x, y, 7, radius, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, color);
         me.tier = 3
         Matter.Body.setDensity(me, 0.0036); //extra dense //normal is 0.001 //makes effective life much larger
         // me.damageReduction = 0.04 
@@ -7935,8 +8178,7 @@ const spawn = {
     },
     stingWinger(x, y, radius = 18 + 4 * Math.random()) {
         const color = 'rgb(0, 76, 89)'
-        mobs.spawn(x, y, 14, radius, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 14, radius, color);
         me.tier = 4
         Matter.Body.setDensity(me, 0.005); //extra dense //normal is 0.001 //makes effective life much larger
         // me.damageReduction = 0.04 
@@ -8002,8 +8244,7 @@ const spawn = {
         };
     },
     beetleBoss(x, y, radius = 50) {
-        mobs.spawn(x, y, 7, radius, '#16576b');
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, '#16576b');
         me.tier = 3
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.005); //extra dense //normal is 0.001 //makes effective life much larger
@@ -8074,8 +8315,7 @@ const spawn = {
     },
     stagBeetleBoss(x, y, radius = 60) {
         const color = '#000'
-        mobs.spawn(x, y, 15, radius, '#000');
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 15, radius, '#000');
         me.tier = 4
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.006); //extra dense //normal is 0.001 //makes effective life much larger
@@ -8159,8 +8399,7 @@ const spawn = {
     },
     laserTargetingBoss(x, y, radius = 80) {
         const color = "#07f"
-        mobs.spawn(x, y, 3, radius, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, color);
         me.tier = 2
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.004); //extra dense //normal is 0.001 //makes effective life much larger
@@ -8245,8 +8484,7 @@ const spawn = {
         };
     },
     laserBombingBoss(x, y, radius = 80) {
-        mobs.spawn(x, y, 3, radius, "rgb(0,235,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgb(0,235,255)");
         me.tier = 3
         me.isBoss = true;
         me.damageReduction = 0.27
@@ -8343,8 +8581,7 @@ const spawn = {
         };
     },
     blinkBoss(x, y) {
-        mobs.spawn(x, y, 5, 50, "rgb(0,235,255)"); //"rgb(221,102,119)"
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, 50, "rgb(0,235,255)"); //"rgb(221,102,119)"
         me.tier = 2
         Matter.Body.rotate(me, Math.PI * 0.1);
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger
@@ -8406,8 +8643,7 @@ const spawn = {
         };
     },
     floodFillBoss(x, y, radius = 50) { //grows paths that bounce off walls and blocks, every path steps at the same time and a path ends when it reaches explored space, like a flood fill, when a path sees the player the boss dashes down it
-        mobs.spawn(x, y, 6, radius, "rgb(0,150,135)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgb(0,150,135)");
         me.tier = 2
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         Matter.Body.setDensity(me, 0.003); //normal is 0.001
@@ -8884,8 +9120,7 @@ const spawn = {
         })
     },
     snakeBoss(x, y) {
-        mobs.spawn(x, y, 0, 15, `rgba(255,0,200)`);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, 15, `rgba(255,0,200)`);
         me.tier = 1
         Matter.Body.setDensity(me, 0.06); //extra dense //normal is 0.001 //makes effective life much larger
         me.damageReduction = 0.5
@@ -8895,8 +9130,7 @@ const spawn = {
         })
     },
     kingSnakeBoss(x, y) {
-        mobs.spawn(x, y, 0, 35, `rgba(255,255,255)`);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, 35, `rgba(255,255,255)`);
         me.tier = 4
         Matter.Body.setDensity(me, 0.08); //extra dense //normal is 0.001 //makes effective life much larger
         me.damageReduction = 0.4
@@ -8906,8 +9140,7 @@ const spawn = {
         })
     },
     pulsarBoss(x, y, radius = 90, isNonCollide = false) {
-        mobs.spawn(x, y, 3, radius, "#a0f");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "#a0f");
         me.tier = 2
         if (isNonCollide) me.collisionFilter.mask = cat.bullet | cat.player
         spawn.fixInPlace(me, 0.0001, 0.3, 120) //after a delay in case the level gets flipped left right
@@ -9027,9 +9260,189 @@ const spawn = {
             }
         };
     },
-    quasarBoss(x, y, radius = 50, isNonCollide = false) { //the opposite of pulsarBoss, its blast hits the whole level except a circle around where the player was when it locked on
-        mobs.spawn(x, y, 3, radius, "#f60");
-        let me = mob[mob.length - 1];
+    quasarBoss(x, y, radius = 50, isNonCollide = false) {
+        let me = mobs.spawn(x, y, 3, radius, "#a0f");
+        me.tier = 4
+        if (isNonCollide) me.collisionFilter.mask = cat.bullet | cat.player
+        spawn.fixInPlace(me, 0.0001, 0.3, 120) //after a delay in case the level gets flipped left right
+
+        me.isBoss = true;
+        me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
+        Matter.Body.rotate(me, Math.random() * Math.PI * 2);
+        me.radius *= 1.5
+        me.vertices[1].x = me.position.x + Math.cos(me.angle) * me.radius; //make one end of the triangle longer
+        me.vertices[1].y = me.position.y + Math.sin(me.angle) * me.radius;
+        me.fireCycle = 0
+        me.fireTarget = { x: 0, y: 0 }
+        me.pulseRadius = 290
+        me.fireDelay = 110 * spawn.fasterBoss(0.5) //the blast goes off sooner after it locks on, aiming isn't changed
+        me.isAwake = false
+        me.isFiring = false
+        me.onLevelFlip = function (axis, offset) {
+            this.fireTarget[axis] = -this.fireTarget[axis] + offset
+            for (const effect of simulation.ephemera) {
+                if (effect.quasar === this) effect.position[axis] = -effect.position[axis] + offset
+            }
+        }
+        Matter.Body.setDensity(me, 0.03); //extra dense //normal is 0.001 //makes effective life much larger
+
+        me.damageReduction = 0.3
+        me.nextHealthThreshold = Math.floor(Math.max(0, me.health - 1e-6) * 4) / 4
+
+        spawn.shield(me, x, y, 1);
+        spawn.spawnOrbitals(me, radius + 200 + 500 * Math.random(), 1)
+        me.onDeath = function () {
+            powerUps.spawnBossPowerUp(this.position.x, this.position.y)
+        };
+        // me.teleportLocations = []
+        // requestAnimationFrame(() => {
+        //     for (let i = 0; i < mob.length; i++) {
+        //         me.teleportLocations.push(mob[i].position)
+        //     }
+        // });
+        me.onDamage = function () {
+            if (this.health < this.nextHealthThreshold && this.alive) {
+                this.health = this.nextHealthThreshold - 0.01
+                this.nextHealthThreshold = Math.floor(this.health * 4) / 4
+                mobs.statusInvincible(this, 90)
+            }
+        };
+        me.onHit = function () { };
+        me.do = function () {
+            this.alwaysSeePlayer()
+            this.healthBar4()
+            this.checkStatus();
+            if (player.speed > 5) this.isAwake = true //don't attack until player moves
+            if (!this.isAwake) return
+            this.fire()
+        }
+        me.fire = function () {
+            let unit
+            if (this.isStunned) {
+                this.isFiring = false
+            } else {
+                if (this.isFiring) {
+                    if (this.fireCycle > this.fireDelay) { //fire
+                        this.isFiring = false
+                        this.fireCycle = 0
+                        this.torque += (0.00008 + 0.00007 * Math.random()) * this.inertia * (Math.round(Math.random()) * 2 - 1) //randomly spin around after firing
+                        //is player in beam path
+                        if (Matter.Query.rayAny([player], this.fireTarget, this.position)) {
+                            unit = Vector.mult(Vector.normalise(Vector.sub(this.vertices[1], this.position)), this.distanceToPlayer() - 100)
+                            this.fireTarget = Vector.add(this.vertices[1], unit)
+                        }
+
+                        const dmgScale = this.damageScale()
+                        const startMap = map
+                        simulation.ephemera.push({
+                            count: 360,
+                            quasar: me,
+                            position: { x: this.fireTarget.x, y: this.fireTarget.y },
+                            onLevel: level.onLevel,
+                            radius: this.pulseRadius,
+                            do() {
+                                if (this.onLevel !== level.onLevel || map !== startMap) return simulation.removeEphemera(this);
+                                if (!m.isTimeDilated) {
+                                    this.count--
+                                    if (this.count < 180) this.radius *= 0.983
+                                    if (this.count < 0) return simulation.removeEphemera(this);
+
+                                    //hitting player
+                                    if (Vector.magnitude(Vector.sub(player.position, this.position)) < this.radius && m.immuneCycle < m.cycle) {
+                                        m.immuneCycle = m.cycle + m.collisionImmuneCycles + 30; //player is immune to damage
+                                        m.damageSource = me //for the death summary
+                                        m.takeDamage(0.045 * dmgScale);
+                                        m.damageSource = null
+                                    }
+
+                                    //vibrate
+                                    const unit = Vector.rotate({ x: 1, y: 0 }, Math.random() * 6.28)
+                                    this.position = Vector.add(this.position, Vector.mult(unit, 10))
+                                }
+
+                                //draw
+                                ctx.beginPath();
+                                ctx.arc(this.position.x, this.position.y, this.radius, 0, 2 * Math.PI); //* this.fireCycle / this.fireDelay
+                                ctx.fillStyle = `rgba(120,0,255,${m.isTimeDilated ? 0.6 : 0.5 + 0.2 * Math.random()})`;
+                                ctx.fill();
+                            },
+                        })
+
+                        //damage player if in range
+                        if (Vector.magnitude(Vector.sub(player.position, this.fireTarget)) < this.pulseRadius && m.immuneCycle < m.cycle) {
+                            m.immuneCycle = m.cycle + m.collisionImmuneCycles; //player is immune to damage
+                            m.takeDamage(0.045 * this.damageScale());
+                        }
+                        // simulation.drawList.push({
+                        //     x: this.fireTarget.x,
+                        //     y: this.fireTarget.y,
+                        //     radius: this.pulseRadius,
+                        //     color: "rgba(120,0,255,0.6)",
+                        //     time: simulation.drawTime
+                        // });
+                        ctx.beginPath();
+                        ctx.moveTo(this.vertices[1].x, this.vertices[1].y)
+                        ctx.lineTo(this.fireTarget.x, this.fireTarget.y)
+                        ctx.lineWidth = 20;
+                        ctx.strokeStyle = "rgba(120,0,255,0.3)";
+                        ctx.stroke();
+                        ctx.lineWidth = 5;
+                        ctx.strokeStyle = "rgba(120,0,255,1)";
+                        ctx.stroke();
+                    } else { //delay before firing
+                        this.fireCycle++
+                        //draw explosion outline
+                        ctx.beginPath();
+                        ctx.arc(this.fireTarget.x, this.fireTarget.y, this.fireCycle / this.fireDelay * this.pulseRadius, 0, 2 * Math.PI); //* this.fireCycle / this.fireDelay
+                        ctx.fillStyle = "rgba(120,0,255,0.09)";
+                        ctx.fill();
+                        //draw path from mob to explosion
+                        ctx.setLineDash([40 * Math.random(), 200 * Math.random()]);
+                        ctx.lineWidth = 2;
+                        ctx.strokeStyle = "rgba(120,0,255,0.4)";
+
+                        ctx.beginPath();
+                        ctx.arc(this.fireTarget.x, this.fireTarget.y, this.pulseRadius, 0, 2 * Math.PI); //* this.fireCycle / this.fireDelay
+                        // ctx.strokeStyle = "rgba(255,0,100,1)";
+                        // ctx.lineWidth = 1
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.moveTo(this.vertices[1].x, this.vertices[1].y)
+                        ctx.lineTo(this.fireTarget.x, this.fireTarget.y)
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                } else { //aim at player
+                    this.fireCycle++
+                    //if cloaked, aim at player's history from 3 seconds ago
+                    const history = m.history[((simulation.cycle - 180) % 600 + 600) % 600]
+                    const whereIsPlayer = m.isCloak && history ? history.position : m.pos
+                    this.fireDir = Vector.normalise(Vector.sub(whereIsPlayer, this.position)); //set direction to turn to fire
+                    //rotate towards fireAngle
+                    const angle = this.angle + Math.PI / 2;
+                    const c = Math.cos(angle) * this.fireDir.x + Math.sin(angle) * this.fireDir.y;
+                    const threshold = 0.04;
+                    if (c > threshold) {
+                        this.torque += 0.0000015 * this.inertia;
+                    } else if (c < -threshold) {
+                        this.torque -= 0.0000015 * this.inertia;
+                    } else if (this.fireCycle > 45) { //fire
+                        unit = Vector.mult(Vector.normalise(Vector.sub(this.vertices[1], this.position)), this.distanceToPlayer() - 100)
+                        this.fireTarget = Vector.add(this.vertices[1], unit)
+                        if (Vector.magnitude(Vector.sub(whereIsPlayer, this.fireTarget)) < 1000) { //if's possible for this to be facing 180 degrees away from the player, this makes sure that doesn't occur
+                            Matter.Body.setAngularVelocity(this, 0)
+                            this.fireLockCount = 0
+                            this.isFiring = true
+                            this.fireCycle = 0
+                        }
+                    }
+                }
+            }
+        };
+    },
+    eclipseBoss(x, y, radius = 50, isNonCollide = false) { //the opposite of pulsarBoss, its blast hits the whole level except a circle around where the player was when it locked on
+        let me = mobs.spawn(x, y, 3, radius, "#f60");
         me.tier = 4
         if (isNonCollide) me.collisionFilter.mask = cat.bullet | cat.player
         spawn.fixInPlace(me, 0.0001, 0.3, 120) //after a delay in case the level gets flipped left right
@@ -9158,8 +9571,7 @@ const spawn = {
         };
     },
     pulsar(x, y, radius = 40) {
-        mobs.spawn(x, y, 3, radius, "#f08");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "#f08");
         me.tier = 2
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         Matter.Body.rotate(me, Math.random() * Math.PI * 2);
@@ -9294,8 +9706,7 @@ const spawn = {
         };
     },
     pulsar5(x, y, radius = 40) { //pulsar with a bigger blast that aims and fires faster
-        mobs.spawn(x, y, 3, radius, spawn.tier5Color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, spawn.tier5Color);
         me.tier = 5
         spawn.tier5Mob(me, 4) //4x damage on top of the T5 bonus
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
@@ -9431,8 +9842,7 @@ const spawn = {
         };
     },
     laserLayer(x, y, radius = 18 + Math.floor(6 * Math.random())) {
-        mobs.spawn(x, y, 4, radius, "#f09");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "#f09");
         me.tier = 3
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         for (let i = 0; i < 4; i += 2) {
@@ -9761,8 +10171,7 @@ const spawn = {
     },
     laser(x, y, radius = 30) {
         const color = "#f00"
-        mobs.spawn(x, y, 3, radius, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, color);
         me.tier = 1
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         Matter.Body.rotate(me, Math.random() * Math.PI * 2);
@@ -9828,8 +10237,7 @@ const spawn = {
     },
     quadLaser(x, y, radius = 60) {
         const color = "rgb(255,0,50)"//"#f00"
-        mobs.spawn(x, y, 4, radius, "rgb(255,0,50,0.7)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "rgb(255,0,50,0.7)");
         me.tier = 4
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         Matter.Body.rotate(me, Math.random() * Math.PI * 2);
@@ -9907,8 +10315,7 @@ const spawn = {
     },
     pentaLaserBoss(x, y, radius = 60) {
         const color = "rgb(255,255,255)"//"#f00"
-        mobs.spawn(x, y, 5, radius, "rgb(255,255,255,0.7)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(255,255,255,0.7)");
         me.tier = 4
         me.isBoss = true;
         me.damageReduction = 0.22
@@ -10008,8 +10415,7 @@ const spawn = {
         };
     },
     laserBaby(x, y, tier, color = "#f00", radius = 23) {
-        mobs.spawn(x, y, 3, radius, color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, color);
         me.tier = tier
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         me.accelMag = 0.00015 * simulation.accelScale * spawn.fasterBoss(1.3);
@@ -10065,8 +10471,7 @@ const spawn = {
         };
     },
     laserBoss(x, y, radius = 30) {
-        mobs.spawn(x, y, 3, radius, "#f00");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "#f00");
         spawn.fixInPlace(me, 1, 1, 120) //after a delay in case the level gets flipped left right
         me.count = 0;
         me.frictionAir = 0.03;
@@ -10130,8 +10535,7 @@ const spawn = {
     },
     stabber(x, y, radius = 25 + Math.ceil(Math.random() * 12), spikeMax = 7) {
         if (radius > 80) radius = 65;
-        mobs.spawn(x, y, 6, radius, "rgb(220,50,205)"); //can't have sides above 6 or collision events don't work (probably because of a convex problem)
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgb(220,50,205)"); //can't have sides above 6 or collision events don't work (probably because of a convex problem)
         me.tier = 2
         me.isVerticesChange = true
         me.accelMag = 0.0006 * simulation.accelScale * spawn.fasterMobs(1.2);
@@ -10218,8 +10622,7 @@ const spawn = {
         };
     },
     striker(x, y, radius = 14 + Math.ceil(Math.random() * 25)) {
-        mobs.spawn(x, y, 5, radius, "rgb(221,102,119)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(221,102,119)");
         me.tier = 2
         me.accelMag = 0.00034 * simulation.accelScale * spawn.fasterMobs(1.2);
         me.g = 0.00015; //required if using this.gravity
@@ -10264,8 +10667,7 @@ const spawn = {
         };
     },
     dodger(x, y, radius = 20 + Math.ceil(Math.random() * 15)) {
-        mobs.spawn(x, y, 5, radius, "rgba(89, 89, 89, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgba(89, 89, 89, 1)");
         me.tier = 2
         const speed = spawn.fasterMobs(1.2)
         me.accelMag = 0.00035 * speed;
@@ -10309,8 +10711,7 @@ const spawn = {
     },
     slicer(x, y, radius = 12 + Math.ceil(Math.random() * 15)) {
         const sides = 5
-        mobs.spawn(x, y, sides, radius, "rgba(182, 99, 124, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgba(182, 99, 124, 1)");
         me.tier = 3
         const speed = spawn.fasterMobs(1.2)
         me.accelMag = 0.00035 * speed;
@@ -10366,8 +10767,7 @@ const spawn = {
     },
     slicer5(x, y, radius = 16 + Math.ceil(Math.random() * 15)) { //slicer with a longer, faster sword that moves and dodges faster
         const sides = 5
-        mobs.spawn(x, y, sides, radius, spawn.tier5Color);
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, spawn.tier5Color);
         me.tier = 5
         spawn.tier5Mob(me, 4) //4x damage on top of the T5 bonus
         Matter.Body.setDensity(me, 0.002); //normal is 0.001
@@ -10433,8 +10833,7 @@ const spawn = {
         const sides = 9 + Math.floor(Math.min(12, 0.2 * simulation.difficulty))
         const coolBends = [-1.8, 0, 0, 0.9, 1.2]
         const bendFactor = coolBends[Math.floor(Math.random() * coolBends.length)];
-        mobs.spawn(x, y, sides, radius, "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(201,202,225)");
         me.tier = 1
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         me.accelMag = (0.00018 + 0.00018 * Math.sqrt(simulation.accelScale)) * spawn.fasterBoss(1.2);
@@ -10792,8 +11191,7 @@ const spawn = {
             const spawnX = x + distance * Math.cos(angle)
             const spawnY = y + distance * Math.sin(angle)
             const playerTargetGroupIndex = i < playerTargetCount ? i : -1
-            mobs.spawn(spawnX, spawnY, 6, radius, playerTargetGroupIndex === -1 ? flockFill : playerTargetFill);
-            const me = mob[mob.length - 1];
+            const me = mobs.spawn(spawnX, spawnY, 6, radius, playerTargetGroupIndex === -1 ? flockFill : playerTargetFill);
             flock.push(me)
             me.flockIndex = flock.length - 1
             me.flockAliveIndex = aliveFlock.length
@@ -10891,8 +11289,7 @@ const spawn = {
         for (let i = 0; i < playerTargetGroups.length; i++) assignPlayerFollowers(playerTargetGroups[i])
     },
     sprayBoss(x, y, radius = 40, isSpawnBossPowerUp = false) {
-        mobs.spawn(x, y, 16, radius, "rgb(255,255,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 16, radius, "rgb(255,255,255)");
         me.isBoss = true;
         me.speedScale = spawn.fasterBoss(1.2) //how fast it bounces around
         me.isReactorBoss = true;
@@ -10989,8 +11386,7 @@ const spawn = {
         Matter.Body.setVelocity(me, { x: 10 * (Math.random() - 0.5), y: 10 * (Math.random() - 0.5) });
     },
     bounceBoss(x, y, radius = 80, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 0, radius, "rgb(255,255,255)") // "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, "rgb(255,255,255)") // "rgb(201,202,225)");
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         me.isBoss = true;
         me.speedScale = spawn.fasterBoss(1.2) //how fast it bounces around
@@ -11062,8 +11458,7 @@ const spawn = {
         };
     },
     laserScanBoss(x, y, radius = 80, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 0, radius, "rgb(255,255,255)") // "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, "rgb(255,255,255)") // "rgb(201,202,225)");
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         me.isBoss = true;
         me.speedScale = spawn.fasterBoss(1.2) //how fast it bounces around
@@ -11146,8 +11541,7 @@ const spawn = {
         };
     },
     timeBoss(x, y, radius = 50, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 0, radius, `hsl(0, 100%, 50%)`) // "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, `hsl(0, 100%, 50%)`) // "rgb(201,202,225)");
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         me.isBoss = true;
         me.speedScale = spawn.fasterBoss(1.2) //how fast it bounces around
@@ -11235,8 +11629,7 @@ const spawn = {
         };
     },
     bounceBullet(x, y, velocity = { x: 0, y: 0 }, radius = 11, sides = 6) {
-        mobs.spawn(x, y, sides, radius, "rgb(255,0,155)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(255,0,155)");
         me.stroke = "transparent";
         Matter.Body.setDensity(me, 0.00001); //normal is 0.001
         me.timeLeft = 300 + Math.floor(120 * Math.random())
@@ -11261,8 +11654,7 @@ const spawn = {
         Matter.Body.setVelocity(me, velocity);
     },
     mineBoss(x, y, radius = 120, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 0, radius, "rgba(255,255,255,0.5)") // "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, "rgba(255,255,255,0.5)") // "rgb(201,202,225)");
         me.isBoss = true;
         me.speedScale = spawn.fasterBoss(1.2) //how fast it bounces around
         me.mineRate = Math.round(15 * spawn.fasterBoss(0.6)) //cycles between mines, a whole number for the % check
@@ -11326,8 +11718,7 @@ const spawn = {
         };
     },
     mine(x, y) {
-        mobs.spawn(x, y, 8, 10, "rgb(255, 255, 255)"); //"rgb(100,170,150)" //"rgb(61, 125, 121)"
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 8, 10, "rgb(255, 255, 255)"); //"rgb(100,170,150)" //"rgb(61, 125, 121)"
         me.stroke = "transparent";
         Matter.Body.setDensity(me, 0.0001); //normal is 0.001
         // Matter.Body.setStatic(me, true); //make static  (disables taking damage)
@@ -11387,8 +11778,7 @@ const spawn = {
         };
     },
     trainBoss(x, y, radius = 50, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 0, radius, "rgba(255,0,155,1)") // "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, "rgba(255,0,155,1)") // "rgb(201,202,225)");
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.015); //normal is 0.001
         me.damageReduction = 1
@@ -11593,8 +11983,7 @@ const spawn = {
         };
     },
     trainBoss2(x, y, radius = 50, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 0, radius, "rgba(255, 255, 0, 1)") // "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, "rgba(255, 255, 0, 1)") // "rgb(201,202,225)");
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.015); //normal is 0.001
         me.damageReduction = 1
@@ -11862,8 +12251,7 @@ const spawn = {
         }
     },
     slashBoss(x, y, radius = 80) {
-        mobs.spawn(x, y, 5, radius, "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(201,202,225)");
         me.tier = 1
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         me.isBoss = true;
@@ -11990,8 +12378,7 @@ const spawn = {
         }
     },
     slasher(x, y, radius = 33 + Math.ceil(Math.random() * 30)) {
-        mobs.spawn(x, y, 5, radius, "rgb(201,202,225)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(201,202,225)");
         me.tier = 1
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         me.accelMag = 0.0008 * simulation.accelScale * spawn.fasterMobs(1.2);
@@ -12063,8 +12450,7 @@ const spawn = {
         }
     },
     slasher2(x, y, radius = 33 + Math.ceil(Math.random() * 30)) {
-        mobs.spawn(x, y, 6, radius, "rgb(180,199,245)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgb(180,199,245)");
         me.tier = 2
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         me.accelMag = 0.001 * simulation.accelScale * spawn.fasterMobs(1.2);
@@ -12131,8 +12517,7 @@ const spawn = {
     },
     slasher3(x, y, radius = 33 + Math.ceil(Math.random() * 30)) {
         const sides = 6
-        mobs.spawn(x, y, sides, radius, "rgb(95, 61, 188)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(95, 61, 188)");
         me.tier = 3
         Matter.Body.rotate(me, 2 * Math.PI * Math.random());
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001
@@ -12218,8 +12603,7 @@ const spawn = {
     },
     slasher4(x, y, radius = 40) {
         const sides = 5
-        mobs.spawn(x, y, sides, radius, "rgb(100, 100, 100)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(100, 100, 100)");
         me.tier = 4
         Matter.Body.setDensity(me, 0.0065); //normal is 0.001
         me.accelMag = 0.0004 * simulation.accelScale * spawn.fasterMobs(1.2);
@@ -12312,8 +12696,7 @@ const spawn = {
     },
     slasher5(x, y, radius = 45) {
         const sides = 6
-        mobs.spawn(x, y, sides, radius, "rgb(255, 255, 255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(255, 255, 255)");
         me.tier = 4
         Matter.Body.setDensity(me, 0.009); //normal is 0.001
         me.accelMag = 0.0006 * spawn.fasterMobs(1.2)
@@ -12385,8 +12768,7 @@ const spawn = {
     spiker(x, y, radius = 35 + Math.ceil(Math.random() * 30)) {
         const sides = 6
 
-        mobs.spawn(x, y, sides, radius, "rgb(0,200,180)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(0,200,180)");
         Matter.Body.setDensity(me, 0.0015); //normal is 0.001
         me.accelMag = 0.05;
         me.g = 0.0032; //required if using this.gravity
@@ -12492,8 +12874,7 @@ const spawn = {
         me.spearColor = ["rgba(100,100,255,0.1)", "rgba(100,100,255,0.5)"] //purple
     },
     sneakBoss(x, y, radius = 70) {
-        mobs.spawn(x, y, 5, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "transparent");
         me.tier = 2
         Matter.Body.setDensity(me, 0.001); //extra dense //normal is 0.001 //makes effective life much larger
         me.isBoss = true;
@@ -12594,8 +12975,7 @@ const spawn = {
         };
     },
     sneaker(x, y, radius = 15 + Math.ceil(Math.random() * 10)) {
-        mobs.spawn(x, y, 5, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "transparent");
         me.tier = 3
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001 //makes effective life much larger
         me.accelMag = 0.001 * Math.sqrt(simulation.accelScale) * spawn.fasterMobs(1.2);
@@ -12622,8 +13002,7 @@ const spawn = {
         };
     },
     sneakyStriker(x, y, radius = 35) {
-        mobs.spawn(x, y, 7, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, "transparent");
         me.tier = 4
         Matter.Body.setDensity(me, 0.0045); //normal is 0.001
         me.accelMag = 0.0008 * spawn.fasterMobs(1.2)
@@ -12698,8 +13077,7 @@ const spawn = {
         };
     },
     ghoster(x, y, radius = 50 + Math.ceil(Math.random() * 90)) {
-        mobs.spawn(x, y, 7, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 7, radius, "transparent");
         me.tier = 3
         me.seeAtDistance2 = 500000;
         const speed = spawn.fasterMobs(1.2)
@@ -12787,8 +13165,7 @@ const spawn = {
     },
     bomberBoss(x, y, radius = 88) {
         //boss that drops bombs from above and holds a set distance from player
-        mobs.spawn(x, y, 3, radius, "rgba(255,0,200,0.5)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgba(255,0,200,0.5)");
         me.tier = 3
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.0025 + 0.00009 * Math.sqrt(simulation.difficulty)); //extra dense //normal is 0.001 //makes effective life much larger
@@ -12830,8 +13207,7 @@ const spawn = {
         };
     },
     shooter(x, y, radius = 25 + Math.ceil(Math.random() * 50)) {
-        mobs.spawn(x, y, 3, radius, "rgb(255,100,150)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgb(255,100,150)");
         me.tier = 1
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         me.isVerticesChange = true
@@ -12857,8 +13233,7 @@ const spawn = {
         };
     },
     shooterBoss(x, y, radius = 110, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 3, radius, "rgb(255,70,180)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgb(255,70,180)");
         me.tier = 1
         spawn.fixInPlace(me, 0.00004, 0.2, 120) //after a delay in case the level gets flipped left right
 
@@ -12932,8 +13307,7 @@ const spawn = {
         spawn.zoomerBossSetup(x, y, radius, { tier: 4, color: "rgb(45, 10, 35)", healthBar: "healthBar4", density: 0.004, damageReduction: 0.3, fireFreq: 0.015, fireRate: 0.7 })
     },
     zoomerBossSetup(x, y, radius, o) { //shared by zoomerBoss2 and zoomerBoss4, a diamond that grows noses on two points, then fires a zoomBullet out of each
-        mobs.spawn(x, y, 4, radius, o.color);
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, 4, radius, o.color);
         me.tier = o.tier
         me.isBoss = true;
         Matter.Body.setVertices(me, Matter.Vertices.rotate(me.vertices, Math.PI / 4, me.position)) //points left, right, up, and down, vertices[3] is the right nose and vertices[1] the left
@@ -13068,8 +13442,7 @@ const spawn = {
             const rotCenter = angle0 ? Vector.rotate(center, angle0) : center
             const rotVerts = angle0 ? verts.map(v => Vector.rotate(v, angle0)) : verts
             const fill = spec.fill ?? (spec.isVulnerable ? vulnFill : armorFill)
-            mobs.spawn(x + rotCenter.x, y + rotCenter.y, 3, 20, fill)
-            const part = mob[mob.length - 1]
+            const part = mobs.spawn(x + rotCenter.x, y + rotCenter.y, 3, 20, fill)
             Matter.Body.setVertices(part, rotVerts)
             Matter.Body.setDensity(part, density)
             part.angle = part.anglePrev = angle0
@@ -13377,8 +13750,7 @@ const spawn = {
             for (let col = 0; col < tailCols; col++) {
                 const r = (0.23 - 0.08 * (col / (tailCols - 1))) * s
                 const lx = R + (col + 0.45) * tailSpacing
-                mobs.spawn(x + lx, y + ly, 6, r, "#fff")
-                const seg = mob[mob.length - 1]
+                const seg = mobs.spawn(x + lx, y + ly, 6, r, "#fff")
                 Matter.Body.setDensity(seg, 0.0003)
                 seg.tier = o.tier
                 seg.isInvulnerable = true
@@ -13527,8 +13899,7 @@ const spawn = {
     zoomBullet(x, y, tier = 1, side = 1, zoomSpeed = spawn.zoomBulletTier(tier).zoomSpeed) { //a mob bullet that flies nearly straight until it touches the map, then zooms along the map's edge like a zoomer, the way it was going, side is 1 for right and -1 for left, its look, zoom speed, and lifespan come from its tier, pass zoomSpeed to change it, set its velocity after spawning, spawn.zoomBulletTier(tier).speed is the usual
         const t = spawn.zoomBulletTier(tier)
         const sides = 6
-        mobs.spawn(x, y, sides, t.radius, t.color);
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, sides, t.radius, t.color);
         me.tier = tier
         me.stroke = "transparent";
         me.onHit = function () {
@@ -13625,8 +13996,7 @@ const spawn = {
     },
     bullet(x, y, tier, radius = 9, sides = 0) {
         //bullets
-        mobs.spawn(x, y, sides, radius, "rgb(255,0,0)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(255,0,0)");
         me.tier = tier
         me.stroke = "transparent";
         me.onHit = function () {
@@ -13649,8 +14019,7 @@ const spawn = {
         };
     },
     bomb(x, y, radius = 9, sides = 5) {
-        mobs.spawn(x, y, sides, radius, "rgb(255,0,0)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(255,0,0)");
         me.stroke = "transparent";
         me.onHit = function () {
             this.explode(this.mass * 120);
@@ -13700,8 +14069,7 @@ const spawn = {
         };
     },
     sniper(x, y, radius = 35 + Math.ceil(Math.random() * 30)) {
-        mobs.spawn(x, y, 3, radius, "transparent"); //"rgb(25,0,50)")
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "transparent"); //"rgb(25,0,50)")
         me.tier = 3
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         me.isVerticesChange = true
@@ -13813,8 +14181,7 @@ const spawn = {
         };
     },
     sniperBullet(x, y, radius = 9, sides = 5, isExplode = true) { //bullets
-        mobs.spawn(x, y, sides, radius, "rgb(255,0,155)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgb(255,0,155)");
         me.tier = 3
         me.stroke = "transparent";
         me.onHit = function () {
@@ -13854,8 +14221,7 @@ const spawn = {
         };
     },
     launcherOne(x, y, radius = 30 + Math.ceil(Math.random() * 40)) {
-        mobs.spawn(x, y, 3, radius, "rgb(150,150,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgb(150,150,255)");
         me.tier = 3
         Matter.Body.setDensity(me, 0.0012); //normal is 0.001
         me.accelMag = 0.0001 * spawn.fasterBoss(1.2)
@@ -13885,8 +14251,7 @@ const spawn = {
         };
     },
     launcher(x, y, radius = 30 + Math.ceil(Math.random() * 40)) {
-        mobs.spawn(x, y, 3, radius, "rgb(150,150,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgb(150,150,255)");
         me.tier = 1
         me.accelMag = 0.00004 * simulation.accelScale * spawn.fasterBoss(1.2);
         me.fireFreq = Math.floor((420 + 90 * Math.random() * simulation.CDScale) * spawn.fasterMobs(0.6))
@@ -13917,8 +14282,7 @@ const spawn = {
         };
     },
     launchPusher(x, y, radius = 30) {
-        mobs.spawn(x, y, 5, radius, "rgb(150,150,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(150,150,255)");
         me.tier = 4
         Matter.Body.setDensity(me, 0.0048); //normal is 0.001
         me.accelMag = 0.0008 * spawn.fasterBoss(1.2)
@@ -13986,8 +14350,7 @@ const spawn = {
         };
     },
     launcherBoss(x, y, radius = 90, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 6, radius, "rgb(150,150,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgb(150,150,255)");
         me.tier = 1
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.0022 + 0.00015 * Math.sqrt(simulation.difficulty)); //extra dense //normal is 0.001 //makes effective life much larger
@@ -14029,8 +14392,7 @@ const spawn = {
         };
     },
     fabricatorBoss(x, y, radius = 90, isSpawnBossPowerUp = true) {
-        mobs.spawn(x, y, 6, radius, "#000");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "#000");
         me.tier = 4
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.0022 + 0.00015 * Math.sqrt(simulation.difficulty)); //extra dense //normal is 0.001 //makes effective life much larger
@@ -14087,8 +14449,7 @@ const spawn = {
         };
     },
     grenadierBoss(x, y, radius = 95) {
-        mobs.spawn(x, y, 6, radius, "rgb(0,235,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgb(0,235,255)");
         me.tier = 1
         me.isBoss = true;
 
@@ -14140,8 +14501,7 @@ const spawn = {
         };
     },
     grenadier(x, y, radius = 50) {
-        mobs.spawn(x, y, 3, radius, "rgb(0,235,255)"); //rgb(255,100,200)
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgb(0,235,255)"); //rgb(255,100,200)
         me.tier = 1
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         me.isVerticesChange = true
@@ -14176,8 +14536,7 @@ const spawn = {
         };
     },
     freezer(x, y, radius = 40) {
-        mobs.spawn(x, y, 3, radius, "rgb(0,0,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "rgb(0,0,255)");
         me.tier = 3
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
         me.isVerticesChange = true
@@ -14218,8 +14577,7 @@ const spawn = {
         };
     },
     mortar(x, y, radius = 40 + Math.ceil(Math.random() * 20)) {
-        mobs.spawn(x, y, 3, radius, "transparent"); //rgb(255,100,200)
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 3, radius, "transparent"); //rgb(255,100,200)
         me.tier = 4
         Matter.Body.setDensity(me, 0.0045); //normal is 0.001
         me.vertices = Matter.Vertices.rotate(me.vertices, Math.PI, me.position); //make the pointy side of triangle the front
@@ -14299,8 +14657,7 @@ const spawn = {
         };
     },
     grenade(x, y, tier, lifeSpan = 90 + Math.ceil(60 / simulation.accelScale), pulseRadius = Math.min(550, 250 + simulation.difficulty * 3), size = 3) {
-        mobs.spawn(x, y, 4, size, "rgb(215,0,190)"); //rgb(215,80,190)
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, size, "rgb(215,0,190)"); //rgb(215,80,190)
         me.tier = tier
         me.stroke = "transparent";
         me.onHit = function () {
@@ -14350,8 +14707,7 @@ const spawn = {
         };
     },
     freezeGrenade(x, y, tier = null, lifeSpan = 90, pulseRadius = 230 + 10 * tier, size = 3) {
-        mobs.spawn(x, y, 4, size, "rgb(0,0,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, size, "rgb(0,0,255)");
         me.tier = tier
         me.stroke = "transparent";
         me.onHit = function () {
@@ -14458,8 +14814,7 @@ const spawn = {
         }
     },
     shieldingBoss(x, y, radius = 200) {
-        mobs.spawn(x, y, 6, radius, "rgb(150, 150, 255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgb(150, 150, 255)");
         me.tier = 1
         spawn.fixInPlace(me, 0.0001, 1, 120) //after a delay in case the level gets flipped left right
 
@@ -14502,8 +14857,7 @@ const spawn = {
         };
     },
     defendingBoss(x, y, radius = 200) {
-        mobs.spawn(x, y, 6, radius, "rgba(66, 66, 246, 1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 6, radius, "rgba(66, 66, 246, 1)");
         me.tier = 4
         spawn.fixInPlace(me, 0.0001, 1, 120) //after a delay in case the level gets flipped left right
 
@@ -14564,8 +14918,7 @@ const spawn = {
         };
     },
     conductorBoss(x, y, radius = 100) {
-        mobs.spawn(x, y, 4, radius, "rgb(68, 68, 68)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "rgb(68, 68, 68)");
         me.tier = 3
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.0045); //normal is 0.001 //makes effective life much larger
@@ -14625,8 +14978,7 @@ const spawn = {
         };
     },
     timeSkipBoss(x, y, radius = 50) {
-        mobs.spawn(x, y, 15, radius, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 15, radius, "transparent");
         me.tier = 3
         me.memory = 240
         me.isBoss = true;
@@ -14761,8 +15113,7 @@ const spawn = {
         };
     },
     streamBoss(x, y, radius = 110) {
-        mobs.spawn(x, y, 5, radius, "rgb(245,180,255)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 5, radius, "rgb(245,180,255)");
         me.tier = 1
         me.isBoss = true;
         // me.accelMag = 0.00023 * simulation.accelScale;
@@ -14845,8 +15196,7 @@ const spawn = {
     },
     seeker(x, y, tier = 1, radius = 8, sides = 6) {
         //bullets
-        mobs.spawn(x, y, sides, radius, "rgba(255,0,255,1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgba(255,0,255,1)");
         me.tier = tier
         me.stroke = "transparent";
         me.onHit = function () {
@@ -14871,21 +15221,20 @@ const spawn = {
             this.timeLimit();
         };
     },
-    AStar(x, y, tier = 2, radius = 8, sides = 6) { //a seeker that flies around walls and never runs out of time, unless it can't find the player for 4 seconds, from tier 3 it's 1.5x faster and its color shows how far it still has to fly
+    AStar(x, y, tier = 2, radius = 12, sides = 6) { //a seeker that flies around walls and never runs out of time, unless it can't find the player for 4 seconds, from tier 3 it's 1.5x faster and its color shows how far it still has to fly
         const isTier3 = tier > 2
-        mobs.spawn(x, y, sides, radius, "rgba(255,110,0,1)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, sides, radius, "rgba(255,110,0,1)");
         me.tier = tier
         me.stroke = "transparent";
         me.onHit = function () {
             this.explode(this.mass * 20);
         };
-        Matter.Body.setDensity(me, 0.000015); //normal is 0.001
+        Matter.Body.setDensity(me, 0.000015 * (8 / radius) ** 2); //the same mass as a seeker at any size, so it isn't tougher and doesn't hit harder
         me.health = 0.05 //dies to almost anything
-        const speed = spawn.fasterBoss(1.2) * (isTier3 ? 1.5 : 1)
+        const speed = 0.8 * spawn.fasterBoss(1.2) * (isTier3 ? 1.5 : 1)
         me.frictionAir = 0.025 * speed
-        const topAccel = 20 * me.frictionAir / simulation.delta ** 2 //a top speed of 20, so it can't pass through thin platforms
-        me.accelMag = Math.min(topAccel, 0.000425 * simulation.accelScale * speed ** 2) //2.5x the push and air friction of a seeker, the same top speed with tighter turns
+        const topAccel = 16 * me.frictionAir / simulation.delta ** 2 //a top speed of 16, so it can't pass through thin platforms
+        me.accelMag = Math.min(topAccel, 0.000425 * simulation.accelScale * speed ** 2) //0.8x the top speed of a seeker, with tighter turns
         me.friction = 0 //slides off corners instead of getting stuck on them
         me.frictionStatic = 0
         me.restitution = 0.5;
@@ -14925,8 +15274,7 @@ const spawn = {
         };
     },
     spawner(x, y, radius = 55 + Math.ceil(Math.random() * 50)) {
-        mobs.spawn(x, y, 4, radius, "rgb(255,150,0)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "rgb(255,150,0)");
         me.tier = 2
         me.g = 0.0004; //required if using this.gravity
         me.accelMag = 0.001 * simulation.accelScale * spawn.fasterMobs(1.2);
@@ -14947,8 +15295,7 @@ const spawn = {
         };
     },
     spawns(x, y, tier = 2, radius = 15) {
-        mobs.spawn(x, y, 4, radius, "rgb(255,0,0)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "rgb(255,0,0)");
         me.onHit = function () { //run this function on hitting player
             this.explode();
         };
@@ -14968,8 +15315,7 @@ const spawn = {
         };
     },
     exploder(x, y, radius = 40 + Math.ceil(Math.random() * 50)) {
-        mobs.spawn(x, y, 4, radius, "rgb(255,0,0)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 4, radius, "rgb(255,0,0)");
         me.tier = 1
         Matter.Body.setDensity(me, 0.0013); //normal is 0.001
         me.onHit = function () {
@@ -15000,8 +15346,7 @@ const spawn = {
         };
     },
     tubeWormBoss(x, y, radius = 40) {
-        mobs.spawn(x, y, 0, radius, "rgb(167, 0, 114)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 0, radius, "rgb(167, 0, 114)");
         me.tier = 1
         Matter.Body.setDensity(me, 0.06); //extra dense //normal is 0.001 //makes effective life much larger
         me.isBoss = true;
@@ -15184,8 +15529,7 @@ const spawn = {
             ...options
         }
         const rgb = o.rgb
-        mobs.spawn(x, y, 0, radius, `rgb(${rgb})`);
-        const me = mob[mob.length - 1];
+        const me = mobs.spawn(x, y, 0, radius, `rgb(${rgb})`);
         me.tier = o.tier
         me.isBoss = true;
         Matter.Body.setDensity(me, o.density); //normal is 0.001
@@ -15239,8 +15583,7 @@ const spawn = {
             powerUps.spawnBossPowerUp(this.position.x, this.position.y)
         };
         me.shedFragment = function () { //stentor fragments regrow into small stentors
-            mobs.spawn(this.position.x, this.position.y, 0, 17, `rgb(${rgb})`);
-            const frag = mob[mob.length - 1];
+            const frag = mobs.spawn(this.position.x, this.position.y, 0, 17, `rgb(${rgb})`);
             frag.tier = this.tier
             frag.isDropPowerUp = false
             frag.leaveBody = false
@@ -15356,7 +15699,7 @@ const spawn = {
             const along = this.state === "extend" ? targetDist + this.radius : Math.max(this.stalkMin, targetDist - 220)
             const length = this.state === "contract" ? this.stalkMin : Math.min(this.stalk, this.reach, along)
             const goal = Vector.add(foot, Vector.mult(this.state === "contract" ? normal : aim, length))
-            const accel = { feed: 0.0006 * o.speed, extend: 0.002 * o.speed, contract: 0.0022 }[this.state] //fast moves stay under about 20px per cycle so it can't pass through thin platforms
+            const accel = { feed: 0.0006 * o.speed, extend: 0.003 * o.speed, contract: 0.0022 }[this.state]
             const toGoal = Vector.sub(goal, this.position)
             const dist = Vector.magnitude(toGoal)
             if (dist > 1) {
@@ -15551,8 +15894,7 @@ const spawn = {
         const tailRadius = 300
 
         const color1 = "rgb(235,180,255)"
-        mobs.spawn(x + tailRadius * Math.cos(angle), y + tailRadius * Math.sin(angle), 8, radius, color1); //"rgb(55,170,170)"
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x + tailRadius * Math.cos(angle), y + tailRadius * Math.sin(angle), 8, radius, color1); //"rgb(55,170,170)"
         me.tier = 3
         me.isBoss = true;
         me.accelMag = (0.0001 + 0.0004 * Math.sqrt(simulation.accelScale)) * spawn.fasterBoss(1.2)
@@ -15618,8 +15960,7 @@ const spawn = {
     dragonFlyBoss(x, y, radius = 42) { //snake boss with a laser head
         let angle = Math.PI
         const tailRadius = 300
-        mobs.spawn(x + tailRadius * Math.cos(angle), y + tailRadius * Math.sin(angle), 8, radius, "#000"); //"rgb(55,170,170)"
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x + tailRadius * Math.cos(angle), y + tailRadius * Math.sin(angle), 8, radius, "#000"); //"rgb(55,170,170)"
         me.tier = 1
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.002); //extra dense //normal is 0.001 //makes effective life much larger
@@ -15699,8 +16040,7 @@ const spawn = {
         }
     },
     snakeBody(x, y, tier, radius = 10) {
-        mobs.spawn(x, y, 8, radius, "rgba(0,180,180,0.4)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 8, radius, "rgba(0,180,180,0.4)");
         me.tier = tier
         me.collisionFilter.mask = cat.bullet | cat.player | cat.body //| cat.mob 
         me.damageReduction = 0.031
@@ -15738,8 +16078,7 @@ const spawn = {
     tetherBoss(x, y, constraint = { x: x, y: y - 500 }, radius = 90) { //constraint is where its tether is pinned, above it if not given
         // constrained mob boss for the towers level
         // often has a ring of mobs around it
-        mobs.spawn(x, y, 8, radius, "rgb(0,60,80)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 8, radius, "rgb(0,60,80)");
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.0006 + 0.0001 * Math.sqrt(simulation.difficulty)); //extra dense //normal is 0.001 //makes effective life much larger
         me.damageReduction = 0.27
@@ -15810,8 +16149,7 @@ const spawn = {
     tetherBoss4(x, y, constraint = { x: x, y: y - 500 }, radius = 90) { //constraint is where its tether is pinned, above it if not given
         // constrained mob boss for the towers level
         // often has a ring of mobs around it
-        mobs.spawn(x, y, 8, radius, "rgb(0,60,80)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 8, radius, "rgb(0,60,80)");
         me.isBoss = true;
         me.tier = 4
         Matter.Body.setDensity(me, 0.0006 + 0.0001 * Math.sqrt(simulation.difficulty)); //extra dense //normal is 0.001 //makes effective life much larger
@@ -15875,8 +16213,7 @@ const spawn = {
     //chance = Math.min(0.02 + simulation.difficulty * 0.005, 0.2) + tech.duplicationChance()
     shield(target, x, y, chance = (level.isMobShields ? 4 : 1) * Math.min(0.02 + simulation.difficulty * 0.005, 0.2)) {
         if (this.allowShields && Math.random() < chance) {
-            mobs.spawn(x, y, 6, target.radius + 30, "rgba(220,220,255,0.9)");
-            let me = mob[mob.length - 1];
+            let me = mobs.spawn(x, y, 6, target.radius + 30, "rgba(220,220,255,0.9)");
             Matter.Body.rotate(me, Math.random() * Math.PI);
             Matter.Body.setDensity(me, 0.00001) //very low density to not mess with the original mob's motion
             me.stroke = "transparent";
@@ -15955,8 +16292,7 @@ const spawn = {
     },
     groupShield(targets, x, y, radius, stiffness = 0.4) {
         const nodes = targets.length
-        mobs.spawn(x, y, 9, radius, "rgba(220,220,255,0.9)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, 9, radius, "rgba(220,220,255,0.9)");
         me.stroke = "rgb(220,220,255)";
         Matter.Body.setDensity(me, 0.00001) //very low density to not mess with the original mob's motion
         me.frictionAir = 0;
@@ -16005,8 +16341,7 @@ const spawn = {
     },
     orbital(who, radius, phase, speed) {
         // for (let i = 0, len = 7; i < len; i++) spawn.orbital(me, radius + 250, 2 * Math.PI / len * i)
-        mobs.spawn(who.position.x, who.position.y, 8, 12, "rgb(255,0,150)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(who.position.x, who.position.y, 8, 12, "rgb(255,0,150)");
         me.stroke = "transparent";
         Matter.Body.setDensity(me, 0.01); //normal is 0.001
         me.leaveBody = false;
@@ -16052,8 +16387,7 @@ const spawn = {
     orbitalBoss(x, y, radius = 70) {
         const nodeBalance = Math.random()
         const nodes = Math.min(15, Math.floor(2 + 4 * nodeBalance + 0.75 * Math.sqrt(simulation.difficulty)))
-        mobs.spawn(x, y, nodes, radius, "rgb(255,0,150)");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(x, y, nodes, radius, "rgb(255,0,150)");
         me.tier = 1
         me.isBoss = true;
         Matter.Body.setDensity(me, 0.0018 + 0.00015 * Math.sqrt(simulation.difficulty)); //extra dense //normal is 0.001 //makes effective life much larger
@@ -16240,8 +16574,7 @@ const spawn = {
     wireHead() {
         //not a mob, just a graphic for level 1
         const breakingPoint = 1300
-        mobs.spawn(breakingPoint, -100, 0, 7.5, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(breakingPoint, -100, 0, 7.5, "transparent");
         me.collisionFilter.category = cat.body;
         me.collisionFilter.mask = cat.map;
         me.inertia = Infinity;
@@ -16308,8 +16641,7 @@ const spawn = {
     wireKnee() {
         //not a mob, just a graphic for level 1
         const breakingPoint = 1425
-        mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
         //touch nothing
         me.collisionFilter.category = cat.body;
         me.collisionFilter.mask = cat.map;
@@ -16359,8 +16691,7 @@ const spawn = {
     wireKneeLeft() {
         //not a mob, just a graphic for level 1
         const breakingPoint = 1400
-        mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
         //touch nothing
         me.collisionFilter.category = cat.body;
         me.collisionFilter.mask = cat.map;
@@ -16410,8 +16741,7 @@ const spawn = {
     wireFoot() {
         //not a mob, just a graphic for level 1
         const breakingPoint = 1350
-        mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
         //touch nothing
         me.collisionFilter.category = cat.body;
         me.collisionFilter.mask = cat.map;
@@ -16460,8 +16790,7 @@ const spawn = {
     wireFootLeft() {
         //not a mob, just a graphic for level 1
         const breakingPoint = 1325
-        mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
-        let me = mob[mob.length - 1];
+        let me = mobs.spawn(breakingPoint, -100, 0, 2, "transparent");
         //touch nothing
         me.collisionFilter.category = cat.body;
         me.collisionFilter.mask = cat.map;

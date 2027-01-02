@@ -12,7 +12,7 @@ const autopilotBuild = {
         drones: { value: 19, upgrades: "exponential growth|ablative drones|standardization|delivery drone|von Neumann probe|brushless motor|axial flux motor|path integration|incendiary ammunition" },
         foam: { value: 11, upgrades: "adhesive|electrostatic induction|necrophage|uncertainty principle|surface tension|aerogel|Marangoni effect|cavitation|foam fractionation|laminar flow|ideal gas law|pressure vessel|capacitor bank" },
         harpoon: { value: 12, upgrades: "ceramics|railgun|Bitter electromagnet|alternator|autonomous defense|rebar|maul|wear|spalling|Bessemer process|smelting|UHMWPE|induction furnace|brittle|quasiparticles|polyurethane foam|fragmentation" },
-        mine: { value: 5, upgrades: "gauge|supercritical fission|irradiated|shock wave|booby trap|elephants toothpaste|blast ball|laser-mines|sentry|extended magazine" },
+        mine: { value: 5, upgrades: "needle gun|gauge|supercritical fission|irradiated|shock wave|booby trap|elephants toothpaste|blast ball|laser-mines|sentry|extended magazine" },
         laser: { value: 15, upgrades: "quasiparticles|optical tweezers|optical amplifier|relativistic momentum|iridescence|lens|compound lens|specular reflection|optical cavity|diffraction grating|collimator|diffuse beam|output coupler|delayed-choice|acousto-optic modulator|infrared diode|dye laser|free-electron laser|pulse" },
     },
     fields: {
@@ -88,7 +88,7 @@ const autopilotBuild = {
         ["dark matter", 16, "axion|dark energy|dark star|ghost particle|entropic gravity|MACHO", "uses or improves dark matter"],
         ["MACHO", 16, "baryon|galactic halo", "strengthens the outside-dark-matter build"],
         ["Pauli exclusion|spin-statistics theorem|fermion|spin-statistics", 15, "abelian group", "turns invulnerability into damage"],
-        ["mass driver|additive manufacturing|tokamak", 14, "Halbach array|inflation|restitution|flywheel|buckling|fragmentation", "gets more out of blocks already in use"],
+        ["mass driver|additive manufacturing|tokamak", 14, "Halbach array|inflation|restitution|flywheel|remanence|buckling|fragmentation", "gets more out of blocks already in use"],
         ["reaction inhibitor", 16, "cascading failure", "more enemies reach the finishing threshold sooner"],
         ["aperture", 14, "diaphragm", "adds defense to the oscillating damage build"],
         ["conchoidal|demineralization|thermal runaway|shear stress|zoospore vector", 9, "remineralization|demineralization|thermal runaway|shear stress", "reward continued kills"],

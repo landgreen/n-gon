@@ -73,7 +73,7 @@ const levelElements = {
         code(text) { return String(text).split(" ").filter(name => levelElements.collision.names.includes(name)).map(name => `cat.${name}`).join(" | ") || "0" },
         isDefault(el) { return el.collides === levelElements.collision.defaults[el.type] },
     },
-    linkSources: ["button", "toggle", "keyhole", "zone", "tripwire", "scale", "mobClear", "logic"], //turn linked elements on and off, each has linkOn(el, runtime) and linkCode(el, name), see button
+    linkSources: ["button", "toggle", "keyhole", "zone", "tripwire", "scale", "target", "mobClear", "logic"], //turn linked elements on and off, each has linkOn(el, runtime) and linkCode(el, name), see button
     orLinkProp() { return levelElements.prop.ref("orLink", levelElements.linkSources, { isShown: el => el.orLink !== null && el.orLink !== undefined }) }, //a second link, on while either is, set by linking a second button to it, only shown once it's set
     isLinkedTo: (el, source) => el.link === source.id || el.orLink === source.id,
     isLinkFull: el => !!el.link && !!el.orLink, //two links is the most, a third is refused, see levelEditor.linkTo()
@@ -87,6 +87,9 @@ const levelElements = {
     refKeys(el) { //the props that hold other elements' ids, like a door's button
         const type = levelElements.types[el.type]
         return type ? type.props.filter(prop => prop.kind === "ref").map(prop => prop.key) : []
+    },
+    holdKeys(el) { //the ref props that hold what it's attached to, not the button a joint is linked to
+        return levelElements.types[el.type]?.holdKeys || levelElements.refKeys(el)
     },
     isRefTo(el, key, other) { //can el's ref prop key point at other
         const prop = levelElements.types[el.type]?.props.find(p => p.key === key)
@@ -201,7 +204,7 @@ const levelElements = {
     },
     isRotatable(el) {
         const type = levelElements.types[el.type]
-        return !!type && (type.group === "shape" || !!type.isVertexEditable || !!type.rotate)
+        return !!type && (type.group === "shape" || !!type.isVertexEditable || !!type.rotate) && (!type.canRotate || type.canRotate(el))
     },
     pivot(el) { //what a single element turns around
         const type = levelElements.types[el.type]
@@ -256,6 +259,31 @@ const levelElements = {
         if (!levelElements.isRotatable(el)) return levelElements.orbit(el, degrees, center)
         levelElements.setPoints(el, levelElements.points(el).map(p => levelElements.rotatePoint(p, center, degrees)))
     },
+    //scaling, the inspector's scale(2), maps and blocks grow or shrink around center, anything else only moves, so a selection of many keeps its layout
+    scalePoint(p, center, factor) { //rounded like rotatePoint()
+        const round = n => Math.round(n * 1000) / 1000
+        return { x: round(center.x + (p.x - center.x) * factor), y: round(center.y + (p.y - center.y) * factor) }
+    },
+    isScalable: el => levelElements.types[el.type]?.group === "shape",
+    checkScale(el, factor) { //why it can't be that size, or ""
+        if (!Number.isFinite(factor) || factor <= 0) return "needs a positive size"
+        if (!levelElements.isScalable(el)) return ""
+        if (!el.vertices) {
+            const w = el.width * factor, h = el.height * factor
+            if (!Number.isFinite(w) || !Number.isFinite(h) || Math.max(w, h) > 1e6) return "too big"
+            return Math.min(w, h) < 1 ? "too small" : "" //rects can be thinner than other shapes
+        }
+        const points = levelElements.points(el).map(p => levelElements.scalePoint(p, el, factor))
+        if (points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.max(Math.abs(p.x), Math.abs(p.y)) > 1e7)) return "too big"
+        return levelElements.checkPoints(points, el)
+    },
+    scale(el, factor, center = levelElements.pivot(el)) {
+        if (levelElements.isScalable(el)) return levelElements.setPoints(el, levelElements.points(el).map(p => levelElements.scalePoint(p, center, factor)))
+        const b = levelElements.bounds(el)
+        const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+        const to = levelElements.scalePoint(from, center, factor)
+        levelElements.move(el, to.x - from.x, to.y - from.y, true)
+    },
     //flipping, the inspector's flip buttons, axis "x" mirrors left and right, "y" up and down, around center
     //shapes and paths mirror their outline, a type with flip(el, axis, center) mirrors its own way, anything else only moves
     flipPoint: (p, axis, center) => axis === "x" ? { x: 2 * center.x - p.x, y: p.y } : { x: p.x, y: 2 * center.y - p.y },
@@ -267,6 +295,7 @@ const levelElements = {
     flip(el, axis, center = levelElements.pivot(el)) {
         const type = levelElements.types[el.type]
         if (el.forceAngle !== undefined) el.forceAngle = levelElements.flipAngle(el.forceAngle, axis) //a block's force mirrors with it
+        if (el.beltSpeed && (axis === "x" || !el.isBeltTopOnly)) el.beltSpeed = -el.beltSpeed //clockwise is counterclockwise in a mirror, upside down the top is a different side that still goes the same way
         if (el.turned) levelElements.addTurned(el, -2 * el.turned) //mirrored, it's turned the other way
         if (type && type.flip) return type.flip(el, axis, center)
         if (type && (type.group === "shape" || type.isVertexEditable)) return levelElements.setPoints(el, levelElements.points(el).map(p => levelElements.flipPoint(p, axis, center)))
@@ -362,8 +391,11 @@ const levelElements = {
             if (prop.kind === "number") {
                 if (value === null && defaults[key] === null) continue
                 const number = typeof value === "string" && value.trim() !== "" ? Number(value) : value
-                if (typeof number === "number" && Number.isFinite(number)) owner[key] = number
-                else fallback()
+                const min = typeof prop.min === "function" ? prop.min(owner) : prop.min
+                const max = typeof prop.max === "function" ? prop.max(owner) : prop.max
+                if (typeof number === "number" && Number.isFinite(number)) {
+                    owner[key] = min !== undefined && number < min ? min : max !== undefined && number > max ? max : number
+                } else fallback()
             } else if (prop.kind === "bool") {
                 if (typeof value !== "boolean") fallback()
             } else if (prop.kind === "text" || prop.kind === "color") {
@@ -463,8 +495,8 @@ const levelElements = {
     isHeld(el, data = levelData.data) { //a constraint or another element points at it, a held block always shows up, chance would leave its constraint without a body
         return !!data && data.elements.some(other => other !== el && levelElements.refKeys(other).some(key => other[key] === el.id))
     },
-    isConstrained(el, data = levelData.data) { //a constraint holds it as body or anchor
-        return !!data && data.elements.some(other => other.type === "constraint" && (other.body === el.id || other.anchor === el.id))
+    isConstrained(el, data = levelData.data) { //a constraint, joint, or rope holds it as body or anchor
+        return !!data && data.elements.some(other => ["constraint", "joint", "rope"].includes(other.type) && (other.body === el.id || other.anchor === el.id))
     },
     center(el) { //what vertices are written around, the centroid for shapes, the middle for rects, or x, y for point/circle elements like buzzsaw
         const type = levelElements.types[el.type]
@@ -505,7 +537,8 @@ const levelElements = {
             const lengths = Math.hypot(ab.x, ab.y) * Math.hypot(bc.x, bc.y)
             if (lengths < 1) return "two vertices are in the same spot"
             const cross = ab.x * bc.y - ab.y * bc.x
-            if (Math.abs(cross) > 1e-6 * lengths) { //vertices in a straight line are fine
+            const offLine = 0.01 * Math.hypot(c.x - a.x, c.y - a.y) //b this close to the line from a to c is on it, saved vertices are rounded
+            if (Math.abs(cross) > Math.max(1e-6 * lengths, offLine)) { //vertices in a straight line are fine
                 if (sign && Math.sign(cross) !== sign) return "has to be convex, no dents"
                 sign = Math.sign(cross)
             }
@@ -536,20 +569,36 @@ const levelElements = {
         delete el.width
         delete el.height
     },
-    regularPoints(box, sides) { //a regular shape stretched to fill box, flat side down
-        const unit = []
-        for (let i = 0; i < sides; i++) {
-            const angle = Math.PI / 2 + Math.PI / sides + 2 * Math.PI * i / sides
-            unit.push({ x: Math.cos(angle), y: Math.sin(angle) })
-        }
-        const b = levelElements.boundsOf(unit)
-        const round = n => Math.round(n * 1000) / 1000
-        return unit.map(p => ({ x: round(box.x + (p.x - b.x) / b.width * box.width), y: round(box.y + (p.y - b.y) / b.height * box.height) }))
+    isRectangle(el) { //4 sides with square corners, a rect or one that's turned
+        const points = levelElements.points(el)
+        return points.length === 4 && points.every((p, i) => {
+            const a = points[(i + 3) % 4]
+            const b = points[(i + 1) % 4]
+            const dot = (a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y)
+            return Math.abs(dot) < 1e-3 * Math.hypot(a.x - p.x, a.y - p.y) * Math.hypot(b.x - p.x, b.y - p.y)
+        })
     },
-    pathText(el) { //vertices around the center, written like spawn.mapVertex: "x y  x y  x y"
+    maxCorner(el) { //the biggest roundPoints() size for a rectangle, half its shorter side
+        const [a, b, c] = levelElements.points(el)
+        return Math.min(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y)) / 2
+    },
+    roundPoints(points, size) { //cuts straight across each corner, size along both of its edges, like spawn.bodyRectCorner
+        const n = points.length
+        const round = value => Math.round(value * 1000) / 1000
+        const along = (from, to) => {
+            const scale = size / Math.hypot(to.x - from.x, to.y - from.y)
+            return { x: round(from.x + (to.x - from.x) * scale), y: round(from.y + (to.y - from.y) * scale) }
+        }
+        const cuts = points.flatMap((p, i) => [along(p, points[(i + n - 1) % n]), along(p, points[(i + 1) % n])])
+        return cuts.filter((p, i) => { //two cuts that meet in the middle of a side are one vertex
+            const next = cuts[(i + 1) % cuts.length]
+            return Math.hypot(next.x - p.x, next.y - p.y) > 0.5
+        })
+    },
+    pathText(el, separator = "  ") { //vertices around the center, written like spawn.mapVertex: "x y  x y  x y"
         const c = levelElements.center(el)
         const n = value => Number(value.toFixed(3))
-        return levelElements.points(el).map(p => `${n(p.x - c.x)} ${n(p.y - c.y)}`).join("  ")
+        return levelElements.points(el).map(p => `${n(p.x - c.x)} ${n(p.y - c.y)}`).join(separator)
     },
     parsePath(el, text) { //pathText back to world points, or an error
         const numbers = String(text).match(/-?(\d+\.?\d*|\.\d+)(e-?\d+)?/gi) || []
@@ -669,6 +718,8 @@ levelElements.define("exit", {
 //*********************************************************************
 // shapes, drawn with the editor's draw tool, a rect or a list of vertices around x, y
 //*********************************************************************
+levelElements.beltLinks = ["runs belt", "stops belt", "toggles belt"] //a linked map piece's triggered states that control its belt, the piece itself stays
+levelElements.isBeltLink = el => el.surface === "belt" && levelElements.beltLinks.includes(el.on)
 levelElements.setSurface = (el, value) => { //surface preset updates Matter friction so blocks slide or stick on it too
     el.surface = value
     if (value === "slippery") {
@@ -681,7 +732,22 @@ levelElements.setSurface = (el, value) => { //surface preset updates Matter fric
         el.friction = el.type === "block" ? 0.05 : 0.1
         if (el.type === "block") el.frictionStatic = 0.5
     }
+    if (value !== "belt" && levelElements.beltLinks.includes(el.on)) el.on = "appears"
 }
+
+levelElements.beltArgs = el => { //without its last defaults
+    const args = [el.beltSpeed, el.beltGrip, el.beltLook, el.isBeltTopOnly], defaults = [undefined, 2, "dashes", true]
+    while (args.at(-1) === defaults[args.length - 1]) args.pop()
+    return args
+}
+levelElements.beltProps = () => [
+    levelElements.prop.bool("isBeltTopOnly", { isShown: el => el.surface === "belt" }),
+    levelElements.prop.number("beltSpeed", { step: 1, isShown: el => el.surface === "belt" }),
+    levelElements.prop.number("beltGrip", { step: 0.5, min: 0, isShown: el => el.surface === "belt" }),
+    levelElements.prop.select("beltLook", Object.keys(level.beltLooks), { isShown: el => el.surface === "belt" }),
+]
+levelElements.makeSurface = (who, el) => el.surface === "belt" ? level.belt(who, ...levelElements.beltArgs(el)) : level.surface(who, el.surface)
+levelElements.surfaceCode = (who, el) => el.surface === "belt" ? `level.belt(${who}, ${levelElements.args(...levelElements.beltArgs(el))})` : `level.surface(${who}, ${levelElements.args(el.surface)})`
 
 levelElements.define("map", {
     isSnappable: true, //smart snap lines it up with other snappable pieces, see docs/level-editor.md
@@ -690,17 +756,18 @@ levelElements.define("map", {
     isLinkable: true,
     handlesLink: true, //appears or disappears instead of only running while it's on
     writesLink: true, //its code() uses context.link, edited, its link can't change
-    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, surface: "normal", friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears", isStartsOn: true }),
+    defaults: () => ({ x: 0, y: 0, width: 100, height: 100, surface: "normal", isBeltTopOnly: true, beltSpeed: 6, beltGrip: 2, beltLook: "dashes", friction: 0.1, restitution: 0, collides: levelElements.collision.defaults.map, link: null, orLink: null, on: "appears", isStartsOn: true }),
     props: [
         ...levelElements.rect(),
-        levelElements.prop.select("surface", ["normal", "slippery", "sticky"], { write: levelElements.setSurface }),
+        levelElements.prop.select("surface", ["normal", "slippery", "sticky", "belt"], { write: levelElements.setSurface }),
+        ...levelElements.beltProps(),
         levelElements.prop.number("friction", { step: 0.05, min: 0, isShown: el => !el.surface || el.surface === "normal" }),
         levelElements.prop.number("restitution", { step: 0.1, min: 0 }),
         levelElements.prop.mask("collides"),
         levelElements.prop.ref("link", levelElements.linkSources),
         levelElements.orLinkProp(),
-        levelElements.prop.select("on", ["appears", "disappears", "toggle"], { label: "triggered state", isShown: el => !!(el.link || el.orLink) }), //what it does when its link turns on
-        levelElements.prop.bool("isStartsOn", { isShown: el => !!(el.link || el.orLink) && el.on === "toggle" }),
+        levelElements.prop.select("on", el => el.surface === "belt" ? ["appears", "disappears", "toggle", ...levelElements.beltLinks] : ["appears", "disappears", "toggle"], { label: "triggered state", isShown: el => !!(el.link || el.orLink) }), //what it does when its link turns on
+        levelElements.prop.bool("isStartsOn", { isShown: el => !!(el.link || el.orLink) && levelElements.isToggleLink(el) }),
     ],
     overlay(el) { //a linked map piece can be gone, so its outline always shows
         if (!el.link && !el.orLink) return
@@ -710,15 +777,14 @@ levelElements.define("map", {
         const who = map[map.length] = levelElements.matterBody(el, { friction: el.friction, restitution: el.restitution })
         if (!levelElements.collision.isDefault(el)) who.collisionMask = levelElements.collision.mask(el.collides) //level.addToWorld() uses it in place of the usual mask
         const hasLink = !!(el.link || el.orLink)
-        const surface = el.surface && el.surface !== "normal" ? level.surface(who, el.surface) : null
+        const surface = el.surface && el.surface !== "normal" ? levelElements.makeSurface(who, el) : null
         if (!hasLink && !surface) return
         return {
             custom() {
-                if (hasLink) {
-                    const state = levelData.linkOn(el)
-                    level.setMapPart(who, state === null || (el.on === "disappears" ? !state : state)) //without its button or toggle it stays
-                }
-                if (surface) surface.do()
+                const state = hasLink ? levelData.linkOn(el) : null
+                const isBeltLink = levelElements.isBeltLink(el)
+                if (hasLink && !isBeltLink) level.setMapPart(who, state === null || (el.on === "disappears" ? !state : state)) //without its button or toggle it stays
+                if (surface) surface.do(!isBeltLink || state !== (el.on === "stops belt"))
             },
             ...(surface ? { top() { surface.draw() } } : {}),
         }
@@ -733,14 +799,15 @@ levelElements.define("map", {
         const hasSurface = el.surface && el.surface !== "normal"
         if (!link && !hasSurface) return { setup }
         setup.push(`const ${name} = map[map.length - 1];`)
-        const custom = []
-        if (link) custom.push(`level.setMapPart(${name}, ${el.on === "disappears" ? link.off : link.on}); //${el.on === "toggle" ? "toggles each time its link turns on" : `${el.on} while it's on`}`)
+        const custom = [], top = []
+        const isBeltLink = link && levelElements.isBeltLink(el)
+        if (link && !isBeltLink) custom.push(`level.setMapPart(${name}, ${el.on === "disappears" ? link.off : link.on}); //${el.on === "toggle" ? "toggles each time its link turns on" : `${el.on} while it's on`}`)
         if (hasSurface) {
-            setup.push(`const ${name}Surface = level.surface(${name}, ${levelElements.args(el.surface)});`)
-            custom.push(`${name}Surface.do();`)
-            return { setup, custom, top: [`${name}Surface.draw();`] }
+            setup.push(`const ${name}Surface = ${levelElements.surfaceCode(name, el)};`)
+            custom.push(`${name}Surface.do(${isBeltLink ? (el.on === "stops belt" ? link.off : link.on) : ""});`)
+            top.push(`${name}Surface.draw();`)
         }
-        return { setup, custom }
+        return { setup, custom, ...(top.length ? { top } : {}) }
     },
 })
 
@@ -748,7 +815,7 @@ levelElements.define("block", {
     isSnappable: true,
     group: "shape",
     color: "rgba(140,140,140,0.85)",
-    defaults: () => ({ x: 0, y: 0, width: 50, height: 50, density: 0.001, surface: "normal", friction: 0.05, frictionStatic: 0.5, frictionAir: 0.001, restitution: 0, velocityX: 0, velocityY: 0, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, isHoldable: true, isNoSpin: false, isImmutable: false, collides: levelElements.collision.defaults.block, chance: 1 }),
+    defaults: () => ({ x: 0, y: 0, width: 50, height: 50, density: 0.001, surface: "normal", isBeltTopOnly: true, beltSpeed: 6, beltGrip: 2, beltLook: "dashes", friction: 0.05, frictionStatic: 0.5, frictionAir: 0.001, restitution: 0, velocityX: 0, velocityY: 0, hasForce: false, force: 0.5, forceAngle: 0, forceMode: "steady", forcePeriod: 120, isHoldable: true, isNoSpin: false, isImmutable: false, isLevelPart: false, collides: levelElements.collision.defaults.block, chance: 1 }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("density", { step: 0.0005, min: 0.00001 }),
@@ -758,7 +825,8 @@ levelElements.define("block", {
             read: el => Math.round(el.density * levelElements.area(el) * 100) / 100,
             write(el, value) { el.density = value / levelElements.area(el) },
         }),
-        levelElements.prop.select("surface", ["normal", "slippery", "sticky"], { write: levelElements.setSurface }),
+        levelElements.prop.select("surface", ["normal", "slippery", "sticky", "belt"], { write: levelElements.setSurface }),
+        ...levelElements.beltProps(),
         levelElements.prop.number("friction", { step: 0.05, min: 0, isShown: el => !el.surface || el.surface === "normal" }),
         levelElements.prop.number("frictionStatic", { step: 0.1, min: 0, isShown: el => !el.surface || el.surface === "normal" }), //how hard it is to start sliding, Matter's default is 0.5
         levelElements.prop.number("frictionAir", { step: 0.001, min: 0 }),
@@ -769,9 +837,10 @@ levelElements.define("block", {
         levelElements.prop.number("forceAngle", { step: 15, tip: "the way it pushes in degrees, 0 is right, 90 is up", isShown: el => el.hasForce }),
         levelElements.prop.select("forceMode", ["steady", "wave"], { tip: "steady always pushes, wave pushes back and forth, on a constraint it swings", isShown: el => el.hasForce }),
         levelElements.prop.number("forcePeriod", { step: 10, min: 2, tip: "frames for one push there and back, 60 is a second, on a constraint a period near how long it takes to swing builds up the biggest swing", isShown: el => el.hasForce && el.forceMode === "wave" }),
-        levelElements.prop.bool("isHoldable"), //false is isNotHoldable, the field can't pick it up
+        levelElements.prop.bool("isLevelPart"), //level.setLevelPart(), like a door or spinner
+        levelElements.prop.bool("isHoldable", { isShown: el => !el.isLevelPart }), //false is isNotHoldable, the field can't pick it up
         levelElements.prop.bool("isNoSpin"), //inertia Infinity, it slides but never turns
-        levelElements.prop.bool("isImmutable"), //isImmutable, like a key, tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back instead of removing it
+        levelElements.prop.bool("isImmutable", { isShown: el => !el.isLevelPart }), //isImmutable, like a key, tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back instead of removing it
         levelElements.prop.mask("collides"),
         levelElements.prop.number("chance", { step: 0.1, min: 0, isShown: el => !levelElements.isHeld(el) }), //of showing up each time the level loads, like spawn.bodyRect's chance, always shows in the editor, a block a constraint holds always shows up
     ],
@@ -800,9 +869,10 @@ levelElements.define("block", {
         if (!levelElements.collision.isDefault(el)) who.collisionMask = who.collisionFilter.mask //picking it up and letting go puts this mask back
         Composite.add(engine.world, who)
         who.classType = "body"
+        if (el.isLevelPart) level.setLevelPart(who)
         if (!el.hasForce && (!el.surface || el.surface === "normal")) return
         const push = el.hasForce ? level.pushBody(who, el.force, el.forceAngle * Math.PI / 180, el.forceMode === "wave" ? el.forcePeriod : 0) : null
-        const surface = el.surface && el.surface !== "normal" ? level.surface(who, el.surface) : null
+        const surface = el.surface && el.surface !== "normal" ? levelElements.makeSurface(who, el) : null
         return {
             custom() {
                 if (push) push.do()
@@ -821,8 +891,9 @@ levelElements.define("block", {
         if (el.density !== 0.001) setup.push(`Matter.Body.setDensity(body[body.length - 1], ${levelElements.args(el.density)});`)
         if (el.isNoSpin) setup.push(`Matter.Body.setInertia(body[body.length - 1], Infinity); //slides but never turns`)
         if (el.velocityX || el.velocityY) setup.push(`Matter.Body.setVelocity(body[body.length - 1], { x: ${levelElements.args(el.velocityX)}, y: ${levelElements.args(el.velocityY)} });`)
-        if (!el.isHoldable) setup.push(`body[body.length - 1].isNotHoldable = true;`)
-        if (el.isImmutable) setup.push(`body[body.length - 1].isImmutable = true;`)
+        if (el.isLevelPart) setup.push(`level.setLevelPart(body[body.length - 1]); //can't hurt mobs, be picked up, or be destroyed`)
+        if (!el.isHoldable && !el.isLevelPart) setup.push(`body[body.length - 1].isNotHoldable = true;`)
+        if (el.isImmutable && !el.isLevelPart) setup.push(`body[body.length - 1].isImmutable = true;`)
         if (!levelElements.collision.isDefault(el)) setup.push(`body[body.length - 1].collisionFilter.mask = body[body.length - 1].collisionMask = ${levelElements.collision.code(el.collides)}; //collisionMask is put back after it's held`)
         const forceName = `${name}Force`
         const surfaceName = `${name}Surface`
@@ -832,12 +903,13 @@ levelElements.define("block", {
             const period = el.forceMode === "wave" ? `, ${levelElements.args(el.forcePeriod)}` : ""
             setup.push(`${hasChance ? "" : "const "}${forceName} = level.pushBody(body[body.length - 1], ${levelElements.args(el.force)}, ${levelElements.args(el.forceAngle)} * Math.PI / 180${period});`)
         }
-        if (hasSurface) setup.push(`${hasChance ? "" : "const "}${surfaceName} = level.surface(body[body.length - 1], ${levelElements.args(el.surface)});`)
+        if (hasSurface) setup.push(`${hasChance ? "" : "const "}${surfaceName} = ${levelElements.surfaceCode("body[body.length - 1]", el)};`)
         const custom = [
             ...(el.hasForce ? [`${hasChance ? `if (${forceName}) ` : ""}${forceName}.do();`] : []),
             ...(hasSurface ? [`${surfaceName}${hasChance ? "?." : "."}do();`] : []),
         ]
-        const extra = { ...(custom.length ? { custom } : {}), ...(hasSurface ? { top: [`${surfaceName}${hasChance ? "?." : "."}draw();`] } : {}) }
+        const top = hasSurface ? [`${surfaceName}${hasChance ? "?." : "."}draw();`] : []
+        const extra = { ...(custom.length ? { custom } : {}), ...(top.length ? { top } : {}) }
         if (isHeld) setup.push(`const ${name} = body[body.length - 1];`)
         if (el.chance >= 1 || isHeld) return { setup, ...extra }
         if (setup.length === 1 && !el.vertices) { //spawn.bodyRect has a chance argument
@@ -890,9 +962,10 @@ levelElements.define("boost", {
     }),
 })
 
-levelElements.define("mover", { //conveyor belt
+levelElements.define("mover", { //conveyor belt, only in older levels, a map piece with a belt does the same and more
+    addsAs: { type: "map", width: 500, height: 25, surface: "belt", beltSpeed: -6, on: "runs belt" }, //what its add button makes
     isSnappable: true,
-    tip: "conveyor belt, pushes the player, blocks, and mobs along it, speed sets the direction",
+    tip: "conveyor belt, its top carries everything on it, beltSpeed sets the direction, it's a map piece with a belt surface, any map or block can be one too",
     group: "element",
     defaults: () => ({ x: 0, y: -25, width: 500, height: 25, speed: -6 }),
     props: [...levelElements.rect(), levelElements.prop.number("speed", { step: 1 })],
@@ -1078,51 +1151,73 @@ levelElements.define("spinner", { //block pinned at its center, a rect, or with 
 levelElements.define("wind", {
     tip: "pushes the player, blocks, and power ups inside it, isFloat cancels gravity",
     group: "element",
-    defaults: () => ({ x: 0, y: -400, width: 400, height: 400, vx: 0, vy: -0.01, isFloat: false }),
+    defaults: () => ({ x: 0, y: -400, width: 400, height: 400, vx: 0, vy: -0.01, isFloat: false, isDust: false }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("vx", { step: 0.005 }),
         levelElements.prop.number("vy", { step: 0.005 }),
         levelElements.prop.bool("isFloat"), //cancels gravity inside
+        levelElements.prop.bool("isDust"), //windField's dust instead of the blue background
     ],
     build(el) {
-        const wind = level.wind(el.x, el.y, el.width, el.height, { x: el.vx, y: el.vy }, el.isFloat)
+        const wind = level.wind(el.x, el.y, el.width, el.height, { x: el.vx, y: el.vy }, el.isFloat, el.isDust)
         return {
             custom() { wind.draw() },
             top() { if (!m.isTimeDilated) wind.do() },
         }
     },
     code: (el, name) => ({
-        setup: [`const ${name} = level.wind(${levelElements.args(el.x, el.y, el.width, el.height)}, { x: ${levelElements.args(el.vx)}, y: ${levelElements.args(el.vy)} }${el.isFloat ? ", true" : ""});`],
+        setup: [`const ${name} = level.wind(${levelElements.args(el.x, el.y, el.width, el.height)}, { x: ${levelElements.args(el.vx)}, y: ${levelElements.args(el.vy)} }${el.isDust ? `, ${!!el.isFloat}, true` : el.isFloat ? ", true" : ""});`],
         custom: [`${name}.draw();`],
         top: [`if (!m.isTimeDilated) ${name}.do();`],
     }),
 })
 
 levelElements.define("slime", { //level.hazard
-    tip: "hurts the player while they're inside it, with rise it starts empty and fills up, linked it fills while on and drains while off",
+    tip: "hurts the player while they're inside it, with rise it can fill up, drain, or do both over and over, linked it does that while on",
     group: "element",
-    handlesLink: true, //with rise it drains while off instead of stopping
+    handlesLink: true, //with rise it goes back the other way while off instead of stopping
     writesLink: true, //its code() uses context.link
-    defaults: () => ({ x: 0, y: -100, width: 400, height: 100, damage: 0.0025, rise: 0 }),
+    defaults: () => ({ x: 0, y: -100, width: 400, height: 100, damage: 0.0025, rise: 0, move: "rises", minHeight: 0, isFloating: true }),
     props: [
         ...levelElements.rect(),
         levelElements.prop.number("damage", { step: 0.0005, min: 0 }),
-        levelElements.prop.number("rise", { step: 0.5, min: 0 }), //how fast it fills a cycle, 0 is always full, see hazard.level()
+        levelElements.prop.number("rise", { step: 0.5, min: 0 }), //how fast it moves a cycle, 0 is always full, see hazard.level()
+        levelElements.prop.select("move", ["rises", "falls", "rises and falls"], { isShown: el => el.rise > 0 }),
+        levelElements.prop.number("minHeight", { isGrid: true, min: 0, isShown: el => el.rise > 0 }),
+        levelElements.prop.bool("isFloating"), //see level.floatBlock()
     ],
-    overlay(el) { //how high it fills
-        if (el.rise) ctx.strokeRect(el.x, el.y, el.width, el.height)
+    lowest: el => Math.min(el.minHeight, el.height), //how deep it is when it's drained
+    overlay(el) { //how high it fills, and how low it drains
+        if (!el.rise) return
+        ctx.strokeRect(el.x, el.y, el.width, el.height)
+        const low = this.lowest(el)
+        if (!low) return
+        ctx.setLineDash([10, 8])
+        ctx.beginPath()
+        ctx.moveTo(el.x, el.y + el.height - low)
+        ctx.lineTo(el.x + el.width, el.y + el.height - low)
+        ctx.stroke()
+        ctx.setLineDash([])
     },
     build(el) {
         const slime = level.hazard(el.x, el.y, el.width, el.height, el.damage)
-        if (el.rise) { //starts empty
-            slime.height = 0
-            slime.min.y = slime.max.y
+        slime.isFloating = el.isFloating
+        if (el.rise) {
+            slime.minHeight = this.lowest(el)
+            if (el.move !== "falls") { //starts low
+                slime.height = slime.minHeight
+                slime.min.y = slime.max.y - slime.height
+            }
         }
         return {
             custom() {
                 const state = levelData.linkOn(el)
-                if (el.rise) slime.level(state !== false, el.rise)
+                if (el.rise) {
+                    if (el.move === "falls") slime.level(state === false, el.rise)
+                    else if (el.move === "rises") slime.level(state !== false, el.rise)
+                    else if (state !== false) slime.levelRiseFall(el.rise)
+                }
                 if (el.rise || state !== false) slime.query()
             },
         }
@@ -1130,9 +1225,15 @@ levelElements.define("slime", { //level.hazard
     code(el, name, context) {
         const link = context && context.link(el)
         const setup = [`const ${name} = level.hazard(${levelElements.args(el.x, el.y, el.width, el.height, el.damage)});`]
+        if (el.isFloating) setup.push(`${name}.isFloating = true; //blocks float in it`)
         if (!el.rise) return { setup, custom: [link ? `if (${link.on}) ${name}.query();` : `${name}.query();`] }
-        setup.push(`${name}.height = 0; //starts empty and rises`, `${name}.min.y = ${name}.max.y;`)
-        return { setup, custom: [link ? `${name}.level(${link.on}, ${levelElements.args(el.rise)}); //fills while on, drains while off` : `${name}.levelRise(${levelElements.args(el.rise)});`, `${name}.query();`] }
+        const low = this.lowest(el), rate = levelElements.args(el.rise)
+        if (low) setup.push(`${name}.minHeight = ${levelElements.args(low)}; //how deep it is at its lowest`)
+        if (el.move !== "falls") setup.push(`${name}.height = ${levelElements.args(low)}; //starts ${low ? "low" : "empty"} and rises`, `${name}.min.y = ${name}.max.y${low ? ` - ${levelElements.args(low)}` : ""};`)
+        const move = el.move === "falls" ? (link ? `${name}.level(${link.off}, ${rate}); //drains while on, fills while off` : `${name}.levelFall(${rate});`)
+            : el.move === "rises" ? (link ? `${name}.level(${link.on}, ${rate}); //fills while on, drains while off` : `${name}.levelRise(${rate});`)
+                : `${link ? `if (${link.on}) ` : ""}${name}.levelRiseFall(${rate});`
+        return { setup, custom: [move, `${name}.query();`] }
     },
 })
 
@@ -2031,7 +2132,7 @@ levelElements.isCodeEditable = el => { //its code can be edited in the info box:
     const type = levelElements.types[el.type] //code naming other elements, like a door's button or a constraint's block, keeps up with their names, see levelData.editedRefs()
     return !!type && !!type.code && !type.codeAll && !type.isCode && !type.isSingleton && type.canEditCode !== false
 }
-levelElements.isToggleLink = el => el.runs === "toggle" || (el.type === "map" && el.on === "toggle")
+levelElements.isToggleLink = el => el.runs === "toggle" || (el.type === "map" && (el.on === "toggle" || (el.on === "toggles belt" && el.surface === "belt")))
 levelElements.runsProp = (canToggle = true) => canToggle
     ? levelElements.prop.select("runs", ["on", "off", "toggle"], { label: "triggered state", isShown: el => !!(el.link || el.orLink) }) //what a linked element does with its link, only shown once it has one
     : levelElements.prop.select("runs", ["while on", "while off"], { isShown: el => !!(el.link || el.orLink) })
@@ -2378,7 +2479,7 @@ levelElements.define("scale", { //level.scale, shaped like a button, a pad that'
     isSnappable: true,
     isAddedAs: "button", //not in the add menu, a button's info box turns it into one
     modes: levelElements.triggerModes,
-    tip: "amber pad like a taller, wider button that's on while at least mass sits on it, its gauge fills as weight goes on, stacks count, the player is 5 and a 50 × 50 block is 2.5, linked doors open and linked elements run while it's on",
+    tip: "amber pad like a taller, wider button that's on while at least mass sits on it, its gauge fills as weight goes on, whatever is stacked on it counts, the player is 5 and a 50 × 50 block is 2.5, linked doors open and linked elements run while it's on",
     group: "element",
     defaults: () => ({ x: 0, y: 0, width: 189, mass: 6 }),
     props: [
@@ -2416,6 +2517,43 @@ levelElements.define("scale", { //level.scale, shaped like a button, a pad that'
         return {
             setup: [`const ${name} = level.scale(${levelElements.args(el.x, el.y, ...extra)});`],
             custom: [`${name}.query();`, `${name}.draw();`],
+        }
+    },
+})
+
+levelElements.define("target", { //level.target, turns like a one way platform, angle is the way it faces
+    isSnappable: true,
+    tip: "a plate that turns on when something hits it hard enough, like a thrown block or a big fall, linked doors open and linked elements run, it can go on a wall or ceiling, it flashes to show how close a hit was",
+    group: "element",
+    defaults: () => ({ x: 0, y: -20, width: 150, height: 20, angle: 90, hit: 80, on: "stays on" }),
+    props: [
+        ...levelElements.rect(),
+        levelElements.prop.number("angle", { step: 15 }),
+        levelElements.prop.number("hit", { step: 5, min: 5, tip: "how hard it has to be hit, mass times speed, the player running into it is about 65, a thrown 50 × 50 block or landing from a full jump is about 110" }),
+        levelElements.prop.select("on", ["stays on", "toggles", "for a second"], { tip: "stays on is on for good once it's hit, toggles switches each time it's hit" }),
+    ],
+    ...Object.fromEntries(["turned", "outlinePoints", "bounds", "contains", "handles", "dragHandle", "rotate", "flip"].map(key => [key, levelElements.types.oneWay[key]])),
+    overlay: el => levelElements.drawLinks(el, { x: el.x + el.width / 2, y: el.y + el.height / 2 }),
+    linkOn: (el, runtime) => runtime.target ? runtime.target.isOn : null,
+    linkCode: (el, name) => ({ on: `${name}.isOn`, off: `!${name}.isOn` }),
+    build(el) {
+        const target = level.target(el.x, el.y, el.width, el.height, el.angle * Math.PI / 180, el.hit, el.on)
+        return {
+            target,
+            custom() { target.query() },
+            top() { target.draw() },
+        }
+    },
+    code(el, name) {
+        const a = levelElements.args
+        const extra = el.on !== "stays on" ? [a(el.hit), a(el.on)] : el.hit !== 80 ? [a(el.hit)] : []
+        const args = [a(el.x, el.y, el.width)]
+        if (extra.length || el.angle !== 90) args.push(a(el.height), `${a(el.angle)} * Math.PI / 180`, ...extra)
+        else if (el.height !== 20) args.push(a(el.height))
+        return {
+            setup: [`const ${name} = level.target(${args.join(", ")});`],
+            custom: [`${name}.query();`],
+            top: [`${name}.draw();`],
         }
     },
 })
@@ -3023,21 +3161,67 @@ levelElements.define("path", { //lines and shapes of any outline, drawn behind o
 })
 
 //*********************************************************************
-levelElements.define("drip", { //level.drip, a drop that falls from x, y over and over
+levelElements.define("drip", { //level.drip, a drop that falls over and over from a random spot between x and x2, the same x is one spot
     isDrawing: true, //only drawn, to top and to bottom change what's on top
-    tip: "a drop that falls over and over and disappears, length is how far, period is cycles between drops (60 is a second), it's only for looks",
+    tip: "a drop that falls over and over and disappears, each drop starts at a random spot from xMin to xMax, length is how far, the next one comes a random time from periodMin to periodMax later, in cycles (60 is a second), it's only for looks",
     group: "element",
-    defaults: () => ({ x: 0, y: -600, length: 600, period: 100, color: "hsla(160, 100%, 35%, 0.5)", layer: "under player" }),
+    defaults: () => ({ x: 0, x2: 0, y: -600, length: 600, period: 100, periodMax: 140, color: "hsla(160, 100%, 35%, 0.5)", layer: "under player" }),
     props: [
-        ...levelElements.position(),
+        levelElements.prop.number("x", {
+            label: "xMin",
+            isGrid: true,
+            tip: "the farthest left a drop starts, game units, the same as xMax always falls from one spot",
+            write(el, value) { //past the other end it brings it along
+                el.x = value
+                el.x2 = Math.max(value, el.x2)
+            },
+        }),
+        levelElements.prop.number("x2", {
+            label: "xMax",
+            isGrid: true,
+            tip: "the farthest right a drop starts, game units, the same as xMin always falls from one spot",
+            write(el, value) {
+                el.x2 = value
+                el.x = Math.min(value, el.x)
+            },
+        }),
+        levelElements.prop.number("y", { isGrid: true }),
         levelElements.prop.number("length", { isGrid: true, min: 10 }),
-        levelElements.prop.number("period", { step: 10, min: 1 }),
+        levelElements.prop.number("period", {
+            label: "periodMin",
+            step: 10,
+            min: 1,
+            tip: "the shortest time between drops in cycles, 60 is a second, the same as periodMax is a steady drip",
+            write(el, value) {
+                el.period = value
+                el.periodMax = Math.max(value, el.periodMax)
+            },
+        }),
+        levelElements.prop.number("periodMax", {
+            step: 10,
+            min: 1,
+            tip: "the longest time between drops in cycles, 60 is a second, the same as periodMin is a steady drip",
+            write(el, value) {
+                el.periodMax = value
+                el.period = Math.min(value, el.period)
+            },
+        }),
         levelElements.prop.color("color"),
         levelElements.prop.select("layer", levelElements.layers),
     ],
-    bounds: el => ({ x: el.x - 12, y: el.y - 12, width: 24, height: el.length + 24 }),
-    handles: el => [{ id: "end", x: el.x, y: el.y + el.length }],
-    dragHandle(el, id, point, min) { el.length = Math.max(min, 10, point.y - el.y) },
+    bounds: el => ({ x: el.x - 12, y: el.y - 12, width: el.x2 - el.x + 24, height: el.length + 24 }),
+    move(el, dx, dy) {
+        el.x += dx
+        el.x2 += dx
+        el.y += dy
+    },
+    handles: el => [{ id: "min", x: el.x, y: el.y }, { id: "max", x: el.x2, y: el.y }, { id: "end", x: (el.x + el.x2) / 2, y: el.y + el.length }],
+    dragHandle(el, id, point, min) {
+        if (id === "end") return el.length = Math.max(min, 10, point.y - el.y)
+        const other = id === "min" ? el.x2 : el.x //dragged past the other end they trade places, so from one spot it widens either way
+        el.x = Math.min(point.x, other)
+        el.x2 = Math.max(point.x, other)
+    },
     overlay(el) { //the way it falls
         ctx.setLineDash([6, 8])
         ctx.lineWidth = 2
@@ -3045,17 +3229,24 @@ levelElements.define("drip", { //level.drip, a drop that falls from x, y over an
         ctx.beginPath()
         ctx.moveTo(el.x, el.y)
         ctx.lineTo(el.x, el.y + el.length)
+        if (el.x2 !== el.x) {
+            ctx.moveTo(el.x2, el.y)
+            ctx.lineTo(el.x2, el.y + el.length)
+            ctx.moveTo(el.x, el.y)
+            ctx.lineTo(el.x2, el.y)
+        }
         ctx.stroke()
         ctx.setLineDash([])
     },
     build(el) {
-        const drip = level.drip(el.x, el.y, el.y + el.length, el.period, el.color)
+        const drip = level.drip(el.x, el.y, el.y + el.length, el.period, el.color, el.x2, el.periodMax)
         const draw = () => drip.draw()
         return levelElements.isOver(el) ? { top: draw } : { custom: draw }
     },
     code(el, name) {
         const draw = [`${name}.draw();`]
-        return { setup: [`const ${name} = level.drip(${levelElements.args(el.x, el.y, el.y + el.length, el.period, el.color)});`], ...(levelElements.isOver(el) ? { top: draw } : { custom: draw }) }
+        const ranges = el.periodMax !== el.period + 40 ? [el.x2, el.periodMax] : el.x2 !== el.x ? [el.x2] : [] //level.drip()'s defaults are left out
+        return { setup: [`const ${name} = level.drip(${levelElements.args(el.x, el.y, el.y + el.length, el.period, el.color, ...ranges)});`], ...(levelElements.isOver(el) ? { top: draw } : { custom: draw }) }
     },
 })
 //you can't touch these, so what reads as part of the room (a fan, a pipe) starts soft and see through, behind the map, weather and light can be brighter, players may never change the color
@@ -3281,9 +3472,9 @@ levelElements.define("ellipse", { //a filled ellipse, angle turns it, degrees co
 // x, y is the point in the level, bx, by is where it holds the block, from the block's center
 //*********************************************************************
 levelElements.turned = (offset, angle) => ({ x: offset.x * Math.cos(angle) - offset.y * Math.sin(angle), y: offset.x * Math.sin(angle) + offset.y * Math.cos(angle) }) //an offset on a body turned with it, like Matter turns a constraint's points
-levelElements.constraintBody = id => { //the physics body a constraint holds, from a block or a constrained buzzsaw
+levelElements.constraintBody = id => { //the physics body a constraint holds, from a block or a constrained buzzsaw, or a rope's mob once it spawned
     const runtime = levelData.runtimes.get(id)
-    return runtime && (runtime.bodies?.[0] || runtime.composite?.[0]) || null
+    return runtime && (runtime.bodies?.[0] || runtime.composite?.[0] || (runtime.mob?.alive && runtime.mob)) || null
 }
 levelElements.constraintEnd = el => { //where it holds its body in the level, from the target's data, or its body while the level runs, turned with it
     const target = levelData.data && levelData.find(levelData.data, el.body)
@@ -3465,6 +3656,624 @@ levelElements.define("constraint", {
 })
 
 //*********************************************************************
+// joints, level.joint(): a hinge, slider, or weld between two blocks, or a block and the level, see docs/matter-changes.md
+// x, y is where it is in the level when it starts, body is what it moves, anchor is what that's attached to, null is the level
+//*********************************************************************
+levelElements.jointKinds = { //the top of its info box switches them, each with the range it starts with
+    hinge: { min: -45, max: 45, tip: "a pin its block turns around, for doors, wheels, bridges, and windmills" },
+    slider: { min: 0, max: 300, tip: "its block only moves along a straight line and can't turn, for lifts and sliding platforms" },
+    weld: { min: -45, max: 45, tip: "glues two blocks together until it breaks" },
+}
+levelElements.jointHolds = ["block", "buzzsaw"] //what a joint can hold
+levelElements.ropeMobs = ["mob", "namedMob", "boss", "secondaryBoss"] //mobs that spawn one at a time, their runtime.mob is the mob
+levelElements.ropeHolds = [...levelElements.jointHolds, ...levelElements.ropeMobs] //what a rope can hold
+levelElements.isRopeMob = (id, data = levelData.data) => !!id && levelElements.ropeMobs.includes(levelData.find(data, id)?.type)
+levelElements.findHolds = (data, point, isStart = false, reach = 25, types = levelElements.jointHolds) => { //what's at or near a point, inside ones first with the one on top first, then the nearest, isStart looks where they start, not where they've moved to while editing
+    const gap = el => {
+        const who = !isStart && levelElements.constraintBody(el.id)
+        if (!who && el.type !== "block") return Math.max(0, Math.hypot(point.x - el.x, point.y - el.y) - (el.radius ?? levelElements.types[el.type].reach))
+        const points = who ? who.vertices : levelElements.points(el)
+        if (levelElements.isInside(points, point)) return 0
+        return Math.min(...points.map((a, i) => {
+            const b = points[(i + 1) % points.length]
+            const dx = b.x - a.x, dy = b.y - a.y
+            const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+            return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy)
+        }))
+    }
+    return data.elements.filter(el => types.includes(el.type)).reverse().map(el => ({ el, gap: gap(el) })).filter(hold => hold.gap <= reach).sort((a, b) => a.gap - b.gap).map(hold => hold.el)
+}
+levelElements.hasMotor = el => el.kind !== "weld" && el.motor !== "none"
+levelElements.jointTrip = el => 2 * 0.96 * (el.max - el.min) //how far a back and forth motor goes in a period, level.joint() turns around 2% before each limit
+levelElements.jointTrigger = el => !levelElements.hasMotor(el) || el.on === "breaks" ? "breaks" : el.on === "returns" ? "returns" : "runs" //without a motor a link can only break it
+levelElements.pinPoint = holds => { //where a new joint goes: the middle of one, the middle of where two overlap, or half way between them
+    if (holds.length === 1) return levelElements.center(holds[0])
+    const [a, b] = holds.map(el => levelElements.bounds(el))
+    const middle = (from, size) => (Math.max(a[from], b[from]) + Math.min(a[from] + a[size], b[from] + b[size])) / 2
+    return { x: Math.round(middle("x", "width")), y: Math.round(middle("y", "height")) }
+}
+levelElements.centerWeld = (el, data = levelData.data) => { //a weld that isn't close to both its blocks goes between them
+    if (el.kind !== "weld" || !data) return
+    const holds = [el.body, el.anchor].map(id => id && levelData.find(data, id))
+    if (holds.every(Boolean) && levelElements.findHolds({ elements: holds }, el, true).length < 2) Object.assign(el, levelElements.pinPoint(holds))
+}
+levelElements.define("joint", {
+    label: "hinge", //its first add button, the other kinds are named presets
+    tip: levelElements.jointKinds.hinge.tip + ", click it then a block, or drop it on a block to pin it to the level, or where two blocks overlap to join them",
+    group: "constraint",
+    names: ["slider", "weld"],
+    tips: {
+        slider: levelElements.jointKinds.slider.tip + ", click it then a block, or drop it on a block",
+        weld: levelElements.jointKinds.weld.tip + ", click it then both blocks, or drop it between two that are close, or select two first",
+    },
+    preset: kind => ({ kind, min: levelElements.jointKinds[kind].min, max: levelElements.jointKinds[kind].max, ...(kind === "slider" ? { hasLimits: true, motor: "back and forth" } : {}) }),
+    isLinkable: true,
+    handlesLink: true, //off its motor stops, the joint still holds
+    writesLink: true, //its code() uses context.link
+    rebuildWithRefs: true, //its bodies are new after they're rebuilt
+    rebuildsHeld: true, //it's made where its blocks start, so changing it puts them back there
+    holdKeys: ["body", "anchor"], //it goes away with these, not with the button it's linked to
+    defaults: () => ({ x: 0, y: -300, kind: "hinge", body: null, anchor: null, angle: 90, hasLimits: false, min: -45, max: 45, motor: "none", speed: 2, strength: 3, breakAt: 0, canCollide: false, isVisible: true, link: null, orLink: null, on: "runs" }),
+    props: [
+        ...levelElements.position(),
+        levelElements.prop.select("kind", Object.keys(levelElements.jointKinds), { isShown: () => false }), //the top of its info box switches it
+        ...[["body", "the block it moves"], ["anchor", "what the block is attached to, null is the level"]].map(([key, tip]) => levelElements.prop.ref(key, levelElements.jointHolds, {
+            tip,
+            write(el, id) {
+                if (id && id === el[key === "body" ? "anchor" : "body"]) return //it can't hold one block twice
+                el[key] = id
+                levelElements.centerWeld(el)
+            },
+        })),
+        levelElements.prop.number("angle", { step: 15, tip: "the way it slides in degrees, 0 is right, 90 is up", isShown: el => el.kind === "slider" }),
+        levelElements.prop.bool("hasLimits", {
+            tip: "stops it from going too far either way, drag the two handles",
+            isShown: el => el.kind !== "weld",
+            write(el, value) {
+                el.hasLimits = value
+                if (!value && el.motor === "back and forth") el.motor = "steady"
+            },
+        }),
+        levelElements.prop.number("min", { step: 5, tip: "how far back it goes from where it starts, degrees counterclockwise for a hinge, distance for a slider", isShown: el => el.kind !== "weld" && el.hasLimits, write(el, value) { el.min = Math.min(value, el.max) } }),
+        levelElements.prop.number("max", { step: 5, tip: "how far forward it goes from where it starts, degrees clockwise for a hinge, distance for a slider", isShown: el => el.kind !== "weld" && el.hasLimits, write(el, value) { el.max = Math.max(value, el.min) } }),
+        levelElements.prop.select("motor", ["none", "steady", "back and forth"], {
+            tip: "none swings or slides freely, steady keeps going one way, back and forth turns around at its limits",
+            isShown: el => el.kind !== "weld",
+            write(el, value) {
+                el.motor = value
+                if (value === "back and forth") el.hasLimits = true
+            },
+        }),
+        levelElements.prop.number("speed", { step: 0.5, tip: "how fast the motor goes each frame, distance for a slider, degrees clockwise for a hinge, negative is the other way, 0 is a brake", isShown: el => levelElements.hasMotor(el) }),
+        levelElements.prop.number("period", { //another way to set speed, only speed is saved
+            step: 10,
+            min: 2,
+            tip: "frames to go there and back, 60 is a second, it sets speed, a weak or blocked motor takes longer",
+            isShown: el => levelElements.hasMotor(el) && el.motor === "back and forth" && el.max > el.min,
+            read: el => el.speed ? Math.round(levelElements.jointTrip(el) / Math.abs(el.speed)) : 0,
+            write(el, value) { el.speed = Number(((el.speed < 0 ? -1 : 1) * levelElements.jointTrip(el) / Math.max(2, value)).toPrecision(6)) },
+        }),
+        levelElements.prop.number("strength", { step: 0.5, min: 0, tip: "how strong the motor is, 1 can just lift its blocks, more is needed for what's on them", isShown: el => levelElements.hasMotor(el) }),
+        levelElements.prop.number("breakAt", { step: 1, min: 0, tip: "how much it can hold before it breaks, in weights of its blocks, 0 never breaks, it turns red as it gets close" }),
+        levelElements.prop.bool("canCollide", { tip: "its two blocks can bump into each other", isShown: el => !!el.anchor }),
+        levelElements.prop.bool("isVisible", { tip: "draws the pin in game, and a slider's rail" }),
+        levelElements.prop.ref("link", levelElements.linkSources, { tip: "a button or other trigger that runs its motor or breaks it" }),
+        levelElements.orLinkProp(),
+        levelElements.prop.select("on", el => levelElements.hasMotor(el) ? ["runs", "returns", "breaks"] : ["breaks"], {
+            label: "triggered state",
+            tip: "runs: the motor only goes while it's on, returns: it also goes back to where it started while off, breaks: it comes apart",
+            isShown: el => !!(el.link || el.orLink),
+            read: el => levelElements.jointTrigger(el),
+            write(el, value) { el.on = value },
+        }),
+    ],
+    bounds: el => ({ x: el.x - 12, y: el.y - 12, width: 24, height: 24 }),
+    contains(el, p) { //its pin, it moves with its anchor
+        const at = levelElements.constraintStart(el)
+        return Math.hypot(p.x - at.x, p.y - at.y) < 14
+    },
+    canRotate: el => el.kind === "slider", //on its own, a hinge or weld looks the same turned
+    rotate(el, degrees, center) {
+        levelElements.orbit(el, degrees, center)
+        if (el.kind === "slider") el.angle = Number((el.angle - degrees).toFixed(3))
+    },
+    flip(el, axis, center) { //clockwise is counterclockwise in a mirror, a slider only turns the way it points
+        levelElements.flipPosition(el, axis, center)
+        if (el.kind === "slider") {
+            el.angle = levelElements.flipAngle(el.angle, axis)
+        } else {
+            [el.min, el.max] = [0 - el.max, 0 - el.min]
+            el.speed = 0 - el.speed
+        }
+    },
+    attach(el, data, picked) { //a new joint, or one with no block dropped on some, holds what's under it or close to it, or the block that was picked for it
+        if (el.body) return
+        const seen = { x: el.x, y: el.y }
+        const body = picked || levelElements.findHolds(data, seen)[0] || levelElements.findHolds(data, seen, true)[0]
+        if (!body) return
+        el.body = body.id
+        const who = levelElements.constraintBody(body.id)
+        if (who && levelElements.findHolds({ elements: [body] }, seen).length) { //blocks fall and swing while editing, it goes back to where it starts with the pin at the same spot on it
+            const offset = levelElements.turned({ x: el.x - who.position.x, y: el.y - who.position.y }, -who.angle)
+            const start = levelElements.center(body)
+            el.x = Math.round(start.x + offset.x)
+            el.y = Math.round(start.y + offset.y)
+        }
+        const isWeld = el.kind === "weld" //it only has to be close to both, a pin has to be on both
+        const anchor = levelElements.findHolds(data, el, true, isWeld ? 25 : 0).find(other => other !== body) || (isWeld && levelElements.findHolds(data, seen).find(other => other !== body))
+        if (!anchor) return
+        el.anchor = anchor.id
+        levelElements.centerWeld(el, data)
+    },
+    scale(el) { //how its limits look in the level: where 0 points, and the pin
+        const pin = levelElements.constraintStart(el)
+        const anchor = el.anchor && levelElements.constraintBody(el.anchor)
+        const turned = anchor ? anchor.angle : 0
+        if (el.kind === "slider") return { pin, angle: levelElements.radians(el.angle) + turned }
+        const target = el.body && levelData.data && levelData.find(levelData.data, el.body)
+        const c = target ? levelElements.center(target) : el
+        const isCentered = Math.hypot(c.x - el.x, c.y - el.y) < 1
+        return { pin, angle: (isCentered ? 0 : Math.atan2(c.y - el.y, c.x - el.x)) + turned }
+    },
+    reach: 70, //how far a hinge's limit handles are from it
+    at(el, value) { //where a limit is
+        const { pin, angle } = this.scale(el)
+        const a = el.kind === "slider" ? angle : angle + value * Math.PI / 180
+        const distance = el.kind === "slider" ? value : this.reach
+        return { x: pin.x + distance * Math.cos(a), y: pin.y + distance * Math.sin(a) }
+    },
+    handles(el) {
+        if (el.kind === "weld" || !el.hasLimits) return []
+        return ["min", "max"].map(id => ({ id, ...this.at(el, el[id]) }))
+    },
+    dragHandle(el, id, point, min) {
+        const { pin, angle } = this.scale(el)
+        const dx = point.x - pin.x
+        const dy = point.y - pin.y
+        let value = Math.round(dx * Math.cos(angle) + dy * Math.sin(angle))
+        if (el.kind === "hinge") {
+            const step = min > 1 ? 5 : 1
+            value = Math.round((Math.atan2(dy, dx) - angle) * 180 / Math.PI / step) * step
+            value = ((value + 180) % 360 + 360) % 360 - 180
+        }
+        el[id] = id === "min" ? Math.min(value, el.max) : Math.max(value, el.min)
+    },
+    summary: el => `${el.kind}(${levelElements.args(el.x, el.y)})${el.anchor ? ` from #${el.anchor}` : ""}${el.body ? ` to #${el.body}` : ""}`,
+    overlay(el) { //lines to what it holds, its limits, and which way the motor goes
+        const { pin, angle } = this.scale(el)
+        ctx.setLineDash([4, 4])
+        ctx.lineWidth = 1.5
+        ctx.strokeStyle = "rgba(0,0,0,0.45)"
+        ctx.beginPath()
+        for (const id of [el.body, el.anchor]) {
+            const who = id && levelElements.constraintBody(id)
+            if (!who) continue
+            ctx.moveTo(pin.x, pin.y)
+            ctx.lineTo(who.position.x, who.position.y)
+        }
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.lineWidth = 2
+        ctx.strokeStyle = "rgba(0,110,190,0.7)"
+        ctx.beginPath()
+        if (el.kind === "slider") {
+            const from = this.at(el, el.hasLimits ? el.min : -150)
+            const to = this.at(el, el.hasLimits ? el.max : 150)
+            ctx.moveTo(from.x, from.y)
+            ctx.lineTo(to.x, to.y)
+            for (const end of el.hasLimits ? [from, to] : []) {
+                ctx.moveTo(end.x - 8 * Math.sin(angle), end.y + 8 * Math.cos(angle))
+                ctx.lineTo(end.x + 8 * Math.sin(angle), end.y - 8 * Math.cos(angle))
+            }
+        } else if (el.kind === "hinge" && el.hasLimits) {
+            ctx.moveTo(pin.x, pin.y)
+            ctx.arc(pin.x, pin.y, this.reach, angle + el.min * Math.PI / 180, angle + Math.min(el.max, el.min + 360) * Math.PI / 180)
+            ctx.closePath()
+        }
+        if (levelElements.hasMotor(el) && el.speed) { //an arrow, both ways for back and forth
+            const forward = Math.sign(el.speed)
+            for (const way of el.motor === "back and forth" ? [1, -1] : [forward]) {
+                const a = el.kind === "slider" ? angle + (way > 0 ? 0 : Math.PI) : angle + way * 0.9 + way * Math.PI / 2
+                const tip = el.kind === "slider" ? { x: pin.x + 40 * Math.cos(a), y: pin.y + 40 * Math.sin(a) } : { x: pin.x + 24 * Math.cos(angle + way * 0.9), y: pin.y + 24 * Math.sin(angle + way * 0.9) }
+                if (el.kind === "hinge") {
+                    ctx.moveTo(pin.x + 24 * Math.cos(angle), pin.y + 24 * Math.sin(angle))
+                    ctx.arc(pin.x, pin.y, 24, angle, angle + way * 0.9, way < 0)
+                }
+                ctx.moveTo(tip.x - 9 * Math.cos(a - 0.6), tip.y - 9 * Math.sin(a - 0.6))
+                ctx.lineTo(tip.x, tip.y)
+                ctx.lineTo(tip.x - 9 * Math.cos(a + 0.6), tip.y - 9 * Math.sin(a + 0.6))
+            }
+        }
+        ctx.stroke()
+        ctx.beginPath()
+        if (el.kind === "weld") {
+            ctx.moveTo(pin.x - 7, pin.y - 7)
+            ctx.lineTo(pin.x + 7, pin.y + 7)
+            ctx.moveTo(pin.x + 7, pin.y - 7)
+            ctx.lineTo(pin.x - 7, pin.y + 7)
+            ctx.lineWidth = 4
+        } else {
+            ctx.arc(pin.x, pin.y, 9, 0, 2 * Math.PI)
+            ctx.fillStyle = el.anchor ? "rgba(0,0,0,0.4)" : "#fff" //filled when it's on a block, like a constraint
+            ctx.fill()
+        }
+        ctx.strokeStyle = el.body ? "rgba(0,0,0,0.7)" : "rgba(220,0,0,0.8)"
+        ctx.stroke()
+    },
+    settings(el, data, body, anchor, hasLink = !!(el.link || el.orLink)) { //level.joint()'s options as [key, value, code], for build() and code(), body and anchor are { code } or { mass, who }
+        const a = levelElements.args
+        const list = []
+        const add = (key, value, code = a(value)) => list.push([key, value, code])
+        const isHinge = el.kind === "hinge"
+        const toRange = value => isHinge ? value * Math.PI / 180 : value
+        const rangeCode = value => isHinge && value ? `${a(value)} * Math.PI / 180` : a(value)
+        const target = levelData.find(data, el.body)
+        const reach = Math.round(target.type === "buzzsaw" ? Math.hypot(target.x - el.x, target.y - el.y) + target.radius : Math.max(...levelElements.points(target).map(p => Math.hypot(p.x - el.x, p.y - el.y)))) //holding its weight this far out is the most turning it needs
+        const mass = anchor ? body.mass + anchor.mass : body.mass
+        const massCode = anchor ? `(${body.code}.mass + ${anchor.code}.mass)` : `${body.code}.mass`
+        const addWeights = (key, weights, isTorque) => add(key, body.mass ? weights * (isTorque ? reach : 1) * mass * simulation.gDefault : 0, `${a(weights)} * ${isTorque ? `${a(reach)} * ` : ""}${massCode} * simulation.gDefault`)
+        if (anchor) list.push(["bodyA", anchor.who, anchor.code])
+        if (el.kind === "slider") add("axis", levelElements.radians(el.angle), levelElements.angleCode(el.angle))
+        if (el.kind !== "weld" && el.hasLimits) add("limits", [toRange(el.min), toRange(el.max)], `[${rangeCode(el.min)}, ${rangeCode(el.max)}]`)
+        if (levelElements.hasMotor(el)) {
+            add("speed", toRange(el.speed), rangeCode(el.speed))
+            addWeights("strength", el.strength, isHinge)
+            if (el.motor === "back and forth") add("isBackAndForth", true)
+        }
+        const trigger = levelElements.jointTrigger(el)
+        if (hasLink && trigger !== "runs") add("trigger", trigger)
+        if (el.breakAt > 0) {
+            addWeights("breakForce", el.breakAt, false)
+            if (el.kind === "weld") addWeights("breakTorque", el.breakAt, true)
+        }
+        if (anchor && el.canCollide) add("canCollide", true)
+        return list
+    },
+    needsDo: (el, hasLink = !!(el.link || el.orLink)) => hasLink || (levelElements.hasMotor(el) && el.motor === "back and forth"),
+    build(el) {
+        const who = levelElements.constraintBody(el.body)
+        if (!who) throw levelElements.unfinished("needs a block, drag it onto one or pick one")
+        const anchor = el.anchor ? levelElements.constraintBody(el.anchor) : null
+        if (el.anchor && !anchor) throw levelElements.unfinished("its anchor is missing")
+        const settings = this.settings(el, levelData.data, { mass: who.mass, who }, anchor && { mass: anchor.mass, who: anchor })
+        const joint = level.joint(el.kind, who, el.x, el.y, Object.fromEntries(settings))
+        const isBreak = !!(el.link || el.orLink) && levelElements.jointTrigger(el) === "breaks"
+        if (this.needsDo(el) && !isBreak && levelData.linkOn(el) === false) joint.do(false) //brake before frame 1 physics
+        return {
+            ...(this.needsDo(el) ? {
+                custom() {
+                    const on = levelData.linkOn(el)
+                    joint.do(isBreak ? on === true : on !== false)
+                }
+            } : {}),
+            ...(el.isVisible ? { top() { joint.draw() } } : {}),
+        }
+    },
+    code(el, name, context) {
+        const data = context && context.data || levelData.data
+        const nameOf = id => { //the variable with its body
+            const other = id && levelData.find(data, id)
+            const variable = other && context && context.nameOf(id)
+            return variable && other.type === "buzzsaw" ? `${variable}.body` : variable
+        }
+        const who = nameOf(el.body)
+        if (!who) return { setup: [`//${levelElements.summary(el)} has no block`] }
+        const anchor = nameOf(el.anchor)
+        const link = context && context.link(el)
+        const settings = this.settings(el, data, { code: who }, anchor && { code: anchor }, !!link).map(([key, , code]) => `${key}: ${code}`)
+        const needsDo = this.needsDo(el, !!link)
+        return {
+            setup: [`${needsDo || el.isVisible ? `const ${name} = ` : ""}level.joint(${levelElements.args(el.kind)}, ${who}, ${levelElements.args(el.x, el.y)}${settings.length ? `, { ${settings.join(", ")} }` : ""});`],
+            ...(needsDo ? { custom: [`${name}.do(${link ? link.on : ""});`] } : {}),
+            ...(el.isVisible ? { top: [`${name}.draw();`] } : {}),
+        }
+    },
+})
+//*********************************************************************
+// ropes, level.rope(): only pulls when it's tight, from a point in the level or a block, over any pulleys, to a block, see docs/matter-changes.md
+// either block can be a mob instead, then it's tied once the mob spawns, see isLate()
+// body is what hangs on it, tied at bx, by from its center, anchor is what's on the other end, tied at ax, ay from its center, or null and it's tied to the level at x, y
+//*********************************************************************
+levelElements.define("rope", {
+    tip: "a block swings from it, it only pulls when it's tight and bends around the map, click it then a block or mob, or drop it on one, or select two first to tie them together, its info box can run it over pulleys or wind it in and out",
+    group: "constraint",
+    trigger: el => el.winch === "none" || el.on === "breaks" ? "breaks" : el.on === "runs" ? "runs" : "returns", //without a winch a link can only cut it
+    isLinkable: true,
+    handlesLink: true, //on runs its winch or breaks it
+    writesLink: true, //its code() uses context.link
+    rebuildWithRefs: true, //its bodies are new after they're rebuilt
+    rebuildsHeld: true, //it's as long as the way between where its blocks start, so changing it puts them back there
+    holdKeys: ["body", "anchor"],
+    maxPulleys: 10,
+    defaults: () => ({ x: 0, y: -300, body: null, bx: 0, by: 0, anchor: null, ax: 0, ay: 0, over: [], slack: 0, winch: "none", reel: 150, speed: 2, strength: 3, isWrapping: true, breakAt: 0, isVisible: true, link: null, orLink: null, on: "returns" }), //over: [[x, y], ...] pulleys, from the x, y or anchor end to the body end
+    props: [
+        ...levelElements.position().map(prop => ({ ...prop, isShown: el => !el.anchor })),
+        levelElements.prop.ref("body", levelElements.ropeHolds, { tip: "the block or mob that hangs on it, it lets go when a mob dies", write(el, id) { levelElements.types.rope.tie(el, "body", id) } }),
+        levelElements.prop.number("bx", { isGrid: true, tip: "where it's tied to the block, right of its center", isShown: el => !!el.body }),
+        levelElements.prop.number("by", { isGrid: true, tip: "where it's tied to the block, below its center", isShown: el => !!el.body }),
+        levelElements.prop.ref("anchor", levelElements.ropeHolds, { tip: "the block or mob on its other end, null ties it to the level", write(el, id) { levelElements.types.rope.tie(el, "anchor", id) } }),
+        levelElements.prop.number("ax", { isGrid: true, tip: "where it's tied to the anchor, right of its center", isShown: el => !!el.anchor }),
+        levelElements.prop.number("ay", { isGrid: true, tip: "where it's tied to the anchor, below its center", isShown: el => !!el.anchor }),
+        levelElements.prop.number("pulleys", {
+            step: 1,
+            min: 0,
+            tip: "how many wheels it runs over, drag them where they go",
+            read: el => el.over.length,
+            write(el, value) {
+                const type = levelElements.types.rope
+                const count = Math.max(0, Math.min(type.maxPulleys, Math.round(value)))
+                while (el.over.length > count) el.over.pop()
+                while (el.over.length < count) type.addPulley(el)
+            },
+        }),
+        levelElements.prop.number("slack", { isGrid: true, min: 0, tip: "how much longer it is than it needs to be, 0 starts tight" }),
+        levelElements.prop.select("winch", ["none", "steady", "back and forth"], { tip: "winds the rope in to lift its block, steady winds it in once, back and forth keeps winding it in and out" }),
+        levelElements.prop.number("reel", { isGrid: true, tip: "how much rope it winds in, negative lets out more instead", isShown: el => el.winch !== "none" }),
+        levelElements.prop.number("speed", { step: 0.5, min: 0, tip: "how much rope the winch moves each frame", isShown: el => el.winch !== "none" }),
+        levelElements.prop.number("strength", { step: 0.5, min: 0, tip: "how strong the winch is, 1 can just hold its blocks, more is needed to lift them and what's on them", isShown: el => el.winch !== "none" }),
+        levelElements.prop.bool("isWrapping", { tip: "bends around the corners of the map, off it goes straight through" }),
+        levelElements.prop.number("breakAt", { step: 1, min: 0, tip: "how much it can hold before it breaks, in weights of its block, 0 never breaks, it turns red as it gets close" }),
+        levelElements.prop.bool("isVisible", { tip: "draws the rope and its pulleys in game" }),
+        levelElements.prop.ref("link", levelElements.linkSources, { tip: "a button or other trigger that runs its winch or cuts it" }),
+        levelElements.orLinkProp(),
+        levelElements.prop.select("on", el => el.winch === "none" ? ["breaks"] : ["returns", "runs", "breaks"], {
+            label: "triggered state",
+            tip: "returns: the winch runs while it's on and goes back to where it started while off, runs: it holds still while off, breaks: it cuts the rope",
+            isShown: el => !!(el.link || el.orLink),
+            read: el => levelElements.types.rope.trigger(el),
+            write(el, value) { el.on = value },
+        }),
+    ],
+    end(el, key, data = levelData.data) { //where the "body" or "anchor" end is when the level starts, or null with nothing on it
+        const target = el[key] && data && levelData.find(data, el[key])
+        if (!target) return null
+        const c = levelElements.center(target)
+        const round = n => Math.round(n * 1000) / 1000
+        return key === "body" ? { x: round(c.x + el.bx), y: round(c.y + el.by) } : { x: round(c.x + el.ax), y: round(c.y + el.ay) }
+    },
+    path(el, data = levelData.data) { //the points it goes through when the level starts, without its body end if it has none
+        return [this.end(el, "anchor", data) || { x: el.x, y: el.y }, ...el.over.map(([x, y]) => ({ x, y })), this.end(el, "body", data)].filter(Boolean)
+    },
+    livePath(el) { //and where they are now, blocks fall and swing while editing, bent around the map if it's the one in the level
+        const start = el.anchor && levelElements.constraintEnd({ body: el.anchor, bx: el.ax, by: el.ay }) || { x: el.x, y: el.y }
+        const made = levelData.data && levelData.find(levelData.data, el.id) === el && levelData.runtimes.get(el.id)?.constraints?.[0]
+        const over = made && !made.isBroken ? made.over : el.over.map(([x, y]) => ({ x, y }))
+        return [start, ...over, levelElements.constraintEnd(el)].filter(Boolean)
+    },
+    length(el, data) {
+        const path = this.path(el, data)
+        return path.reduce((sum, p, i) => i ? sum + Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y) : 0, 0)
+    },
+    tie(el, key, id, data = levelData.data) { //to the top middle of a block, or the middle of a mob or buzzsaw, its pulley goes above, null lets go
+        if (id && id === el[key === "body" ? "anchor" : "body"]) return //it can't hold one block twice
+        const [x, y] = key === "body" ? ["bx", "by"] : ["ax", "ay"]
+        if (!id && key === "anchor") Object.assign(el, this.end(el, "anchor", data)) //its end stays where it was, in the level
+        el[key] = id
+        el[x] = el[y] = 0
+        const target = id && data && levelData.find(data, id)
+        if (!target) return
+        if (target.type === "block") {
+            const c = levelElements.center(target), points = levelElements.points(target)
+            let top = c.y
+            points.forEach((p, i) => { //the highest edge above its center, on a wedge that's lower than its highest point
+                const q = points[(i + 1) % points.length]
+                if (p.x !== q.x && (p.x - c.x) * (q.x - c.x) <= 0) top = Math.min(top, p.y + (q.y - p.y) * (c.x - p.x) / (q.x - p.x))
+            })
+            el[y] = Math.round(top - c.y)
+        }
+        if (!el.over.length) return
+        const at = this.end(el, key, data)
+        const wheel = el.over[key === "body" ? el.over.length - 1 : 0]
+        wheel[0] = at.x
+        wheel[1] = Math.min(wheel[1], at.y - 100)
+    },
+    addPulley(el) { //in the middle of its longest part, or above both blocks for the first one
+        const path = this.path(el)
+        let longest = 1
+        const gap = i => Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y)
+        for (let i = 2; i < path.length; i++) if (gap(i) > gap(longest)) longest = i
+        if (path.length < 2) return el.over.push([path[0].x, path[0].y - 100 * (el.over.length + 1)])
+        const [a, b] = [path[longest - 1], path[longest]]
+        const y = el.anchor && !el.over.length ? Math.min(a.y, b.y) - 200 : (a.y + b.y) / 2
+        el.over.splice(longest - 1, 0, [Math.round((a.x + b.x) / 2), Math.round(y)])
+    },
+    hang(el, body, anchor, data = levelData.data) { //a new one on one or two blocks, tied to the level or over its pulleys 200 above them
+        const isPulley = el.over.length > 0
+        this.tie(el, "body", body.id, data)
+        if (anchor) this.tie(el, "anchor", anchor.id, data)
+        const ends = ["body", "anchor"].map(key => this.end(el, key, data)).filter(Boolean)
+        const top = Math.min(...ends.map(end => end.y)) - 200
+        const [to, from] = ends
+        if (isPulley) el.over = [[from ? from.x : to.x - 200, top], [to.x, top]]
+        if (!anchor) Object.assign(el, isPulley ? { x: to.x - 200, y: to.y } : { x: to.x, y: top })
+    },
+    attach(el, data, picked) { //a new rope, or one with no block dropped on one, hangs it
+        if (el.body) return
+        const b = this.bounds(el)
+        const seen = el.over.length ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : { x: el.x, y: el.y }
+        const holds = levelElements.ropeHolds
+        const body = picked || levelElements.findHolds(data, seen, false, 25, holds)[0] || levelElements.findHolds(data, seen, true, 25, holds)[0]
+        if (body && body.id !== el.anchor) this.hang(el, body, null, data)
+    },
+    bounds(el) {
+        const box = levelElements.boundsOf(this.path(el))
+        return { x: box.x - 12, y: box.y - 12, width: box.width + 24, height: box.height + 24 }
+    },
+    pickArea: () => 24 * 24, //only near the rope counts, so it doesn't lose to what's behind it
+    contains(el, p) {
+        const path = this.livePath(el)
+        if (path.some(at => Math.hypot(p.x - at.x, p.y - at.y) < 14)) return true
+        return path.some((a, i) => {
+            const b = path[i + 1]
+            if (!b) return false
+            const dx = b.x - a.x, dy = b.y - a.y
+            const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+            return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) < 8
+        })
+    },
+    move(el, dx, dy) { //its ends on blocks stay on them
+        el.x += dx
+        el.y += dy
+        el.over = el.over.map(([x, y]) => [x + dx, y + dy])
+    },
+    rotate(el, degrees, center) { //only along with its blocks
+        const turn = (x, y) => levelElements.rotatePoint({ x, y }, center, degrees)
+        Object.assign(el, turn(el.x, el.y))
+        el.over = el.over.map(([x, y]) => { const p = turn(x, y); return [p.x, p.y] })
+        const origin = { x: 0, y: 0 }
+        if (el.bx || el.by) { const p = levelElements.rotatePoint({ x: el.bx, y: el.by }, origin, degrees); el.bx = p.x; el.by = p.y }
+        if (el.ax || el.ay) { const p = levelElements.rotatePoint({ x: el.ax, y: el.ay }, origin, degrees); el.ax = p.x; el.ay = p.y }
+    },
+    canRotate: () => false,
+    flip(el, axis, center) {
+        levelElements.flipEnds(el, axis, center, [["x", "y"]])
+        el.over = el.over.map(([x, y]) => { const p = levelElements.flipPoint({ x, y }, axis, center); return [p.x, p.y] })
+        for (const key of axis === "x" ? ["bx", "ax"] : ["by", "ay"]) el[key] = 0 - el[key]
+    },
+    handles(el) {
+        const start = el.anchor ? levelElements.constraintEnd({ body: el.anchor, bx: el.ax, by: el.ay }) : { x: el.x, y: el.y }
+        const end = levelElements.constraintEnd(el)
+        return [...(start ? [{ id: "start", ...start }] : []), ...el.over.map(([x, y], i) => ({ id: `over${i}`, x, y })), ...(end ? [{ id: "end", ...end }] : [])]
+    },
+    dragHandle(el, id, point) {
+        if (id.startsWith("over")) return void (el.over[Number(id.slice(4))] = [point.x, point.y])
+        if (id === "start" && !el.anchor) return void Object.assign(el, { x: point.x, y: point.y })
+        const [target, x, y] = id === "start" ? [el.anchor, "ax", "ay"] : [el.body, "bx", "by"]
+        const center = levelElements.constraintEnd({ body: target, bx: 0, by: 0 })
+        if (!center) return
+        const who = levelElements.constraintBody(target)
+        const offset = levelElements.turned({ x: point.x - center.x, y: point.y - center.y }, -(who ? who.angle : 0))
+        el[x] = Math.round(offset.x * 1000) / 1000
+        el[y] = Math.round(offset.y * 1000) / 1000
+    },
+    summary: el => `rope(${levelElements.args(el.x, el.y)})${el.anchor ? ` from #${el.anchor}` : ""}${el.body ? ` to #${el.body}` : ""}`,
+    overlay(el) {
+        const path = this.livePath(el)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = el.body ? "rgba(0,0,0,0.6)" : "rgba(220,0,0,0.8)"
+        ctx.setLineDash(el.isVisible ? [] : [6, 6])
+        ctx.beginPath()
+        ctx.moveTo(path[0].x, path[0].y)
+        for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y)
+        ctx.stroke()
+        ctx.setLineDash([])
+        for (const [x, y] of el.over) {
+            ctx.beginPath()
+            ctx.arc(x, y, 13, 0, 2 * Math.PI)
+            ctx.stroke()
+        }
+        ctx.beginPath()
+        ctx.arc(path[0].x, path[0].y, 8, 0, 2 * Math.PI)
+        ctx.fillStyle = el.anchor ? "rgba(0,0,0,0.6)" : "#fff" //filled when it's on a block, like a constraint
+        ctx.fill()
+        ctx.stroke()
+        if (!el.body) return
+        const end = path[path.length - 1]
+        ctx.beginPath()
+        ctx.arc(end.x, end.y, 4, 0, 2 * Math.PI)
+        ctx.fillStyle = "rgba(0,0,0,0.6)"
+        ctx.fill()
+    },
+    settings(el, data, body, anchor) { //level.rope()'s options as [key, value, code], for build() and code(), body and anchor are { code } or { mass, who }
+        const a = levelElements.args
+        const list = []
+        const add = (key, value, code = a(value)) => list.push([key, value, code])
+        if (anchor) list.push(["bodyA", anchor.who, anchor.code])
+        if (el.over.length) add("over", el.over.map(([x, y]) => ({ x, y })), `[${el.over.map(([x, y]) => `{ x: ${a(x)}, y: ${a(y)} }`).join(", ")}]`)
+        if (el.slack > 0) add("slack", el.slack)
+        if (el.winch !== "none" && el.reel) {
+            const mass = anchor ? body.mass + anchor.mass : body.mass
+            add("reel", el.reel)
+            add("speed", el.speed)
+            add("strength", body.mass ? el.strength * mass * simulation.gDefault : 0, `${a(el.strength)} * ${anchor ? `(${body.code}.mass + ${anchor.code}.mass)` : `${body.code}.mass`} * simulation.gDefault`)
+            if (el.winch === "back and forth") add("isBackAndForth", true)
+            if ((el.link || el.orLink) && this.trigger(el) === "returns") add("isReturning", true)
+        }
+        if (!el.isWrapping) add("isWrapping", false)
+        if (el.breakAt > 0) add("breakForce", body.mass ? el.breakAt * body.mass * simulation.gDefault : 0, `${a(el.breakAt)} * ${body.code}.mass * simulation.gDefault`)
+        return list
+    },
+    needsDo: el => el.isWrapping || (el.winch !== "none" && !!el.reel),
+    isLate: (el, data) => levelElements.isRopeMob(el.body, data) || levelElements.isRopeMob(el.anchor, data), //mobs spawn after ropes are made, some wait for a trigger, and none spawn while editing, so it's tied when they do
+    buildLate(el) {
+        let rope = null
+        const isLinked = !!(el.link || el.orLink), isCut = isLinked && this.trigger(el) === "breaks"
+        const settings = (who, anchor) => Object.fromEntries(this.settings(el, levelData.data, { mass: who.mass, who }, anchor && { mass: anchor.mass, who: anchor }))
+        const runtime = {
+            custom() { //drawn here too, under the mobs
+                if (!rope) {
+                    const who = levelElements.constraintBody(el.body), anchor = el.anchor && levelElements.constraintBody(el.anchor)
+                    if (!who || (el.anchor && !anchor)) return
+                    const at = (body, x, y) => x || y ? Vector.add(body.position, Vector.rotate({ x, y }, body.angle)) : body.position
+                    const from = anchor ? at(anchor, el.ax, el.ay) : { x: el.x, y: el.y }
+                    rope = level.rope(who, at(who, el.bx, el.by), from, settings(who, anchor))
+                    runtime.constraints.push(rope)
+                }
+                rope.do(isCut || levelData.linkOn(el) !== false)
+                if (isCut && levelData.linkOn(el)) rope.snap()
+                if (el.isVisible) rope.draw()
+            },
+        }
+        return runtime
+    },
+    build(el) {
+        if (this.isLate(el)) return this.buildLate(el)
+        const who = levelElements.constraintBody(el.body)
+        if (!who) throw levelElements.unfinished("needs a block or mob, drag it onto one or pick one")
+        const anchor = el.anchor ? levelElements.constraintBody(el.anchor) : null
+        if (el.anchor && !anchor) throw levelElements.unfinished("its anchor is missing")
+        const data = levelData.data
+        const rope = level.rope(who, this.end(el, "body", data), this.path(el, data)[0], Object.fromEntries(this.settings(el, data, { mass: who.mass, who }, anchor && { mass: anchor.mass, who: anchor })))
+        const isLinked = !!(el.link || el.orLink), isCut = isLinked && this.trigger(el) === "breaks"
+        return {
+            ...(this.needsDo(el) || isCut ? {
+                custom() {
+                    rope.do(isCut || levelData.linkOn(el) !== false)
+                    if (isCut && levelData.linkOn(el)) rope.snap()
+                }
+            } : {}),
+            ...(el.isVisible ? { top() { rope.draw() } } : {}),
+        }
+    },
+    code(el, name, context) {
+        const data = context && context.data || levelData.data
+        const nameOf = id => { //the variable with its body
+            const other = id && levelData.find(data, id)
+            const variable = other && context && context.nameOf(id)
+            return variable && other.type === "buzzsaw" ? `${variable}.body` : variable
+        }
+        const who = nameOf(el.body)
+        if (!who) return { setup: [`//${levelElements.summary(el)} has no block`] }
+        const anchor = nameOf(el.anchor)
+        const settings = this.settings(el, data, { code: who }, anchor && { code: anchor }).map(([key, , code]) => `${key}: ${code}`)
+        const point = p => `{ x: ${levelElements.args(p.x)}, y: ${levelElements.args(p.y)} }`
+        const link = context && context.link(el)
+        const isCut = this.trigger(el) === "breaks"
+        if (this.isLate(el, data)) {
+            const at = (variable, x, y) => x || y ? `Vector.add(${variable}.position, Vector.rotate(${point({ x, y })}, ${variable}.angle))` : `${variable}.position`
+            const mobs = [["body", who], ["anchor", anchor]].filter(([key]) => levelElements.isRopeMob(el[key], data)).map(([, variable]) => variable)
+            const live = mobs.map(variable => `${variable} && ${variable}.alive`).join(" && ")
+            return {
+                setup: [`let ${name} = null; //tied when ${mobs.length > 1 ? "both mobs spawn" : "its mob spawns"}`],
+                custom: [
+                    `if (!${name} && ${live}) ${name} = level.rope(${who}, ${at(who, el.bx, el.by)}, ${anchor ? at(anchor, el.ax, el.ay) : point(el)}${settings.length ? `, { ${settings.join(", ")} }` : ""});`,
+                    `if (${name}) {`,
+                    ...(this.needsDo(el) ? [`    ${name}.do(${link && !isCut ? link.on : ""});`] : []),
+                    ...(link && isCut ? [`    if (${link.on}) ${name}.snap();`] : []),
+                    ...(el.isVisible ? [`    ${name}.draw();`] : []),
+                    "}",
+                ],
+            }
+        }
+        const custom = [...(this.needsDo(el) ? [`${name}.do(${link && !isCut ? link.on : ""});`] : []), ...(link && isCut ? [`if (${link.on}) ${name}.snap();`] : [])]
+        return {
+            setup: [`${custom.length || el.isVisible ? `const ${name} = ` : ""}level.rope(${who}, ${point(this.end(el, "body", data))}, ${point(this.path(el, data)[0])}${settings.length ? `, { ${settings.join(", ")} }` : ""});`],
+            ...(custom.length ? { custom } : {}),
+            ...(el.isVisible ? { top: [`${name}.draw();`] } : {}),
+        }
+    },
+})
+//*********************************************************************
 // mobs, the editor's mobs menu, random mobs picked for the level like written levels
 // they only spawn when the level loads, in the editor only after a restart with spawn on, see levelEditor.isSpawning
 //*********************************************************************
@@ -3506,6 +4315,7 @@ levelElements.vetoBlocks = (prop, veto, name) => { //why name can't be vetoed: i
 
 levelElements.mobType = (spawnName, label, radius, fill, hasChance, text = label) => ({ //text is what the editor writes on its marker
     group: "mob",
+    reach: radius, //how far from its middle a rope can be dropped on it
     label,
     defaults: () => hasChance ? { x: 0, y: -300, chance: 1 } : { x: 0, y: -300 },
     props: [...levelElements.position(), ...(hasChance ? [levelElements.prop.number("chance", { step: 0.1, min: 0 })] : [])],
@@ -3648,16 +4458,18 @@ for (const name of ["mobSpot", "mob", "smallMobs", "mobGroup", "nest", "namedMob
     type.writesLink = true //its code() uses context.link
     type.props.find(prop => prop.key === "link").tip = "a button, zone, or other trigger that spawns it, once, the first time it turns on, null spawns it when the level starts"
     type.props.find(prop => prop.key === "runs").tip = "while on spawns it the first time its link turns on, while off the first time its link is off"
+    const isRopeMob = levelElements.ropeMobs.includes(name)
     const build = type.build
     type.build = (el, options) => {
-        if (!el.link && !el.orLink) return build(el, options)
         if (!options.isSpawning) return {}
+        if (!el.link && !el.orLink) return isRopeMob ? { mob: level.newMob(() => build(el, options)) } : build(el, options)
         const runtime = {
             isSpawned: false, //a mob clear waits for it
             custom() {
                 if (runtime.isSpawned || levelData.linkOn(el) !== true) return
                 runtime.isSpawned = true
                 if (type.spawnLinked) type.spawnLinked(el)
+                else if (isRopeMob) runtime.mob = level.newMob(() => build(el, options))
                 else build(el, options)
             },
         }
@@ -3665,12 +4477,18 @@ for (const name of ["mobSpot", "mob", "smallMobs", "mobGroup", "nest", "namedMob
     }
     const code = type.code
     type.code = (el, varName, context) => {
-        const lines = code(el, varName, context)
+        const isRoped = isRopeMob && !!context && context.data.elements.some(other => other.type === "rope" && (other.body === el.id || other.anchor === el.id)) //then it needs a name
+        const lines = code(el, isRoped ? `${varName}Spot` : varName, context)
         const link = context && context.link(el)
+        if (isRoped) { //its last line spawns it
+            const spawns = (lines.setup || []).slice()
+            const call = (spawns.pop() || "null;").replace(/;$/, "")
+            lines.setup = [...spawns, `${link ? "" : "const "}${varName} = ${call === "null" ? call : `level.newMob(() => ${call})`};`]
+        }
         if (!link) return lines
         const flag = `${varName}Spawned`
         return {
-            setup: [`let ${flag} = false; //it spawns once, the first time what it's linked to turns on`],
+            setup: [...(isRoped ? [`let ${varName} = null;`] : []), `let ${flag} = false; //it spawns once, the first time what it's linked to turns on`],
             custom: [`if (!${flag} && ${link.on.includes("||") ? `(${link.on})` : link.on}) {`, `    ${flag} = true;`, ...(lines.setup || []).map(line => "    " + line), "}"],
         }
     }
@@ -3774,7 +4592,11 @@ levelElements.tips = {
     width: "game units, the player is about 50 wide",
     height: "game units, a jump is about 390 high",
     isBump: "a small step under the door, older levels have one",
-    surface: "how it feels to walk on, slippery is ice, sticky is mud, also sets friction for blocks",
+    surface: "how it feels to walk on, slippery is ice, sticky is mud, also sets friction for blocks, belt carries everything along like a conveyor",
+    isBeltTopOnly: "only the sides facing up move, no steeper than 45 degrees, off moves the whole outline, so walls and ceilings carry things too, and a block drives itself",
+    beltSpeed: "how fast the surface moves, positive is clockwise, so the top goes right and the bottom goes left",
+    beltLook: "how it's drawn, none draws nothing",
+    beltGrip: "how quickly it gets things up to speed, gravity is about 0.7, so a wall needs more than that to lift them",
     friction: "how much things slide on it while moving, 0 is ice, 1 is very grippy",
     frictionStatic: "how hard it is to start sliding, Matter's default is 0.5",
     frictionAir: "drag, slows it down every frame, 0.001 is normal, 0.05 is like moving through water",
@@ -3789,7 +4611,9 @@ levelElements.tips = {
     mass: "density times area, change either one",
     velocityX: "how fast it's moving right when the level starts, negative is left, game units a frame",
     velocityY: "how fast it's moving down when the level starts, negative is up, game units a frame",
-    isHoldable: "when false, the field can't pick it up",
+    isLevelPart: "counts as part of the level, like a door: it can't hurt mobs, the player can't pick it up, the pilot wave can't move it, and tech can't destroy or change it",
+    isHoldable: "when false, the field can't pick it up, but the pilot wave can still move it while it's on a rope or joint",
+    isFloating: "blocks float in it and can carry things, unless their density is over 0.002, when false they sink slowly",
     isNoSpin: "it slides but never turns",
     isImmutable: "tech can't destroy, split, grow, or freeze it, and falling out of the level brings it back",
     chance: "probability it shows up each time the level loads, 0 to 1, 0.5 is half the time",
@@ -3839,9 +4663,13 @@ levelElements.typeTips = {
     elevator: { travel: "how far up it goes, game units", force: "how hard it pushes up, more is faster", downSpeed: "about how fast it comes back down, game units each frame", isSmoothStop: "slows down to stop at the top, off it stops hard and flings the player up", isOnTouch: "only moves while the player stands on it" },
     vanish: { isVertical: "shrinks sideways instead of down" },
     spinner: { spin: "how fast it's turning when the level starts, radians a frame", motor: "keeps it turning, negative turns the other way, its link turns the motor on and off", frictionAir: "slows its turning too, so a motor tops out sooner", isDrawDot: "draws a dark dot at the center pin so it's clear it spins" },
-    wind: { vx: "push to the right a frame, negative pushes left", vy: "push down a frame, negative pushes up", isFloat: "cancels gravity inside it" },
+    wind: { vx: "push to the right a frame, negative pushes left", vy: "push down a frame, negative pushes up", isFloat: "cancels gravity inside it", isDust: "drifting dust shows which way it blows instead of the blue background, performance mode still shows the background" },
     chain: { links: "how many round links, typing one moves the far end", radius: "each link's size, links are 2 radii apart", isAttached: "pins the far end too, when false it hangs loose from the start", stiffness: "1 holds the links tight, small numbers stretch like a spring", damping: "how fast its stretching settles, lowers automatically for longer chains so they stay stable" },
-    slime: { rise: "how fast it fills, game units a frame, 0 is always full, linked it drains while off" },
+    slime: {
+        rise: "how fast it rises or falls, game units a frame, rises and falls slows down at both ends so this is its average speed, 0 is always full, above 0 shows how it moves",
+        move: "rises starts low and fills up, falls starts full and drains, linked they do that while on and go back while off, rises and falls keeps going between height and minHeight, linked it holds still while off",
+        minHeight: "how deep it is at its lowest, game units, height is its highest",
+    },
     heat: { damage: "how much it hurts while burning, refinery and furnace use 0.0006", burn: "frames it burns, 60 is a second, 0 burns for good once it starts", cool: "frames it's cool before it glows again, the warning is the end of it", warning: "frames it glows red before it burns", start: "frames until it first burns, stagger zones with it so they take turns", linked: "burns while on: its link lets it glow and burn, off it cools, cools while on: it's cool while its link is on and for cool frames after, like refinery's buttons" },
     toggle: { isOn: "how it starts", isStaysOn: "once it's on it can't be flipped back" },
     logic: { onTime: "frames it's on, 60 is a second", offTime: "frames it's off, 60 is a second", offset: "frames to shift it, so timers can take turns" },
@@ -3873,6 +4701,7 @@ levelElements.typeTips = {
         background: "the color behind everything",
         mapColor: "the color of the map",
         blockColor: "the color of blocks",
+        ropeColor: "the color of every rope in the level, they still turn red as they get close to breaking",
         gravity: "times normal, for the player, blocks, and power ups",
         fall: "falling off the bottom goes back to the entrance (spawn), or keeps falling from the sky",
         constraintTextX: "where the run's constraint text shows, right of the entrance",
@@ -3886,11 +4715,13 @@ levelElements.level = {
         levelElements.prop.text("name"),
         levelElements.prop.text("author"), //who made it, the level logs its name and author when it loads, see levelData.authorLog()
         levelElements.prop.text("log"), //a message in the in-game console when the level starts, after the author's
-        levelElements.prop.select("mobTier", ["1", "2", "3", "4", "5"], { label: "mob tier", emptyLabel: "default", tip: "the tier of random mobs and bosses (bosses are at most tier 4), used in training runs and when testing in the editor; training levels default to tier 1 until picked" }), //see level.applyMobTier(), not in defaults(), so default keeps it
+        levelElements.prop.select("mobTier", ["1", "2", "3", "4", "5"], { label: "mob tier", emptyLabel: "default", isShown: data => data.isTraining, tip: "the tier of random mobs and bosses (bosses are at most tier 4), it's 1 until picked" }), //see level.applyMobTier(), not in defaults(), so default keeps it
+        levelElements.prop.number("testLevelsCleared", { label: "levels cleared for testing", step: 1, min: 1, max: 13, isInt: true, isShown: data => !data.isTraining, tip: "how far into a run the editor's test is, 1 to 13, later has more mobs, higher tiers, and more difficulty, a real run ignores this" }), //see levelData.testLevelsCleared(), not in defaults(), so default keeps it
         levelElements.prop.number("zoom", { step: 100, min: 200 }), //level.defaultZoom when it's played
         levelElements.prop.color("background"),
         levelElements.prop.color("mapColor"),
         levelElements.prop.color("blockColor"),
+        levelElements.prop.color("ropeColor", { isShown: data => data.elements.some(el => el.type === "rope") || levelData.codeHas(data, ".rope(") }), //level.rope() and spawn.rope() in code use it too
         levelElements.prop.number("gravity", { step: 0.1, min: 0.1 }), //times normal gravity, for the player, blocks, and power ups, mobs have their own
         levelElements.prop.select("fall", ["spawn", "sky"]), //falling off the bottom sends the player back to the spawn, or keeps them falling from the sky above it
         levelElements.prop.bool("isLineOfSight", { tip: "only what the player can see is drawn, like subway, it shows in quick test and full test, not while editing" }),
@@ -3898,7 +4729,7 @@ levelElements.level = {
         levelElements.prop.number("constraintTextY", { isGrid: true }),
         levelElements.prop.veto("mobVeto", levelElements.vetoTiers.mob, "mob", { isShown: data => data.elements.some(el => el.type === "mobSpot") }), //each mob spot shows it too
     ],
-    defaults: () => ({ zoom: 2000, background: "#dcdcde", mapColor: "#444", blockColor: "rgba(140,140,140,0.85)", gravity: 1, fall: "spawn", isLineOfSight: false, constraintTextX: 0, constraintTextY: 75, mobVeto: [] }), //what written levels use most, and the level properties default button
+    defaults: () => ({ zoom: 2000, background: "#dcdcde", mapColor: "#444", blockColor: "rgba(140,140,140,0.85)", ropeColor: "#554637", gravity: 1, fall: "spawn", isLineOfSight: false, constraintTextX: 0, constraintTextY: 75, mobVeto: [] }), //what written levels use most, and the level properties default button
 }
 
 //*********************************************************************
@@ -3960,7 +4791,7 @@ for (const name of Object.keys(levelElements.types)) {
 for (const name of Object.keys(levelElements.types)) {
     const type = levelElements.types[name]
     const isRotatable = type.group === "shape" || !!type.isVertexEditable || !!type.rotate
-    if (!isRotatable || type.isCode || type.props.some(prop => prop.key === "angle")) continue
+    if (!isRotatable || type.isCode || type.group === "constraint" || type.props.some(prop => prop.key === "angle")) continue
     const after = Math.max(...["x", "y", "x2", "y2", "width", "height"].map(key => type.props.findIndex(prop => prop.key === key)))
     type.props.splice(after + 1, 0, levelElements.prop.number("angle", {
         step: 15,

@@ -20,12 +20,11 @@ const levelAnalysis = {
         mapVertices: 1500, //refinery has the most, 1251, from its round shapes
         blocks: [50, 100], //blocks and debris, standard levels have up to 38, ace has 236
         blockVertices: 400, //blocks with many vertices collide slowly
-        most: { boost: 7, mover: 12, elevator: 3, vanish: 16, spinner: 12, wind: 8, slime: 3, laser: 12, fill: 32 }, //the most in one standard level, a note past double, wind costs about 30 µs a frame each, 10 times the others, elements a frame catches too many
+        most: { boost: 7, mover: 12, elevator: 3, vanish: 16, spinner: 12, slime: 3, laser: 12, fill: 32 }, //the most in one standard level, a note past double, no wind because each costs under 1 µs a frame like a mover, elements a frame catches a slow level
         drawingParts: [1500, 4000], //about how many shapes the draw list's elements draw a frame, each costs little, so a level has to pile them up
         frameMs: [0.35, 0.5], //elements' custom and top layers, standard levels take under 0.31 ms a frame
         bodies: 250, //physics bodies the elements make, standard levels have up to 122 with their mobs
         powerUpPile: [150, 12], //power ups within this distance of one spot, and how many before they lag, they overlap and push apart every frame
-        jump: [390, 570, 6000], //how high and far the player jumps, like the measure tool, and the most spots the reach check looks at before giving up, ruins has about 3000
     },
     debrisPowerUp: 0.15, //chance each debris is a heal or ammo, see spawn.debris()
     checks: [],
@@ -191,171 +190,6 @@ const levelAnalysis = {
             }
         }
         return null
-    },
-    reach(context) { //where a normal jump can get to from the entrance, { canGet(point) }, or null without an entrance or ground, or when the level's too big to check
-        //every top edge something can stand on is a row of spots 100 apart, a spot reaches another when a jump arc from it gets there, like the measure tool's arc,
-        //walls and ceilings in the way aren't checked, so it only ever says too much is reachable, never too little
-        const { data, spawn } = context
-        if (!spawn) return null
-        const [jumpHeight, jumpDistance, most] = context.norms.jump
-        const gravity = data.gravity > 0 ? data.gravity : 1
-        const normal = { height: jumpHeight / gravity, distance: jumpDistance / gravity }
-        const canJump = (from, to) => { //a jump from standing at from lands at to, as high as it goes for half its distance, then falling
-            const across = Math.abs(to.x - from.x)
-            const half = from.jump.distance / 2
-            const height = across <= half ? from.jump.height : from.jump.height * (1 - ((across - half) / half) ** 2)
-            return from.y - to.y <= height
-        }
-        const blocking = context.ground.map(el => ({ el, b: levelElements.bounds(el) }))
-        const isCovered = point => blocking.some(({ el, b }) => point.x > b.x && point.x < b.x + b.width && point.y > b.y && point.y < b.y + b.height && levelElements.contains(el, point))
-        const spots = []
-        const links = [] //[a, b], getting to a gets to b, like a portal or riding an elevator
-        const spot = (x, y, jump = normal) => {
-            const s = { x, y, jump, links: [] }
-            spots.push(s)
-            return s
-        }
-        const tops = outline => { //the edges of an outline that face up and aren't too steep to stand on
-            const edges = []
-            for (let i = 0; i < outline.length; i++) {
-                const p = outline[i]
-                const q = outline[(i + 1) % outline.length]
-                const width = Math.abs(q.x - p.x)
-                if (width < 1 || Math.abs(q.y - p.y) > 1.2 * width) continue
-                const middle = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - 3 }
-                if (!levelElements.isInside(outline, middle)) edges.push(p.x < q.x ? [p, q] : [q, p])
-            }
-            return edges
-        }
-        let sampled = 0
-        const along = ([p, q], dy = 0) => { //spots on an edge, not under another piece of the map
-            const count = Math.max(1, Math.ceil((q.x - p.x) / 100))
-            sampled += count + 1
-            if (!(sampled <= most)) return null //even covered candidates cost work
-            const made = []
-            for (let i = 0; i <= count; i++) {
-                const t = i / count
-                const x = p.x + (q.x - p.x) * t
-                const y = p.y + (q.y - p.y) * t + dy
-                if (!isCovered({ x, y: y - 40 })) made.push(spot(x, y))
-            }
-            return made
-        }
-        const outlineOf = el => {
-            const type = levelElements.types[el.type]
-            return type && type.outlinePoints ? type.outlinePoints(el) : levelElements.points(el)
-        }
-        for (const el of context.ground) {
-            for (const edge of tops(outlineOf(el))) if (!along(edge)) return null
-        }
-        for (const el of data.elements) {
-            if (el.type === "map" || (!levelElements.isSnappable(el) && el.type !== "train")) continue //what stands in the level, blocks too, players stack and carry them
-            if (el.type === "elevator") { //its top, and where it rises to
-                const rect = { x1: el.x, x2: el.x + el.width }
-                const low = along([{ x: rect.x1, y: el.y }, { x: rect.x2, y: el.y }])
-                const high = along([{ x: rect.x1, y: el.y - el.travel }, { x: rect.x2, y: el.y - el.travel }])
-                if (!low || !high) return null
-                if (low.length && high.length) links.push([low[0], high[0]], [high[0], low[0]])
-            } else if (el.type === "transport") { //all the way it slides
-                if (!along([{ x: el.x, y: el.y }, { x: el.x + el.width + el.distance, y: el.y }])) return null
-            } else if (el.type === "train") { //anywhere along its path
-                const { points, isLoop, at } = levelElements.sawRoute(el, data)
-                if (el.speed === 0 || points.length === 1) {
-                    const parked = levelElements.points(el).map(p => ({ x: p.x + at.x - el.x, y: p.y + at.y - el.y }))
-                    for (const edge of tops(parked)) if (!along(edge)) return null
-                    continue
-                }
-                if (isLoop && points.length > 2) points.push(points[0])
-                const stops = [points[0]] //every 100 along it, so the player can get on and off anywhere
-                for (let i = 1; i < points.length; i++) {
-                    const [x, y] = points[i - 1]
-                    const [nextX, nextY] = points[i]
-                    const count = Math.max(1, Math.ceil(Math.hypot(nextX - x, nextY - y) / 100))
-                    sampled += count
-                    if (sampled > most) return null
-                    for (let j = 1; j <= count; j++) stops.push([x + (nextX - x) * j / count, y + (nextY - y) * j / count])
-                }
-                if (++sampled > most) return null
-                const top = levelElements.bounds(el).y - el.y
-                const riding = stops.map(([x, y]) => spot(x, y + top))
-                for (let i = 1; i < riding.length; i++) links.push([riding[0], riding[i]], [riding[i], riding[0]])
-            } else {
-                for (const edge of tops(outlineOf(el))) if (!along(edge)) return null
-            }
-        }
-        for (const el of context.of("boost")) { //a jump as high as it launches, the same speed at any angle, so a tilted one goes lower and farther
-            if (++sampled > most) return null
-            const launch = el.launchHeight / gravity
-            const angle = (Number.isFinite(el.angle) ? el.angle : 90) * Math.PI / 180
-            const up = Math.max(0, Math.sin(angle))
-            const height = Math.max(normal.height, launch * up * up)
-            const across = 4 * launch * up * Math.abs(Math.cos(angle)) //lands level with it that far away
-            spot(el.x, el.y, { height, distance: Math.max(normal.distance * Math.sqrt(height / normal.height), across) })
-        }
-        const lifts = [] //zones that carry the player to their top: wind pushing up harder than gravity, and gravity zones at 0 or less
-        for (const el of context.of("wind")) if (el.isFloat || -el.vy > 0.0024 * gravity) lifts.push(el)
-        for (const el of context.of("gravityZone")) {
-            const isTurned = levelElements.wrapTurn(el.angle ?? -90) !== 270
-            const isUp = el.gravity * Math.sin((el.angle ?? -90) * Math.PI / 180) > -0.01 //pulls up or straight sideways, so nothing holds them down
-            if (el.gravity <= 0 || (isTurned && (el.isPlayerRotate !== false || isUp))) lifts.push(el) //one that turns the player lets them walk up a wall, or they fall up
-            else if (el.gravity < 1) { //lighter inside, jumps from spots in it go higher
-                const scale = 1 / el.gravity
-                for (const s of spots) {
-                    if (s.x >= el.x && s.x <= el.x + el.width && s.y >= el.y && s.y - 80 <= el.y + el.height && s.jump.height < normal.height * scale) {
-                        s.jump = { height: normal.height * scale, distance: normal.distance * scale }
-                    }
-                }
-            }
-        }
-        for (const el of lifts) { //getting in anywhere, the bottom too, gets to its top
-            const bottom = along([{ x: el.x, y: el.y + el.height }, { x: el.x + el.width, y: el.y + el.height }])
-            const top = along([{ x: el.x, y: el.y }, { x: el.x + el.width, y: el.y }])
-            if (!bottom || !top) return null
-            if (!top.length) continue //walking along the top from one spot gets to the rest
-            for (const s of spots) if (s.x >= el.x && s.x <= el.x + el.width && s.y > el.y && s.y - 80 <= el.y + el.height) links.push([s, top[0]])
-        }
-        for (const el of context.of("portal")) { //going in one end comes out the other
-            sampled += 2
-            if (sampled > most) return null
-            const a = spot(el.x, el.y)
-            const b = spot(el.x2, el.y2)
-            links.push([a, b], [b, a])
-        }
-        for (const [a, b] of links) a.links.push(b)
-        spots.sort((a, b) => a.x - b.x)
-        const xs = spots.map(s => s.x)
-        const firstAt = x => { //binary search, the first spot at or past x
-            let lo = 0, hi = xs.length
-            while (lo < hi) {
-                const mid = (lo + hi) >> 1
-                if (xs[mid] < x) lo = mid + 1
-                else hi = mid
-            }
-            return lo
-        }
-        const start = { x: spawn.x, y: spawn.y + 40, jump: normal } //the entrance's floor
-        const reached = new Set()
-        const queue = []
-        const visit = s => {
-            if (reached.has(s)) return
-            reached.add(s)
-            queue.push(s)
-        }
-        const jumpFrom = from => { //every spot a jump from it gets to, a long fall reaches farther across, about twice a jump's distance
-            const across = 2 * from.jump.distance
-            for (let i = firstAt(from.x - across); i < spots.length && spots[i].x <= from.x + across; i++) if (!reached.has(spots[i]) && canJump(from, spots[i])) visit(spots[i])
-        }
-        jumpFrom(start)
-        while (queue.length) {
-            const s = queue.pop()
-            for (const next of s.links) visit(next)
-            jumpFrom(s)
-        }
-        const from = [start, ...reached]
-        return {
-            canGet: point => from.some(s => Math.abs(point.x - s.x) <= 2 * s.jump.distance && canJump(s, point)), //could the player get to point, their feet there
-            spots: spots.length,
-        }
     },
     area(points) { //of an outline, shoelace
         let sum = 0
@@ -635,6 +469,10 @@ levelAnalysis.check("layout", c => {
     if (shut.length) lines.push(line("note", "doors", shut.length, `${levelElements.summary(shut[0])} has no button or toggle, it stays shut`, shut))
     const loose = c.of("constraint").filter(el => !c.of("block").some(b => b.id === el.body) && !c.of("buzzsaw").some(s => s.id === el.body))
     if (loose.length) lines.push(levelAnalysis.repair(line("warn", "constraints", loose.length, `${levelElements.summary(loose[0])} has no block or buzzsaw`, loose), "delete"))
+    const untied = c.of("rope").filter(el => !c.data.elements.some(other => other.id === el.body && levelElements.ropeHolds.includes(other.type)))
+    if (untied.length) lines.push(levelAnalysis.repair(line("warn", "ropes", untied.length, `${levelElements.summary(untied[0])} has no block or mob, drag it onto one`, untied), "delete"))
+    const unpinned = c.of("joint").filter(el => !c.data.elements.some(other => other.id === el.body && levelElements.jointHolds.includes(other.type)))
+    if (unpinned.length) lines.push(levelAnalysis.repair(line("warn", "joints", unpinned.length, `${levelElements.summary(unpinned[0])} has no block, drag it onto one`, unpinned), "delete"))
     const tiny = maps.concat(blocks).filter(el => levelAnalysis.area(levelElements.points(el)) < c.norms.tinyArea)
     if (tiny.length) lines.push(levelAnalysis.repair(line("warn", "tiny shapes", tiny.length, `${levelElements.summary(tiny[0])}, almost no area, usually a misclick`, tiny), "delete"))
     if (c.spawn) {
@@ -646,27 +484,6 @@ levelAnalysis.check("layout", c => {
         }
     }
     if (c.hidden.length) lines.push(line("note", "hidden", c.hidden.length, "hidden in the editor, they're still in the level and its export", c.hidden))
-    return lines
-})
-
-levelAnalysis.check("reach", c => { //what a normal jump from the entrance can't get to, walls aren't checked, so these are surely out of reach
-    const { line, at } = levelAnalysis
-    if (!c.spawn || !c.of("map").length) return []
-    const reach = levelAnalysis.reach(c)
-    if (!reach) return [line("note", "reach", "", "too big to check")]
-    const status = c.code.trim() ? "note" : "warn" //code might make the way there
-    const how = c.code.trim() ? ", unless the level's code makes a way" : ", fields, blocks, and tech might get there"
-    const lines = []
-    if (c.exit && !reach.canGet({ x: c.exit.x + 50, y: c.exit.y + 20 })) lines.push(line(status, "exit out of reach", "", `at ${at(c.exit.x, c.exit.y)}, no normal jump from the entrance gets there${how}`, [c.exit]))
-    const targets = [
-        ["starting power up", c.of("startingPowerUps")],
-        ["power ups", c.of("powerUp").concat(c.of("randomPowerUp"))],
-        ["keys", c.of("key")],
-    ]
-    for (const [label, list] of targets) {
-        const out = list.filter(el => !reach.canGet({ x: el.x, y: el.y + 50 }))
-        if (out.length) lines.push(line(status, `${label} out of reach`, out.length, `at ${at(out[0].x, out[0].y)}${how}`, out))
-    }
     return lines
 })
 
@@ -730,7 +547,7 @@ levelAnalysis.check("performance", c => {
     const blockVertices = vertices(c.of("block"))
     if (blockVertices > c.norms.blockVertices) lines.push(line("warn", "block vertices", blockVertices, `blocks with many sides collide slowly, keep it under ${c.norms.blockVertices}`))
     for (const [type, most] of Object.entries(c.norms.most)) {
-        const count = c.of(type).length
+        const count = c.of(type).length + (type === "mover" ? c.of("map").filter(el => el.surface === "belt").length : 0)
         if (count > 2 * most) lines.push(line("note", type, count, `standard levels have up to ${most}`))
     }
     const drawings = c.data.elements.filter(el => levelElements.decorations[el.type])

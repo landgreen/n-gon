@@ -198,18 +198,18 @@ Object.assign(autopilot, {
         }
         return best
     },
-    //mover belts, see level.mover(): a belt carries the player at its VxGoal, walking with it is faster, walking against a fast one gets nowhere,
+    //belts, see level.belt(): a belt carries the player at its surfaceSpeed, walking with it is faster, walking against a fast one gets nowhere,
     //but nothing pushes the player in the air, so short hops go against any belt at about the air speed limit
-    belts: [], //the map's movers
+    belts: [], //map pieces with a belt
     beltSignature: null, //changes when a belt speeds up, stops, or turns around
+    isBelt: who => typeof who?.surfaceSpeed === "number", //also while it's stopped
     beltSpeed(who) { //how fast the belt carries what's on it right now, 0 when it's off or too slow to matter
-        if (!who || simulation.cycle - who.autopilotPushed > 2) return 0
-        return Math.abs(who.VxGoal) < 0.5 ? 0 : who.VxGoal
+        return autopilot.isBelt(who) && Math.abs(who.surfaceSpeed) >= 0.5 ? who.surfaceSpeed : 0
     },
     beltV: node => node && node.belt ? autopilot.beltSpeed(node.belt) : 0, //the belt speed under a standing spot
     beltUnder() { //the belt under the player's feet, or null
         const who = m.onGround && m.standingOn ? m.standingOn.parent || m.standingOn : null
-        return who && who.isMover && !who.trainStop && autopilot.beltSpeed(who) ? who : null //not a transport, the player rides those standing still
+        return autopilot.beltSpeed(who) ? who : null
     },
     hopFlight(p, hold) { //a short hop, jump held for hold cycles: how high it rises and how long it's in the air, see arc()
         const drag = 1 - (player.frictionAir ?? 0.001)
@@ -244,7 +244,7 @@ Object.assign(autopilot, {
         const p = autopilot.p
         if (!V) return { speed: p.run, isHop: false }
         if (V * dir > 0) return { speed: p.run + Math.abs(V), isHop: false }
-        const walk = p.run - 1 - Math.abs(V) //measured, the belt also pushes whatever is slower than it
+        const walk = p.run - Math.abs(V)
         const hop = Math.abs(V) >= 1.5 && autopilot.hopHold(x, feet, size, V) ? Math.max(2, p.limit + 0.4 - 0.045 * Math.abs(V)) : 0 //about the air speed limit, less the cycle on the belt each landing
         if (hop > walk) return { speed: hop, isHop: true }
         return { speed: walk > 1.5 ? walk : 0, isHop: false }
@@ -407,7 +407,7 @@ Object.assign(autopilot, {
 
         autopilot.buildSurfaces()
         autopilot.indexExact()
-        autopilot.belts = map.filter(who => who.isMover)
+        autopilot.belts = map.filter(autopilot.isBelt)
         autopilot.beltSignature = autopilot.beltSum()
 
         //An active elevator has virtual platforms at both stops. Parked lifts are drawn at their live position below.
@@ -691,13 +691,13 @@ Object.assign(autopilot, {
             floor = autopilot.surfaceAt(x, support.bounds.max.y, 6, 10)
             block = support //continue along the permanent floor underneath the crate
         }
-        if (!floor || floor.edge.who.isMover || floor.edge.who.autopilotDynamic) return null
+        if (!floor || autopilot.isBelt(floor.edge.who) || floor.edge.who.autopilotDynamic) return null
         const y = floor.y
         //Cover the whole span with touching, level surfaces. A clear sight line can still cross a pit.
         for (let end = x; (toX - end) * dir > 0;) {
             let far = end
             for (const edge of autopilot.surfaces.get(Math.floor(end / 200)) || []) {
-                if (edge.who.isMover || edge.who.autopilotDynamic || end < edge.x1 - 0.5 || end > edge.x2 + 0.5 ||
+                if (autopilot.isBelt(edge.who) || edge.who.autopilotDynamic || end < edge.x1 - 0.5 || end > edge.x2 + 0.5 ||
                     Math.abs(edge.y1 - y) > 2 || Math.abs(edge.y2 - y) > 2) continue
                 const next = dir > 0 ? edge.x2 : edge.x1
                 if ((next - far) * dir > 0) far = next

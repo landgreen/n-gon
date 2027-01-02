@@ -3669,6 +3669,24 @@ const tech = {
         }
     },
     {
+        name: "remanence",
+        description: "after <strong>throwing</strong> or <strong>flinging</strong> a <strong class='block' data-help='block'>block</strong><br>it curves towards mobs for <strong>1</strong> second",
+        maxCount: 1,
+        count: 0,
+        frequency: 3,
+        frequencyDefault: 3,
+        allowed() {
+            return (tech.blockDamage > 0.075 || tech.isPrinter || tech.isThrowBlocks || tech.haveGunCheck("mine")) && m.fieldMode !== 8 && m.fieldMode !== 9 && !tech.isTokamak
+        },
+        requires: "mass driver, mine, additive manufacturing, paramagnetism, not pilot wave, tokamak, wormhole",
+        effect() {
+            tech.isBlockAttract = true
+        },
+        remove() {
+            tech.isBlockAttract = false
+        }
+    },
+    {
         name: "buckling",
         descriptionFunction() {
             return `if a <strong class='block' data-help='block'>block</strong> kills a mob there's a <strong>${Math.min(100, 50 * powerUps.dropScale())}%</strong> chance to<br>randomly spawn one of [${powerUps.orb.coupling(1)} ${powerUps.orb.boost(1)} ${powerUps.orb.heal()} ${powerUps.orb.research(1)} ${powerUps.orb.ammo()}]`
@@ -7526,7 +7544,7 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return ((tech.haveGunCheck("nail gun") && tech.isNeedles) || (tech.isNeedles && tech.haveGunCheck("shotgun")) || (m.fieldMode === 4 && simulation.molecularMode === 4)) && !tech.isNeedleIce
+            return ((tech.isNeedles && (tech.haveGunCheck("nail gun") || tech.haveGunCheck("shotgun") || tech.haveGunCheck("mine"))) || (m.fieldMode === 4 && simulation.molecularMode === 4)) && !tech.isNeedleIce
         },
         requires: "needle gun or molecular assembler needles, not needle ice",
         effect() {
@@ -7545,9 +7563,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return ((tech.haveGunCheck("nail gun") || tech.haveGunCheck("shotgun")) && tech.isNeedles) || (m.fieldMode === 4 && simulation.molecularMode === 4)
+            return ((tech.haveGunCheck("nail gun") || tech.haveGunCheck("shotgun") || tech.haveGunCheck("mine")) && tech.isNeedles) || (m.fieldMode === 4 && simulation.molecularMode === 4)
         },
-        requires: "needle gun (nail gun or shotgun) or molecular assembler needles",
+        requires: "needle gun (nail gun, shotgun, or mine) or molecular assembler needles",
         effect() {
             tech.isNeedleSplit = true
         },
@@ -7578,16 +7596,16 @@ const tech = {
     },
     {
         name: "needle gun",
-        description: `<strong>nail gun</strong> and <strong>shotgun</strong> fire piercing <strong>needles</strong>`,
+        description: `<strong>nail gun</strong>, <strong>shotgun</strong>, and <strong class='block' data-help='block'>mines</strong><br>fire piercing <strong>needles</strong>`,
         isGunTech: true,
         maxCount: 1,
         count: 0,
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return ((tech.haveGunCheck("nail gun") && !tech.isNailInstantFireRate && !tech.isNailRecoil && !tech.isRicochet) || (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isFoamShot && !tech.isLaserShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isWavePacket)) && !tech.isRivets && !tech.isIceShot
+            return ((tech.haveGunCheck("nail gun") && !tech.isNailInstantFireRate && !tech.isNailRecoil && !tech.isRicochet) || (tech.haveGunCheck("shotgun") && !tech.isNailShot && !tech.isFoamShot && !tech.isLaserShot && !tech.isSporeWorm && !tech.isSporeFlea && !tech.isWavePacket) || (tech.haveGunCheck("mine") && !tech.isFoamMine && !tech.isSuperMine && !tech.isRicochet)) && !tech.isRivets && !tech.isIceShot
         },
-        requires: "nail gun, shotgun, not rivets, rotary cannon, pneumatic, ricochet, nail-shot, foam-shot, worm-shot, flea-shot, ice-shot, photonic crystal, wave packet",
+        requires: "nail gun, shotgun, mine, not rivets, rotary cannon, pneumatic, ricochet, nail-shot, foam-shot, worm-shot, flea-shot, ice-shot, photonic crystal, wave packet, elephants toothpaste, blast ball",
         effect() {
             let i, len
             tech.isNeedles = true
@@ -9472,7 +9490,7 @@ const tech = {
         allowed() {
             // return (tech.haveGunCheck("nail gun") && !tech.isRivets && !tech.isNeedles) || (tech.haveGunCheck("mines"))
             // return tech.isMineDrop || tech.isNailBotUpgrade || tech.hookNails || tech.fragments || tech.nailsDeathMob || (tech.haveGunCheck("mine") && !tech.isFoamMine) || (tech.haveGunCheck("nail gun") && !tech.isRivets && !tech.isNeedles) || (tech.haveGunCheck("shotgun") && (tech.isNeedles || tech.isNailShot) && !tech.isRivets && !tech.isNeedles) || (tech.haveGunCheck("super balls") && !tech.isIncendiary)
-            return (tech.isNailBotUpgrade || (tech.haveGunCheck("mine") && !tech.isFoamMine) || (tech.haveGunCheck("nail gun") && !tech.isRivets && !tech.isNeedles) || (tech.haveGunCheck("shotgun") && (tech.isNeedles || tech.isNailShot) && !tech.isRivets && !tech.isNeedles) || (tech.haveGunCheck("super balls") && !tech.isIncendiary)) && !(tech.isIncendiary && (tech.haveGunCheck("nail gun") || tech.isNailShot))
+            return (tech.isNailBotUpgrade || (tech.haveGunCheck("mine") && !tech.isFoamMine && (!tech.isNeedles || tech.isSuperMine)) || (tech.haveGunCheck("nail gun") && !tech.isRivets && !tech.isNeedles) || (tech.haveGunCheck("shotgun") && (tech.isNeedles || tech.isNailShot) && !tech.isRivets && !tech.isNeedles) || (tech.haveGunCheck("super balls") && !tech.isIncendiary)) && !(tech.isIncendiary && (tech.haveGunCheck("nail gun") || tech.isNailShot))
         },
         //
         requires: "super balls, nail gun, not rotary cannon, rivets, needles, incendiary",
@@ -9518,9 +9536,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("mine") && !tech.isSuperMine && !tech.isRicochet && !tech.isIrradiated && !tech.isNailCrit
+            return tech.haveGunCheck("mine") && !tech.isSuperMine && !tech.isNeedles && !tech.isRicochet && !tech.isIrradiated && !tech.isNailCrit
         },
-        requires: "mines, not blast ball, ricochet, irradiated nails, supercritical fission",
+        requires: "mines, not blast ball, needle gun, ricochet, irradiated nails, supercritical fission",
         effect() {
             tech.isFoamMine = true;
         },
@@ -9539,9 +9557,9 @@ const tech = {
         frequency: 2,
         frequencyDefault: 2,
         allowed() {
-            return tech.haveGunCheck("mine") && !tech.isFoamMine && !tech.isIrradiated && !tech.isNailCrit
+            return tech.haveGunCheck("mine") && !tech.isFoamMine && !tech.isNeedles && !tech.isIrradiated && !tech.isNailCrit
         },
-        requires: "mines, not elephants toothpaste, irradiated nails, supercritical fission",
+        requires: "mines, not elephants toothpaste, needle gun, irradiated nails, supercritical fission",
         effect() {
             tech.isSuperMine = true;
         },
@@ -11961,6 +11979,7 @@ const tech = {
                             block.friction = block.frictionStatic = block.frictionAir = 0.001
                         }
                         if (tech.isAddBlockMass) m.growThrownBlock(block)
+                        if (tech.isBlockAttract) b.magnetizeBlock(block)
                         //jump
                         m.lastOnGroundCycle = m.cycle;
                         m.buttonCD_jump = m.cycle; //can't jump again until 20 cycles pass
@@ -13091,7 +13110,7 @@ const tech = {
     },
     {
         name: "hydrostatic equilibrium",
-        description: `<strong>pilot wave</strong> shapes <strong class='block' data-help='block'>blocks</strong> into a<br>dense <strong>ball</strong> based on their total mass`,
+        description: `<strong>pilot wave</strong> combines <strong class='block' data-help='block'>blocks</strong> into a dense <strong>ball</strong><br>and generates <strong>30</strong> <strong class='energy' data-help='energy'>energy</strong> each time`,
         isFieldTech: true,
         maxCount: 1,
         count: 0,
@@ -15874,6 +15893,7 @@ const tech = {
         requires: "",
         effect() {
             m.groundControl = function () {
+                m.carryOnBelt()
                 const moveX = player.velocity.x - m.moverX //account for mover platforms
                 //check for crouch or jump
                 if (m.crouch) {

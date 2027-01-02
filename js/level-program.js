@@ -224,6 +224,7 @@ Object.assign(levelData, {
                     `document.body.style.backgroundColor = ${JSON.stringify(data.background)};`,
                     ...(hasCode || data.mapColor !== "#444" ? [`color.map = ${JSON.stringify(data.mapColor)};`] : []),
                     ...(hasCode || data.blockColor !== levelElements.level.defaults().blockColor ? [`color.block = ${JSON.stringify(data.blockColor)};`] : []),
+                    ...(hasCode || data.ropeColor !== levelElements.level.defaults().ropeColor ? [`color.rope = ${JSON.stringify(data.ropeColor)};`] : []),
                     ...(data.gravity !== 1 ? [`simulation.g = simulation.gDefault * ${levelElements.args(data.gravity)}`] : []),
                     ...(data.fall === "sky" ? [`level.fallMode = "start";`] : []),
                     ...system(data.isLineOfSight ? ["simulation.draw.drawMapPath = simulation.draw.drawMapSightLevel //line of sight"] : []), //local play gets it from applySettings(), which keeps it off while editing

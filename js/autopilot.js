@@ -206,14 +206,6 @@ Object.assign(autopilot, { //autopilot starts as the stand in from js/autopilot-
                 return run.apply(this, arguments)
             })
         },
-        mover(who, args, cycle) { //a belt only carries the player on the cycles its level calls push()
-            if (!who) return
-            who.autopilotPushed ??= cycle
-            autopilot.hook(who, "push", push => function () {
-                this.autopilotPushed = simulation.cycle
-                return push.apply(this, arguments)
-            })
-        },
         button(who) {
             if (who && autopilot.isUsefulTrigger("button", who)) autopilot.triggers.push({ kind: "button", obj: who, arrivedAt: 0 })
         },

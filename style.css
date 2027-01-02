@@ -2656,10 +2656,11 @@ button [data-help] {
     display: inline-block;
 }
 
+/* 3 groups of letters take turns, like picking from 3 choices, each rises for 0.35s, holds for 0.7s, lowers for 0.35s, then pauses for 0.3s,
+   half pixel steps look smooth and redraw much less than easing */
 .color-choice span {
     display: inline-block;
-    animation: bounce 3s infinite;
-    transform-origin: bottom;
+    animation: pick 5.1s steps(4) infinite;
 }
 
 .color-choice span:nth-child(1) {
@@ -2667,28 +2668,23 @@ button [data-help] {
 }
 
 .color-choice span:nth-child(2) {
-    animation-delay: 1s;
+    animation-delay: 1.7s;
 }
 
 .color-choice span:nth-child(3) {
-    animation-delay: 2s;
+    animation-delay: 3.4s;
 }
 
-@keyframes bounce {
-    0% {
-        transform: translateY(0);
-    }
-
-    15% {
-        transform: translateY(-2px);
-    }
-
-    30% {
-        transform: translateY(0);
-    }
-
+@keyframes pick {
+    0%,
+    27.451%,
     100% {
         transform: translateY(0);
+    }
+
+    6.863%,
+    20.588% {
+        transform: translateY(-2px);
     }
 }
 
@@ -3059,7 +3055,8 @@ button [data-help] {
 }
 
 /* a copy of the word drifts under it, moved with transform so it runs on the GPU
-   instead of repainting a text-shadow every frame, needs data-text with the same words */
+   instead of repainting a text-shadow every frame, needs data-text with the same words,
+   half pixel steps so it only redraws about 1.5 times a second */
 .alt::before {
     content: attr(data-text);
     position: absolute;
@@ -3067,7 +3064,7 @@ button [data-help] {
     top: 0;
     line-height: normal;
     pointer-events: none;
-    animation: alt 8s linear infinite alternate;
+    animation: alt 8s steps(12) infinite alternate;
 }
 
 @keyframes alt {
@@ -5100,13 +5097,15 @@ body.level-editor.le-invincible #level-editor-left {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* the simulation menu's time row, stop time a third, the four speeds share the rest */
-.le-grid.le-time { /* six columns, stop time spans two, so each pair is a third with the gap inside it, lined up with the 3 column grids */
+/* the simulation menu's time row, the four speeds, then pause, a third of it */
+.le-grid.le-time { /* six columns, pause spans two, so each pair is a third with the gap inside it, lined up with the 3 column grids */
     grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .le-grid.le-time>[data-command="timeStop"] {
     grid-column: span 2;
+    display: flex;
+    align-items: center;
 }
 
 /* export/import's buttons, new, import, and export a third each, fork and add to level pool a half */
@@ -5567,18 +5566,18 @@ body.le-scrubbing {
     border-bottom: 1px solid var(--le-on-bar);
 }
 
-.le-prop input.le-rotate-arg {
+.le-prop input.le-call-arg {
     padding: 0 2px;
     border-bottom: none;
     background-color: var(--le-sheet);
     text-align: center;
 }
 
-.le-prop input.le-rotate-arg:hover {
+.le-prop input.le-call-arg:hover {
     background-color: var(--le-hover);
 }
 
-.le-prop input.le-rotate-arg:focus {
+.le-prop input.le-call-arg:focus {
     border-bottom: none;
     background-color: #fff;
     box-shadow: inset 0 -2px 0 var(--le-on-bar);

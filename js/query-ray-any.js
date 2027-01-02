@@ -7,13 +7,12 @@
     "use strict"
 
     return function installRayAny(Matter) {
-        if (!Matter || !Matter.Query || !Matter.Bounds || !Matter.Bodies || !Matter.Collision || !Matter.Vertices) {
+        if (!Matter || !Matter.Query || !Matter.Bounds || !Matter.Vertices) {
             throw new TypeError("A complete Matter namespace is required")
         }
         const Bounds = Matter.Bounds
-        const Bodies = Matter.Bodies
-        const Collision = Matter.Collision
         const Vertices = Matter.Vertices
+        const near = Matter.Query.ngNear //skips most of a long list like the map
 
         function bodyContainsPoint(body, point) {
             if (!Bounds.contains(body.bounds, point)) return false
@@ -53,29 +52,66 @@
                 const length = Math.sqrt(dx * dx + dy * dy)
 
                 if (length === 0) {
+                    bodies = near(bodies, start.x, start.y, start.x, start.y)
                     for (let i = 0; i < bodies.length; i++) {
                         if (bodyContainsPoint(bodies[i], start)) return true
                     }
                     return false
                 }
 
-                const ray = Bodies.rectangle(
-                    (start.x + end.x) * 0.5,
-                    (start.y + end.y) * 0.5,
-                    length,
-                    rayWidth,
-                    { angle: Math.atan2(dy, dx) }
-                )
-                const rayBounds = ray.bounds
+                //the same separating axis test as Matter.Collision.collides(), but it doesn't make a body for the ray
+                const dirX = dx / length
+                const dirY = dy / length
+                const halfLength = length * 0.5
+                const halfWidth = rayWidth > 1e-90 ? rayWidth * 0.5 : 0
+                const midX = (start.x + end.x) * 0.5
+                const midY = (start.y + end.y) * 0.5
+                const reachX = Math.abs(dirX) * halfLength + Math.abs(dirY) * halfWidth
+                const reachY = Math.abs(dirY) * halfLength + Math.abs(dirX) * halfWidth
+                const minX = midX - reachX
+                const maxX = midX + reachX
+                const minY = midY - reachY
+                const maxY = midY + reachY
+                bodies = near(bodies, minX, minY, maxX, maxY, dirX, dirY, halfWidth + 0.01) //a little extra for rounding
 
                 for (let i = 0; i < bodies.length; i++) {
-                    const body = bodies[i]
-                    if (!Bounds.overlaps(body.bounds, rayBounds)) continue
-                    const startPart = body.parts.length === 1 ? 0 : 1
+                    const bounds = bodies[i].bounds
+                    if (maxX < bounds.min.x || bounds.max.x < minX || maxY < bounds.min.y || bounds.max.y < minY) continue
 
-                    for (let j = startPart; j < body.parts.length; j++) {
-                        const part = body.parts[j]
-                        if (Bounds.overlaps(part.bounds, rayBounds) && Collision.collides(part, ray)) return true
+                    const parts = bodies[i].parts
+                    for (let j = parts.length === 1 ? 0 : 1; j < parts.length; j++) {
+                        const part = parts[j]
+                        const partBounds = part.bounds
+                        if (maxX < partBounds.min.x || partBounds.max.x < minX || maxY < partBounds.min.y || partBounds.max.y < minY) continue
+
+                        const vertices = part.vertices
+                        let minAcross = Infinity, maxAcross = -Infinity, minAlong = Infinity, maxAlong = -Infinity
+                        for (let k = 0; k < vertices.length; k++) {
+                            const x = vertices[k].x - midX
+                            const y = vertices[k].y - midY
+                            const across = x * dirY - y * dirX
+                            const along = x * dirX + y * dirY
+                            if (across < minAcross) minAcross = across
+                            if (across > maxAcross) maxAcross = across
+                            if (along < minAlong) minAlong = along
+                            if (along > maxAlong) maxAlong = along
+                        }
+                        if (minAcross >= halfWidth || maxAcross <= -halfWidth || minAlong >= halfLength || maxAlong <= -halfLength) continue
+
+                        const axes = part.axes
+                        let isApart = false
+                        for (let k = 0; k < axes.length && !isApart; k++) {
+                            const { x, y } = axes[k]
+                            const reach = Math.abs(x * dirX + y * dirY) * halfLength + Math.abs(x * dirY - y * dirX) * halfWidth
+                            let min = Infinity, max = -Infinity
+                            for (let l = 0; l < vertices.length; l++) {
+                                const at = (vertices[l].x - midX) * x + (vertices[l].y - midY) * y
+                                if (at < min) min = at
+                                if (at > max) max = at
+                            }
+                            isApart = min >= reach || max <= -reach
+                        }
+                        if (!isApart) return true
                     }
                 }
                 return false
@@ -92,6 +128,8 @@
                 const rayMaxY = start.y > end.y ? start.y : end.y
                 const rayDx = end.x - start.x
                 const rayDy = end.y - start.y
+                const length = Math.sqrt(rayDx * rayDx + rayDy * rayDy) || 1
+                bodies = near(bodies, rayMinX, rayMinY, rayMaxX, rayMaxY, rayDx / length, rayDy / length, 0.01) //a little extra for rounding
 
                 for (let i = 0; i < bodies.length; i++) {
                     const body = bodies[i]

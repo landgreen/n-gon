@@ -30,12 +30,14 @@ const m = {
             //frictionStatic: 0.5,
             restitution: 0,
             sleepThreshold: Infinity,
+            ngIsReshaped: true, //moveFloor() moves vertices by hand, so matter.js can't reuse their contacts
             collisionFilter: {
                 group: 0,
                 category: cat.player,
                 mask: cat.body | cat.map | cat.mob | cat.mobBullet | cat.mobShield
             },
             scale: 1, //can be shrunk, used in drawing and placing bullets/laser/field
+            surfaceGrip: 0, //a belt doesn't drag the player around, they walk on it, see m.carryOnBelt()
         });
         Matter.Body.setMass(player, m.mass);
         Composite.add(engine.world, [player]);
@@ -103,6 +105,8 @@ const m = {
     coyoteCycles: 8,
     jumpBufferCycles: 7, //a jump pressed this many cycles before landing still jumps
     hardLanding: 130,
+    landingUntil: 0, //their feet touch the ground after a fast fall, but until this cycle it might not have stopped them yet
+    softLandingCycle: 0, //they landed in a crouch, so it doesn't stun
     squirrelFx: 1,
     squirrelJump: 1,
     velocitySmooth: { x: 0, y: 0 },//use for drawing skin's velocity gel tail
@@ -140,14 +144,16 @@ const m = {
     ceilingSlide: 14, //how far the player can slide sideways around a ceiling corner while jumping
     ledgeStep: 30, //how far above the player's foot a ledge can be and still be climbed onto
     ledgeClimbSpeed: 3, //how fast the player climbs up a ledge they barely missed
-    slopeJumpX: 0.45, //horizontal jump force scale when jumping downhill off a slope (run speed is ~1/3 of jump speed)
-    slopeJumpYAngle: 0.5, //fraction of the slope angle used to tilt vertical lift, preserves most jump height
+    slopeJumpX: 0.315, //horizontal jump force scale when jumping downhill off a slope (run speed is ~1/3 of jump speed)
+    steepSlope: 2, //rise over run, the player can't walk up a slope steeper than this, about 63°
+    noJumpAngle: 70, //degrees, jumping while pushing into a slope gets lower from 45° to no height here
     jumpLean: 0.28, //most horizontal push from leaning into a jump on flat ground, as a fraction of jump force, like the grip of the player's feet, it never pushes past run speed
     jumpLeanCycles: 5, //a direction pressed this many cycles after a straight up jump still angles it
     jumpLeanUntil: 0, //the last cycle a late direction can still angle the jump
     supports: [], //everything touching the jump sensor this physics step
     groundSlopeLeft: 0, //rise over run of the ground under the player's left and right foot, positive when it goes down to the right, kept during coyote time
     groundSlopeRight: 0,
+    groundSteepness: 0, //the same for the flattest ground under the player, however steep, 0 if it slopes both ways like a peak or a notch
     angle: 0,
     walk_cycle: 0,
     legPhase: 0, //where the legs are in their step, see updateLegGround
@@ -166,6 +172,8 @@ const m = {
     legEdgeRightX: 0,
     legEdgeShift: 0, //smoothed shift of the step back onto a ledge
     legStrideScale: 1, //smoothed, steps get shorter near where the ground ends
+    legLift: 1, //0 to 1, how high the feet lift as they step, 0 keeps them on the ground to slide
+    isLegGround: false, //the feet touch the ground, also when the player slides down a slope too steep to stand on
     isLegLine: false, //the legs step along the line through legLineX, legLineY, otherwise flat
     legGroundCycle: -1, //the cycle updateLegGround last ran, so skins that draw many legs only run it once
     hip: {
@@ -302,9 +310,10 @@ const m = {
         if (m.onGround) m.yOffGoal = m.crouch ? m.yOffWhen.crouch : m.yOffWhen.jump
         m.onGround = false
         m.lastOnGroundCycle = m.cycle - m.coyoteCycles //no coyote time jump off it
-        m.hardLandCD = 0
+        m.hardLandCD = m.landingUntil = m.softLandingCycle = 0
+        if (typeof playerSweep !== "undefined") playerSweep.impact = 0
         m.jumpLeanUntil = 0
-        m.groundSlopeLeft = m.groundSlopeRight = 0
+        m.groundSlopeLeft = m.groundSlopeRight = m.groundSteepness = 0
         m.legSlopeGoal = 0
         m.isLegLine = m.isLegEdgeLeft = m.isLegEdgeRight = false
     },
@@ -312,6 +321,11 @@ const m = {
         const adhesion = typeof simulation !== "undefined" && simulation.ephemera?.find(effect => effect.name === "adhesion")
         if (adhesion) adhesion.letGo()
         m.standSource = null
+        m.hardLandCD = m.landingUntil = m.softLandingCycle = 0
+        if (typeof playerSweep !== "undefined") {
+            playerSweep.body = null
+            playerSweep.impact = 0
+        }
         if (m.isStuckToWall) {
             m.isStuckToWall = false
             if (typeof tech !== "undefined" && tech.isGrabFireRate && typeof b !== "undefined") b.setFireCD()
@@ -426,11 +440,8 @@ const m = {
     checkHeadClear() {
         if (m.standSource?.isLowAhead) return false //tech: adhesion crouches before they reach a low ceiling
         const terrain = m.standSource?.terrain ? m.standSource.terrain() : m.playerMap()
-        if (Matter.Query.collides(headSensor, terrain).length > 0) {
-            return false
-        } else {
-            return true
-        }
+        const isWall = hit => Math.abs(m.down(hit.normal)) < 0.3 && hit.depth < 5 * player.scale //the head is about this much narrower than its sensor, a belt or a block can press the player this far into a wall
+        return Matter.Query.collides(headSensor, terrain).every(isWall)
     },
     mapDepth(terrain = m.playerMap()) { //how deep the player's body or head is in the map, normal play stays below 6 and stuck players are above 15
         let depth = 0
@@ -484,8 +495,9 @@ const m = {
         const x = m.side(jumpSensor.position), y = m.down(jumpSensor.position) //all in the player's own directions
         const left = x - 18 * player.scale, right = x + 18 * player.scale //not jumpSensor.bounds, they stretch in the direction the player moves
         const top = y - 6 * player.scale, bottom = y + 6 * player.scale //the sensor and a few pixels of slack
-        const maxSlope = 2 //steeper than about 63° is a wall, not ground
         let leftX = Infinity, leftY = 0, rightX = -Infinity, rightY = 0
+        const slack = 8 * player.scale //the player's body can hold the sensor a bit off a steep slope
+        let downLeft = Infinity, downRight = Infinity //the flattest ground going down to each side
         m.groundSlopeLeft = m.groundSlopeRight = 0
         for (const who of m.supports) {
             const v = who.vertices
@@ -494,13 +506,17 @@ const m = {
                 const a = v[i], b = v[(i + 1) % len]
                 const ax = m.side(a), ay = m.down(a), bx = m.side(b)
                 const dx = bx - ax, dy = m.down(b) - ay
-                if (dx === 0 || Math.abs(dy) > maxSlope * Math.abs(dx)) continue
+                if (dx === 0) continue
                 if (dx * (dx * (centerY - ay) - dy * (centerX - ax)) <= 0) continue //an underside, the body's center is above it
                 const x1 = Math.max(left, Math.min(ax, bx)), x2 = Math.min(right, Math.max(ax, bx))
                 if (x1 >= x2) continue
-                const slope = dy / dx
+                let slope = dy / dx
                 const y1 = ay + (x1 - ax) * slope, y2 = ay + (x2 - ax) * slope
-                if (Math.min(y1, y2) > bottom || Math.max(y1, y2) < top) continue
+                if (Math.min(y1, y2) > bottom + slack || Math.max(y1, y2) < top - slack) continue
+                if (m.isNarrowEnd(v, i)) slope = 0 //the raised end of a toggle or a thin plank faces the other way, but it's a tip, not a slope to push off
+                if (slope <= 0) downLeft = Math.min(downLeft, -slope)
+                if (slope >= 0) downRight = Math.min(downRight, slope)
+                if (Math.abs(slope) > m.steepSlope || Math.min(y1, y2) > bottom || Math.max(y1, y2) < top) continue
                 //when two surfaces reach equally far the player stands on the higher one
                 if (x1 < leftX - 1 || (x1 < leftX + 1 && y1 < leftY)) {
                     leftX = x1
@@ -514,13 +530,27 @@ const m = {
                 }
             }
         }
+        if (downLeft < Infinity && downRight < Infinity) m.groundSteepness = 0
+        else m.groundSteepness = downRight < Infinity ? downRight : downLeft < Infinity ? -downLeft : 0
     },
-    uphill(dir) { //how steeply the ground under the front foot rises in this direction, negative is downhill, 0 in the air after normal coyote time
-        if (!m.onGround && m.cycle - m.lastOnGroundCycle > 8) return 0
+    isNarrowEnd(v, i) { //the side after corner i is narrower than a foot, and the sides next to it turn back on each other, unlike a short side of a curve or a beveled corner
+        const len = v.length
+        const a = v[i], b = v[(i + 1) % len]
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 18 * player.scale) return false
+        const before = v[(i + len - 1) % len], after = v[(i + 2) % len]
+        const x1 = a.x - before.x, y1 = a.y - before.y, x2 = after.x - b.x, y2 = after.y - b.y
+        return x1 * x2 + y1 * y2 < -0.5 * Math.hypot(x1, y1) * Math.hypot(x2, y2)
+    },
+    isSlopeKnown() { //the slopes under the player last through normal coyote time, but not a late air jump
+        return m.onGround || m.cycle - m.lastOnGroundCycle <= 8
+    },
+    uphill(dir) { //how steeply the ground under the front foot rises in this direction, negative is downhill, 0 past m.steepSlope
+        if (!m.isSlopeKnown()) return 0
         return dir > 0 ? -m.groundSlopeRight : m.groundSlopeLeft
     },
     downhill(dir) {
-        return Math.max(0, -m.uphill(dir))
+        const steep = tech.isWallJump || !m.isSlopeKnown() ? 0 : dir * m.groundSteepness //uphill() skips these
+        return Math.max(0, -m.uphill(dir), steep)
     },
     jumpPush(dir, jumpForce) { //horizontal force of a jump while pressing left or right
         const slopePush = jumpForce * Math.sin(Math.atan(m.downhill(dir))) * m.slopeJumpX //along the ground's normal
@@ -536,18 +566,25 @@ const m = {
     walkDirection() { //1 toward the player's own right, -1 toward their left, 0 for neither or both keys, so on a ceiling left goes right on the screen
         return (input.right && !input.left) ? 1 : (input.left && !input.right) ? -1 : 0
     },
+    isOnSteepSlope() { //jumps work differently on ground steeper than 45°, see m.jump()
+        if (Math.abs(m.groundSteepness) <= 1.0001 || tech.isWallJump || !m.isSlopeKnown()) return false
+        const x = m.side(player.position), y = m.down(player.position) + 40 * player.scale
+        const downhill = x + Math.sign(m.groundSteepness) * 30 * player.scale
+        return !m.isMapBetween(x, y, downhill, y) && !m.isMapBetween(x, y, downhill, y, body) //stuck between the slope and a wall, a normal jump gets them out
+    },
     jump() {
         m.buttonCD_jump = m.cycle; //can't jump again until 20 cycles pass
         input.upPressCycle = -Infinity //use up the buffered jump press
         const jumpForce = m.jumpForce * (tech.isPerfectBrake && tech.isRay && m.standingOn?.isRay ? m.rayJumpScale : 1); //player jump force, tech: eddy current jumps higher off tech: ray's line
-        let jumpX = 0
-        let jumpY = -jumpForce
-        const dir = m.walkDirection()
         if (m.onGround) m.findGroundSlopes()
-        if (dir) {
-            jumpX = m.jumpPush(dir, jumpForce)
-            jumpY = -jumpForce * Math.cos(Math.atan(m.downhill(dir)) * m.slopeJumpYAngle)
+        const isSteep = m.isOnSteepSlope()
+        const dir = m.walkDirection() || (isSteep ? Math.sign(m.groundSteepness) : 0) //with no direction pressed they jump off a steep slope, not straight up
+        let jumpY = -jumpForce
+        if (isSteep && dir * m.groundSteepness < 0) { //pushing into it
+            const degrees = Math.atan(Math.abs(m.groundSteepness)) * 180 / Math.PI
+            jumpY *= Math.sqrt(Math.max(0, (m.noJumpAngle - degrees) / (m.noJumpAngle - 45))) //height goes with the jump force squared
         }
+        const jumpX = dir ? m.jumpPush(dir, jumpForce) : 0
         m.jumpLeanUntil = dir ? 0 : m.cycle + m.jumpLeanCycles
         //apply a fraction of the jump force to the body the player is jumping off of
         // 0.2 * Math.max(0, Math.min(3 * (m.cycle - m.lastOnGroundCycle), Math.min(120, m.lastOnGroundCycle + m.coyoteCycles - m.cycle)))
@@ -567,7 +604,7 @@ const m = {
     carriedVx: 0,
     carryOnBlock() { //moving blocks carry the player standing on them, fading in from no carry at mass 5 to full carry at mass 8, lighter blocks slide easily, so walking on one drags it along, which carries the player faster, which drags it more
         const who = m.standingOn && m.standingOn.parent //a concave block is made of parts, the parent has the velocity
-        const carry = m.moverX !== 0 || !who || who.isStatic || who.isMover || who === m.holdingTarget || !body.includes(who) || !m.isRidingOn(m.standingOn) ? 0 : Math.max(0, Math.min(1, (who.mass - 5) / 3)) //0 when a mover or transport already set m.moverX, or it's not a loose block the player is riding
+        const carry = m.moverX !== 0 || !who || who.isStatic || who.isMover || (m.isHolding && who === m.holdingTarget) || !body.includes(who) || !m.isRidingOn(m.standingOn) ? 0 : Math.max(0, Math.min(1, (who.mass - 5) / 3)) //0 when a mover or transport already set m.moverX, or it's not a loose block the player is riding
         if (carry === 0) {
             m.carriedBy = null
             return
@@ -583,7 +620,71 @@ const m = {
         m.carriedBy = who
         m.carriedVx = m.carryX
     },
-    pushOffBlock(force) { //walking pushes the block carrying the player the other way, so they can't drag it along and surf on it faster and faster
+    carryOnBelt() { //a moving surface under the player's feet carries them along it, see level.belt()
+        for (const part of m.supports) {
+            const speed = part.parent.surfaceSpeed
+            if (!speed) continue
+            let x = m.standCos, y = m.standSin //clockwise around the belt is toward the player's right, (y, -x) is the way the surface faces
+            const hit = Matter.Collision.collides(playerBody, part)
+            if (hit) { //along the slope they're standing on
+                const facing = hit.bodyA === playerBody ? hit.normal : Vector.neg(hit.normal)
+                if (-m.down(facing) < 0.7) continue //touching its side
+                x = -facing.y
+                y = facing.x
+            }
+            if (!Matter.Resolver.ngIsBelt(part.parent, y, -x)) continue //only its top moves
+            m.moverX += speed * x
+            m.moverY += speed * y
+            m.carryX = m.moverSide()
+            return
+        }
+    },
+    walkPush: 0, //how hard walking pushes back on the block carrying the player, used in the next physics step
+    grippingBlocks: [], //the blocks under the player during a physics step, and their normal friction
+    gripBlocks() { //before each physics step, the block under the player's feet and the blocks it's stacked on hold on tight to what they rest on, so walking doesn't slide them, and they can't be surfed on
+        const push = m.walkPush
+        m.walkPush = 0
+        const who = m.onGround && m.standingOn?.parent
+        if (!who || who.isStatic || who.isMover || (m.isHolding && who === m.holdingTarget) || !body.includes(who)) return
+        const stack = m.isBlockConstrained(who) ? null : m.restingStack(who)
+        if (!stack) {
+            if (push && m.carriedBy === who) m.pushOffBlock(push)
+            return
+        }
+        for (const block of stack) {
+            m.grippingBlocks.push({ block, friction: block.friction, frictionStatic: block.frictionStatic })
+            block.friction = Math.max(0.2, block.friction) //a block sliding at 10 takes about 15 cycles to stop
+            block.frictionStatic = Math.max(5, block.frictionStatic) //it won't start sliding, even on a 40° slope
+        }
+    },
+    restingStack(who) { //a block and the loose blocks under it, or null if it's falling, on ice, or something pushes them, like wind or a train
+        const stack = [who]
+        let isResting = false
+        for (let i = 0; i < stack.length && i < 8; i++) {
+            if (Math.abs(m.side(stack[i].force)) > 1e-12) return null
+            for (const { isActive, isSensor, collision } of engine.pairs.list) {
+                if (!isActive || isSensor) continue
+                //Matter's normal points toward parentA
+                const downNormal = m.down(collision.normal)
+                const under = collision.parentA === stack[i] && downNormal < -0.7 ? collision.parentB : collision.parentB === stack[i] && downNormal > 0.7 ? collision.parentA : null
+                if (!under || under === player) continue
+                if (under.isMover && under.surfaceSpeed === null) return null //a train, not a belt
+                const isLoose = !under.isStatic && body.includes(under)
+                if (!isLoose && under.friction < 0.01) continue
+                isResting = true
+                if (isLoose && !stack.includes(under)) stack.push(under)
+            }
+        }
+        return isResting ? stack : null
+    },
+    releaseBlocks() { //after each physics step, so nothing else sees the extra friction
+        for (const { block, friction, frictionStatic } of m.grippingBlocks) {
+            block.friction = friction
+            block.frictionStatic = frictionStatic
+        }
+        m.grippingBlocks.length = 0
+    },
+    pushOffBlock(force) { //walking pushes a swaying block the other way, so they can't drag it along and surf on it faster and faster
         const push = m.toWorld(-force * Math.min(1, m.carriedBy.mass - 5), 0) //fades in from mass 5, where the carry starts, to a full push at 6, a weaker push still lets them surf
         m.carriedBy.force.x += push.x //at the block's center, so it doesn't tip
         m.carriedBy.force.y += push.y
@@ -596,7 +697,9 @@ const m = {
         return -m.down(facing) > 0.7
     },
     groundControl() {
+        if (m.landingUntil > m.cycle) return
         m.carryOnBlock()
+        m.carryOnBelt()
         const moveX = m.side(player.velocity) - m.moverSide() //account for mover platforms
         const dir = m.walkDirection()
         //check for crouch or jump
@@ -621,8 +724,8 @@ const m = {
             const stoppingFriction = (m.crouch && (input.down || !m.checkHeadClear())) ? 0.65 : 0.89; // this controls speed when crouched 
             Matter.Body.setVelocity(player, { x: m.moverX * (1 - stoppingFriction) + player.velocity.x * stoppingFriction, y: m.moverY * (1 - stoppingFriction) + player.velocity.y * stoppingFriction });
         }
-        //at a steady run the ground friction cancels the walking force, so the block is only pushed while the player changes speed
-        if (dir && m.carriedBy) m.pushOffBlock(walkForce + (m.side(player.velocity) - sideBefore) * player.mass / simulation.delta ** 2)
+        //at a steady run the ground friction cancels the walking force, so the block is only pushed while the player changes speed, see gripBlocks()
+        m.walkPush = dir && m.carriedBy ? walkForce + (m.side(player.velocity) - sideBefore) * player.mass / simulation.delta ** 2 : 0
         m.moverX = 0 //reset the level mover offset
         m.moverY = 0
     },
@@ -1508,7 +1611,27 @@ const m = {
         ctx.lineTo(m.foot.x + toeX, m.foot.y + drop + toeY);
     },
     legStepPull(slope, gap = m.legGap) { //how far along the ground line the step centers, steeper slopes pull it up toward the hips so the lower foot can still reach
-        return -(gap + 10 * slope * slope) * slope / Math.sqrt(1 + slope * slope)
+        return -(gap + 10 * Math.min(1.5, slope * slope)) * slope / Math.sqrt(1 + slope * slope) //not much past 50°, or the feet end up by the hips and the knees go into the ground
+    },
+    fitLeg(pose, reach, ux, uy) { //keeps the foot a distance from the hip that the leg can bend to, returns that distance, ux and uy point along the ground
+        const x = pose.foot.x - pose.hip.x, y = pose.foot.y - pose.hip.y
+        const d = Math.sqrt(x * x + y * y)
+        if (d >= 15 && d <= reach) return d
+        const goal = d < 15 ? 15 : reach //stepping up a steep slope while crouched can reach the hip, stepping down one can be too far away
+        const along = x * ux + y * uy
+        const room = goal * goal - d * d + along * along //how far along the ground from the hip the foot can be, squared
+        if (room > 0 && (d > reach || pose.legLift < 0.1)) { //slide it along the ground so it doesn't lift off
+            const move = (along < 0 ? -1 : 1) * Math.sqrt(room) - along
+            pose.foot.x += move * ux
+            pose.foot.y += move * uy
+        } else if (d < 0.001) {
+            pose.foot.x = pose.hip.x
+            pose.foot.y = pose.hip.y + goal
+        } else {
+            pose.foot.x = pose.hip.x + x * goal / d
+            pose.foot.y = pose.hip.y + y * goal / d
+        }
+        return goal
     },
     resetLegGround() { //clear smoothed slope and step state between runs
         m.legPhase = 0
@@ -1518,17 +1641,29 @@ const m = {
         m.isLegEdgeLeft = m.isLegEdgeRight = false
         m.legEdgeShift = 0
         m.legStrideScale = 1
+        m.legLift = 1
         m.legTuck = 0
         m.isLegLine = false
         m.legGroundCycle = -1
     },
-    findGroundEdge(lowest) { //the walkable edge of m.standingOn closest to the player's feet, or null if too steep, underside, or wedged in a notch
+    findTouchedEdge(lowest) { //the steep slope the player's body touches in the air, past about 66° the body's lower corner holds the narrower jump sensor off it
+        if (m.down(player.velocity) < -5) return null //jumping past it, pushing into a steep slope creeps up it at about 3
+        for (const { isActive, isSensor, collision } of engine.pairs.list) {
+            if (!isActive || isSensor) continue
+            const who = collision.bodyA === playerBody ? collision.bodyB : collision.bodyB === playerBody ? collision.bodyA : null
+            if (!who || !(who.isStatic || body.includes(who.parent))) continue
+            const edge = m.findGroundEdge(who, lowest)
+            if (edge && Math.abs(edge.slope) > m.steepSlope) return edge
+        }
+        return null
+    },
+    findGroundEdge(ground, lowest) { //the walkable edge of the ground closest to the player's feet, or null if too steep, underside, or wedged in a notch
         //the edge of the ground closest to the player's feet, measured from the ground itself, the player's own pointed bottom or flat side can touch a steep slope first
         //the result is in the player's own directions
-        const v = m.standingOn.vertices
+        const v = ground.vertices
         const px = m.side(jumpSensor.position), py = m.down(jumpSensor.position)
-        const center = m.standingOn.position && { x: m.side(m.standingOn.position), y: m.down(m.standingOn.position) }
-        const maxSlope = 2 //steeper than about 63° is a wall, not ground
+        const center = ground.position && { x: m.side(ground.position), y: m.down(ground.position) }
+        const maxSlope = 4.5 //steeper than about 77° is a wall
         let best = Infinity, bestSlope = 0, bestX = 0, bestY = 0, bestI = 0, bestIsFloor = false
         for (let i = 0, len = v.length; i < len; i++) {
             const a = v[i], b = v[(i + 1) % len]
@@ -1542,7 +1677,7 @@ const m = {
             const dist = ex * ex + ey * ey
             //outward normal points up when the edge runs right on top of the body (clockwise winding in Matter, checked against its center)
             const sign = !center || dx * (center.y - ay) - dy * (center.x - ax) >= 0 ? 1 : -1
-            const isFloor = sign * dx > 0 && Math.abs(dy) <= maxSlope * Math.abs(dx)
+            const isFloor = sign * dx > 0 && Math.abs(dy) <= (t > 0 && t < 1 ? maxSlope : m.steepSlope) * Math.abs(dx) //at the end of a steep slope they stand flat, like on the tip of a spike
             if (dist < best - 1e-6 || (Math.abs(dist - best) <= 1e-6 && isFloor && !bestIsFloor)) {
                 best = dist
                 bestIsFloor = isFloor
@@ -1558,57 +1693,62 @@ const m = {
         //wedged in a notch between two slopes, ground just below the downhill corner of the body, the feet stand flat across it
         const probe = Math.abs(bestSlope) > 0.5 && m.toWorld(m.side(player.position) + Math.sign(bestSlope) * 22 * player.scale, lowest + 4)
         if (probe && (Matter.Query.point(map, probe).length || Matter.Query.point(body, probe).length)) return null
-        return { slope: bestSlope, x: bestX, y: bestY, index: bestI, maxSlope }
+        return { ground, slope: bestSlope, x: bestX, y: bestY, index: bestI, maxSlope }
     },
     updateLegGround() { //once a cycle: the step phase, and the ground under the player, its slope, height, and where it ends, so the feet step along it
         if (m.legGroundCycle === m.cycle) return
         m.legGroundCycle = m.cycle
+        let lowest = -Infinity //the body's lowest corner, its bounds stretch in the direction it moves
+        for (const vertex of playerBody.vertices) lowest = Math.max(lowest, m.down(vertex)) //all in the player's own directions
+        const edge = !m.onGround ? m.findTouchedEdge(lowest) : m.standingOn?.vertices ? m.findGroundEdge(m.standingOn, lowest) : null
+        m.isLegGround = m.onGround || edge !== null
         //the step phase moves so a planted foot covers the ground the body moved, a stride is 4.4 * stepSize across, short slow steps go faster so feet don't slide
         const walked = (m.walk_cycle - m.legWalkLast) / player.scale //smaller legs take more steps, anything that changes walk_cycle still moves the legs
         m.legWalkLast = m.walk_cycle
-        const step = walked * Math.min(0.12, Math.PI * Math.sqrt(1 + m.legSlope * m.legSlope) / (4.4 * m.stepSize * m.legStrideScale + 0.001)) //at full speed this is about the old 0.034
-        m.legPhase += Math.max(-0.41, Math.min(0.41, step)) //no faster than the old steps at speed 12, so legs don't flail running up steep slopes
-        const stride = 7 * Math.sqrt(Math.min(9, Math.abs(m.Vx))) * m.onGround
+        let step = walked * Math.min(0.12, Math.PI * Math.sqrt(1 + m.legSlope * m.legSlope) / (4.4 * m.stepSize * m.legStrideScale + 0.001)) //at full speed this is about the old 0.034
+        const walkDir = m.walkDirection()
+        const isScramble = edge !== null && walkDir * edge.slope < -m.steepSlope //pushing up a slope too steep to climb, the feet keep stepping and slipping even if the body doesn't move
+        if (isScramble) step = walkDir * m.flipLegs * Math.max(0.25, walkDir * m.flipLegs * step)
+        if (walkDir) {
+            m.legPhase += Math.max(-0.41, Math.min(0.41, step)) //no faster than the old steps at speed 12, so legs don't flail running up steep slopes
+            m.legLift += 0.4 * (1 - m.legLift)
+        } else { //sliding down a slope or skidding to a stop, the feet stay apart on the ground instead of stepping
+            m.legPhase += 0.25 * (Math.PI * Math.round(m.legPhase / Math.PI) - m.legPhase) //one foot in front, one behind
+            m.legLift *= 0.75
+        }
+        const stride = Math.max(isScramble ? 7.5 : 0, 7 * Math.sqrt(Math.min(walkDir ? 9 : 4, Math.abs(m.Vx))) * m.isLegGround) //a fast slide doesn't spread the feet as far as a run
         m.stepSize = 0.64 * m.stepSize + 0.36 * stride //once per cycle, at the original two-legged skin's rate
-        let lowest = -Infinity //the body's lowest corner, its bounds stretch in the direction it moves
-        for (const vertex of playerBody.vertices) lowest = Math.max(lowest, m.down(vertex)) //all in the player's own directions
         const playerX = m.side(player.position)
-        if (m.onGround && m.standingOn?.vertices) {
+        if (edge) {
             m.isLegEdgeLeft = m.isLegEdgeRight = false
-            const edge = m.findGroundEdge(lowest)
-            if (edge) {
-                m.legSlopeGoal = edge.slope
-                m.legLineX = edge.x
-                m.legLineY = edge.y
-                m.isLegLine = true
-                //the steps stay on this edge when the ground ends past either of its corners, at a ledge or the top of a peak
-                const v = m.standingOn.vertices
-                const count = v.length
-                for (let end = 0; end < 2; end++) {
-                    const at = i => ({ x: m.side(v[i % count]), y: m.down(v[i % count]) })
-                    const corner = at(edge.index + end), inner = at(edge.index + 1 - end) //this end, and the other end back along the ground
-                    if (Math.abs(corner.x - playerX) > 80 * player.scale) continue //too far for a step to reach
-                    const beyond = at(end ? edge.index + 2 : edge.index - 1 + count) //the next corner past it
-                    const dir = Math.sign(corner.x - inner.x) //the side the ground ends on
-                    const nx = beyond.x - corner.x, ny = beyond.y - corner.y
-                    const fall = (corner.y - inner.y) / Math.abs(corner.x - inner.x) //how fast the ground goes down toward the corner
-                    if (dir * nx > 0 && Math.abs(ny) <= edge.maxSlope * Math.abs(nx) && ny / Math.abs(nx) - fall < 0.5) continue //more ground past the corner, not dropping away much faster
-                    const past = m.toWorld(corner.x + dir * 8, corner.y + 8) //other ground right past the corner is a seam between two pieces, not a ledge
-                    const isOther = b => b !== m.standingOn && b !== m.standingOn.parent //only made near a corner, not every cycle
-                    if (Matter.Query.point(map, past).some(isOther) || Matter.Query.point(body, past).some(isOther)) continue
-                    if (dir > 0) {
-                        m.isLegEdgeRight = true
-                        m.legEdgeRightX = corner.x
-                    } else {
-                        m.isLegEdgeLeft = true
-                        m.legEdgeLeftX = corner.x
-                    }
+            m.legSlopeGoal = edge.slope
+            m.legLineX = edge.x
+            m.legLineY = edge.y
+            m.isLegLine = true
+            //the steps stay on this edge when the ground ends past either of its corners, at a ledge or the top of a peak
+            const v = edge.ground.vertices
+            const count = v.length
+            for (let end = 0; end < 2; end++) {
+                const at = i => ({ x: m.side(v[i % count]), y: m.down(v[i % count]) })
+                const corner = at(edge.index + end), inner = at(edge.index + 1 - end) //this end, and the other end back along the ground
+                if (Math.abs(corner.x - playerX) > 80 * player.scale) continue //too far for a step to reach
+                const beyond = at(end ? edge.index + 2 : edge.index - 1 + count) //the next corner past it
+                const dir = Math.sign(corner.x - inner.x) //the side the ground ends on
+                const nx = beyond.x - corner.x, ny = beyond.y - corner.y
+                const fall = (corner.y - inner.y) / Math.abs(corner.x - inner.x) //how fast the ground goes down toward the corner
+                if (dir * nx > 0 && Math.abs(ny) <= edge.maxSlope * Math.abs(nx) && ny / Math.abs(nx) - fall < 0.5) continue //more ground past the corner, not dropping away much faster
+                const past = m.toWorld(corner.x + dir * 8, corner.y + 8) //other ground right past the corner is a seam between two pieces, not a ledge
+                const isOther = b => b !== edge.ground && b !== edge.ground.parent //only made near a corner, not every cycle
+                if (Matter.Query.point(map, past).some(isOther) || Matter.Query.point(body, past).some(isOther)) continue
+                if (dir > 0) {
+                    m.isLegEdgeRight = true
+                    m.legEdgeRightX = corner.x
+                } else {
+                    m.isLegEdgeLeft = true
+                    m.legEdgeLeftX = corner.x
                 }
-            } else { //too steep, underside, or wedged in a notch: stand flat
-                m.legSlopeGoal = 0
-                m.isLegLine = false
             }
-        } else if (!m.onGround && (m.cycle - m.lastOnGroundCycle > 8 || m.down(player.velocity) < 0 || m.isLegEdgeLeft || m.isLegEdgeRight)) { //short hops walking down a slope keep the slope, so the legs don't flatten between steps, jumps and stepping off a ledge don't
+        } else if (m.onGround || m.cycle - m.lastOnGroundCycle > 8 || m.down(player.velocity) < 0 || m.isLegEdgeLeft || m.isLegEdgeRight) { //stand flat, but short hops walking down a slope keep the slope, so the legs don't flatten between steps, jumps and stepping off a ledge don't
             m.legSlopeGoal = 0
             m.isLegLine = false
             m.isLegEdgeLeft = m.isLegEdgeRight = false
@@ -1665,7 +1805,7 @@ const m = {
         const ux = 1 / len, uy = slope / len //along the ground
         const toBase = m.legStepPull(slope, pose.legGap) + pose.legEdgeShift * pose.flipLegs / ux //near where the ground ends, legEdgeShift moves it back
         const along = 2.2 * pose.stepSize * pose.legStrideScale * Math.cos(stepAngle) //shorter near where the ground ends
-        const lift = 1.2 * pose.stepSize * Math.sin(stepAngle) //negative lifts the foot off the ground
+        const lift = 1.2 * pose.stepSize * pose.legLift * Math.sin(stepAngle) //negative lifts the foot off the ground
         pose.foot.x = (toBase + along) * ux - lift * uy + offset; //the ground's normal is (uy, -ux)
         pose.foot.y = groundY + (toBase + along) * uy + lift * ux + offset;
         const Ymax = groundY + pose.foot.x * slope; //the ground under this foot
@@ -1678,24 +1818,7 @@ const m = {
             pose.foot.y += tuck * (pose.hip.y + 32 - 6 * first - pose.foot.y)
         }
 
-        //keep the foot within reach of the hip, a foot stepping down a steep slope can be too far away
-        let d = Math.sqrt((pose.hip.x - pose.foot.x) * (pose.hip.x - pose.foot.x) + (pose.hip.y - pose.foot.y) * (pose.hip.y - pose.foot.y));
-        const reach = 0.99 * (m.legLength1 + m.legLength2)
-        if (d > reach) {
-            pose.foot.x = pose.hip.x + (pose.foot.x - pose.hip.x) * reach / d
-            pose.foot.y = pose.hip.y + (pose.foot.y - pose.hip.y) * reach / d
-            d = reach
-        } else if (d < 15) { //a foot stepping up a steep slope while crouched can reach the hip, a knee can't bend that far
-            if (d < 0.001) {
-                pose.foot.x = pose.hip.x
-                pose.foot.y = pose.hip.y + 15
-            } else {
-                pose.foot.x = pose.hip.x + (pose.foot.x - pose.hip.x) * 15 / d
-                pose.foot.y = pose.hip.y + (pose.foot.y - pose.hip.y) * 15 / d
-            }
-            d = 15
-        }
-
+        const d = m.fitLeg(pose, 0.99 * (m.legLength1 + m.legLength2), ux, uy)
         //calculate knee position as intersection of circle from hip and foot
         const l = (m.legLength1 * m.legLength1 - m.legLength2 * m.legLength2 + d * d) / (2 * d);
         const h = Math.sqrt(m.legLength1 * m.legLength1 - l * l);
@@ -1722,7 +1845,7 @@ const m = {
         m.ledgeCoyote = 0 //nothing is grabbing a wall now, before setFireCD() checks for it
         m.isStuckToWall = false
         if (player) player.stickyBlock = null
-        m.skin.uninstallStickyResolver?.()
+        engine.ngSelectPairs = null
         m.velocitySmooth = { x: 0, y: 0 }
         requestAnimationFrame(() => { m.setMovement() })
         m.color = {
@@ -1780,7 +1903,7 @@ const m = {
             //toe lines
             ctx.beginPath();
             ctx.moveTo(m.foot.x, m.foot.y);
-            if (m.onGround) {
+            if (m.isLegGround) {
                 m.drawToes(14, 5) //toes lie along a slope
             } else {
                 ctx.lineTo(m.foot.x - 12, m.foot.y + 8);
@@ -2187,7 +2310,7 @@ const m = {
                 const ux = 1 / len, uy = slope / len
                 const toBase = m.legStepPull(slope) + m.legEdgeShift * m.flipLegs / ux
                 const along = cfg.footOffset + 1.25 * m.stepSize * m.legStrideScale * Math.cos(stepAngle)
-                const lift = 1.05 * m.stepSize * Math.sin(stepAngle)
+                const lift = 1.05 * m.stepSize * m.legLift * Math.sin(stepAngle)
                 m.foot.x = (toBase + along) * ux - lift * uy
                 m.foot.y = groundY + (toBase + along) * uy + lift * ux
                 const Ymax = groundY + m.foot.x * slope
@@ -2198,22 +2321,7 @@ const m = {
                     m.foot.x += tuck * (m.hip.x + 8 * first - m.foot.x)
                     m.foot.y += tuck * (m.hip.y + 30 - 5 * first - m.foot.y)
                 }
-                let d = Math.hypot(m.hip.x - m.foot.x, m.hip.y - m.foot.y)
-                const reach = 0.99 * (cfg.L1 + cfg.L2)
-                if (d > reach) {
-                    m.foot.x = m.hip.x + (m.foot.x - m.hip.x) * reach / d
-                    m.foot.y = m.hip.y + (m.foot.y - m.hip.y) * reach / d
-                    d = reach
-                } else if (d < 15) {
-                    if (d < 0.001) {
-                        m.foot.x = m.hip.x
-                        m.foot.y = m.hip.y + 15
-                    } else {
-                        m.foot.x = m.hip.x + (m.foot.x - m.hip.x) * 15 / d
-                        m.foot.y = m.hip.y + (m.foot.y - m.hip.y) * 15 / d
-                    }
-                    d = 15
-                }
+                const d = m.fitLeg(m, 0.99 * (cfg.L1 + cfg.L2), ux, uy)
                 const l = (cfg.L1 * cfg.L1 - cfg.L2 * cfg.L2 + d * d) / (2 * d)
                 const h = Math.sqrt(Math.max(0, cfg.L1 * cfg.L1 - l * l))
                 m.knee.x = (l / d) * (m.foot.x - m.hip.x) - cfg.kneeDir * (h / d) * (m.foot.y - m.hip.y) + m.hip.x
@@ -2234,10 +2342,10 @@ const m = {
                 //traditional two-toe lines aligned along the surface slope
                 //steeper drop when sticky is off so bare toes reach the ground without the oval pads
                 const fx = m.foot.x, fy = m.foot.y
-                const slope = m.onGround ? m.legSlope * m.flipLegs : 0
+                const slope = m.isLegGround ? m.legSlope * m.flipLegs : 0
                 const cos = 1 / Math.sqrt(1 + slope * slope), sin = slope * cos
-                const toeLen = (m.onGround ? 14 : 12) * scale
-                const drop = m.isSticky ? (m.onGround ? 2.6 : 5.2) : (m.onGround ? 5.2 : 7.5)
+                const toeLen = (m.isLegGround ? 14 : 12) * scale
+                const drop = m.isSticky ? (m.isLegGround ? 2.6 : 5.2) : (m.isLegGround ? 5.2 : 7.5)
                 const leftX = fx - toeLen * cos - drop * sin, leftY = fy - toeLen * sin + drop * cos
                 const rightX = fx + toeLen * cos - drop * sin, rightY = fy + toeLen * sin + drop * cos
                 ctx.beginPath()
@@ -2273,7 +2381,79 @@ const m = {
                 ctx.stroke()
                 ctx.restore()
             }
+            //glow on the surface they're stuck to, the map draws over the half that's inside a wall
+            const glowRadius = 190
+            const glowGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, glowRadius)
+            glowGradient.addColorStop(0, "rgba(38,191,179,1)")
+            glowGradient.addColorStop(0.35, "rgba(38,191,179,0.75)")
+            glowGradient.addColorStop(1, "rgba(38,191,179,0)")
+            const glowLayers = [[64, 0.1], [52, 0.12], [40, 0.15], [28, 0.2], [17, 0.3], [8, 0.5]] //width and alpha
+            const glow = { alpha: 0, x: 0, y: 0, eyeX: 0, eyeY: 0, who: null, map: null } //center on the surface, and where the player was
+            const drawSurfaceGlow = () => {
+                if (glow.map !== map) { //clear stale surface from the last level
+                    glow.alpha = 0
+                    glow.who = null
+                    glow.map = map
+                }
+                const spot = sticky.who && sticky.closest(sticky.who, player.position)
+                if (spot) {
+                    const x = -spot.distance * Math.sin(spot.angle), y = spot.distance * Math.cos(spot.angle) //from the player to the surface
+                    const ease = glow.alpha < 0.05 ? 1 : 0.3 //slide between surfaces in a corner
+                    glow.x = player.position.x + (1 - ease) * (glow.x - glow.eyeX) + ease * x
+                    glow.y = player.position.y + (1 - ease) * (glow.y - glow.eyeY) + ease * y
+                    glow.eyeX = player.position.x
+                    glow.eyeY = player.position.y
+                    glow.who = sticky.who
+                }
+                glow.alpha += 0.15 * ((sticky.who && glow.who ? 1 : 0) - glow.alpha)
+                if (glow.alpha < 0.02 || !glow.who) return
+                const scale = player.scale
+                const radius = glowRadius * scale
+                const wrap = 60 * scale //how far past an outside corner a side starts to light up
+                ctx.save()
+                ctx.translate(glow.x, glow.y)
+                ctx.scale(scale, scale)
+                ctx.beginPath()
+                const addEdges = v => {
+                    for (let i = 0, len = v.length; i < len; i++) {
+                        const a = v[i], b = v[(i + 1) % len]
+                        const dx = b.x - a.x, dy = b.y - a.y
+                        const length = Math.sqrt(dx * dx + dy * dy)
+                        if (length === 0) continue
+                        const front = ((glow.eyeX - a.x) * dy - (glow.eyeY - a.y) * dx) / length //how far the player is in front of this side
+                        if (front <= -wrap) continue //the far side of a wall
+                        let ax = a.x - glow.x, ay = a.y - glow.y, bx = b.x - glow.x, by = b.y - glow.y
+                        if (front < 0) { //creep around the corner
+                            const t = Math.min(1, radius * (1 + front / wrap) / length)
+                            if (ax * ax + ay * ay < bx * bx + by * by) {
+                                bx = ax + t * dx
+                                by = ay + t * dy
+                            } else {
+                                ax = bx - t * dx
+                                ay = by - t * dy
+                            }
+                        }
+                        ctx.moveTo(ax / scale, ay / scale)
+                        ctx.lineTo(bx / scale, by / scale)
+                    }
+                }
+                for (const piece of m.playerMap()) {
+                    const { min, max } = piece.bounds
+                    if (min.x < glow.x + radius && max.x > glow.x - radius && min.y < glow.y + radius && max.y > glow.y - radius) addEdges(piece.vertices)
+                }
+                const glowParent = glow.who.parent || glow.who
+                if (!map.includes(glowParent) && (body.includes(glowParent) || (typeof composite !== "undefined" && composite.includes(glowParent)))) addEdges(glow.who.vertices) //a block or platform
+                ctx.strokeStyle = glowGradient
+                ctx.lineCap = "round"
+                for (const [width, alpha] of glowLayers) {
+                    ctx.globalAlpha = alpha * glow.alpha
+                    ctx.lineWidth = width
+                    ctx.stroke()
+                }
+                ctx.restore()
+            }
             m.draw = function () {
+                drawSurfaceGlow()
                 m.flipLegs = m.isFacingRight() ? 1 : -1
                 m.walk_cycle += m.flipLegs * m.Vx
                 ctx.save()
@@ -2315,7 +2495,7 @@ const m = {
                 ctx.rotate(m.angle)
                 ctx.beginPath()
                 ctx.arc(0, 0, 30, 0, 2 * Math.PI)
-                ctx.fillStyle = m.bodyGradient
+                ctx.fillStyle = m.isSticky ? m.bodyGradient : m.fillColor //plain white shows sticky is off
                 ctx.fill()
                 ctx.arc(15, 0, 4, 0, 2 * Math.PI)
                 ctx.strokeStyle = stroke
@@ -2326,28 +2506,32 @@ const m = {
                 powerUps.boost.draw()
             }
             simulation.removeEphemera("adhesion", true)
-            simulation.ephemera.push(m.skin.makeSticky())
+            const sticky = m.skin.makeSticky()
+            simulation.ephemera.push(sticky)
         },
         makeSticky() { //runs every cycle, also while time skips, it turns the player with m.standOn() like a gravity zone does
-            this.installStickyResolver()
             const zero = { x: 0, y: 0 }
-            const isBlock = (who, isHit = false) => { //blocks and platforms (mass >= player mass) adhesion can walk over without pushing them, isHit when they're colliding
+            const canStick = who => { //check eligibility without changing the missed-block cooldown
                 if (!who || !m.isSticky || !m.alive || m.isShipMode) return false
                 if (typeof autopilot !== "undefined" && autopilot.isOn && !input.movementKeys.size) return false
-                if (who.mob || who.isSensor || who === m.holdingTarget || !(who.collisionFilter.category & (cat.body | cat.map))) return false
-                if (who.mass < m.defaultMass || !Matter.Detector.canCollide(playerBody.collisionFilter, who.collisionFilter)) return false
+                if (who.mob || who.isSensor || (m.isHolding && who === m.holdingTarget) || !(who.collisionFilter.category & (cat.body | cat.map))) return false
+                return who.mass >= m.defaultMass && Matter.Detector.canCollide(playerBody.collisionFilter, who.collisionFilter)
+            }
+            const isBlock = (who, isHit = false) => { //blocks and platforms adhesion can walk over without pushing them, isHit when they're colliding
+                if (!canStick(who)) return false
                 if (who.isStatic || adhesion.who?.parent === who) return true //once they're on, only a jolt knocks them off, see do()
                 if (who === adhesion.missed && m.cycle < adhesion.missedCycle + 15) return false
-                const surface = adhesion.surfaceVelocity(who)
+                const surface = adhesion.bodyVelocity(who)
                 if (Math.abs(who.angularVelocity) < 0.15 && Math.hypot(player.velocity.x - surface.x, player.velocity.y - surface.y) < 15) return true
                 if (isHit) adhesion.miss(who) //the hit evens out their speeds, so don't grab it on the rebound
                 return false
             }
             if (player) player.stickyBlock = isBlock
+            engine.ngSelectPairs = this.stickyResolver(canStick)
             const adhesion = {
                 name: "adhesion",
                 who: null, //the map piece, block, or platform the player is stuck to
-                surface: zero, //how fast its surface moved last cycle
+                surface: zero, //how fast it moved last cycle
                 missed: null, //a block that hit too fast to grab, or knocked them off, and when
                 missedCycle: 0,
                 standAngle: 0, //its surface's angle, read by m.standGravity()
@@ -2398,7 +2582,7 @@ const m = {
                     }
                     if (input.field && input.down) return this.letGo() //down with a field lets out rope or sinks
                     //Swinging and falling change a block's velocity by less than 4 a cycle, explosions and crashes by 7 to 40.
-                    const moving = this.surfaceVelocity(this.who)
+                    const moving = this.bodyVelocity(this.who)
                     const jolt = this.who === null ? 0 : Math.hypot(moving.x - this.surface.x, moving.y - this.surface.y)
                     if (jolt > 10) {
                         this.miss(this.who.parent)
@@ -2438,7 +2622,7 @@ const m = {
                         this.jumpCycle = m.buttonCD_jump = input.up ? m.cycle : m.cycle - 21
                     }
                     this.who = spot.who
-                    this.surface = this.surfaceVelocity(this.who)
+                    this.surface = this.bodyVelocity(this.who)
                     if (Math.abs(turn) > 0.001) this.standAngle = Math.abs(spot.angle) < 0.001 ? 0 : spot.angle
                     else this.standAngle = m.standAngle
                     m.standOn(this)
@@ -2457,7 +2641,7 @@ const m = {
                         parent.torque += (player.position.x - parent.position.x) * gPull.y * weight - (player.position.y - parent.position.y) * gPull.x * weight
                     }
                     const dir = m.walkDirection()
-                    if (parent && !parent.isStatic && !dir && spot.isFlat && !isPulled && !m.isTurning() && Math.abs(turn) <= m.turnSpeed && !(input.field && m.fieldMode === 10)) {
+                    if (parent && !parent.isStatic && !(parent.surfaceSpeed && Matter.Resolver.ngIsBelt(parent, Math.sin(this.standAngle), -Math.cos(this.standAngle))) && !dir && spot.isFlat && !isPulled && !m.isTurning() && Math.abs(turn) <= m.turnSpeed && !(input.field && m.fieldMode === 10)) {
                         const bc = Math.cos(parent.angle), bs = Math.sin(parent.angle)
                         if (this.anchorBody === parent && this.anchorScale === player.scale) {
                             const targetX = parent.position.x + this.anchorX * bc - this.anchorY * bs
@@ -2496,7 +2680,14 @@ const m = {
                         }
                     }
                 },
-                surfaceVelocity(who) { //one-cycle rigid-body displacement of a moving or spinning block at the player's center, or zero on static map
+                surfaceVelocity(who) { //how fast the spot under the player's feet moves, a belt goes toward their right
+                    const velocity = this.bodyVelocity(who)
+                    const speed = who?.parent.surfaceSpeed
+                    const cos = Math.cos(this.standAngle), sin = Math.sin(this.standAngle)
+                    if (!speed || !Matter.Resolver.ngIsBelt(who.parent, sin, -cos)) return velocity
+                    return { x: velocity.x + speed * cos, y: velocity.y + speed * sin }
+                },
+                bodyVelocity(who) { //one-cycle rigid-body displacement of a moving or spinning block at the player's center, or zero on static map
                     const parent = who?.parent
                     if (!parent || parent.isStatic) return zero
                     const rx = player.position.x - parent.position.x
@@ -2656,83 +2847,121 @@ const m = {
             }
             return adhesion
         },
-        installStickyResolver() { //one-way player-block collision while adhesion is active so walking on blocks or spinners never shoves or tips them
-            if (Matter.Resolver.stickyOriginals) return
-            const origPrePos = Matter.Resolver.preSolvePosition
-            const origPos = Matter.Resolver.solvePosition
-            const origPreVel = Matter.Resolver.preSolveVelocity
-            const origVel = Matter.Resolver.solveVelocity
-            Matter.Resolver.stickyOriginals = { origPrePos, origPos, origPreVel, origVel }
-            const stickyPairs = [], otherPairs = [], savedBlocks = []
-            const stickyBlockFor = pair => {
-                if (!pair.isActive || pair.isSensor) return null
-                const a = pair.collision.parentA, b = pair.collision.parentB
-                if (a.stickyBlock && !b.isStatic && a.stickyBlock(b, true)) return b
-                if (b.stickyBlock && !a.isStatic && b.stickyBlock(a, true)) return a
-                return null
+        stickyResolver(canStick) { //one-way player-block collisions, so walking on blocks or spinners never shoves or tips them
+            const resolver = Matter.Resolver
+            const local = [], regular = [], parents = new Map()
+            const root = who => { //union-find with path compression
+                while (parents.has(who)) {
+                    const parent = parents.get(who)
+                    if (parents.has(parent)) parents.set(who, parents.get(parent))
+                    who = parent
+                }
+                return who
             }
-            const solveWithSticky = function (orig, pairs, timeScale, freezeMass) {
-                stickyPairs.length = 0
-                for (let i = 0; i < pairs.length; i++) {
-                    if (stickyBlockFor(pairs[i])) stickyPairs.push(pairs[i])
+            const playerContacts = [], stickyPairs = [], otherPairs = [], savedBlocks = []
+            const stickyBlockFor = pair => {
+                const { parentA, parentB } = pair.collision
+                const block = parentA === player ? parentB : parentA
+                return !block.isStatic && player.stickyBlock(block, true) ? block : null
+            }
+            const solveWithSticky = (solve, timeScale, freezeMass) => {
+                //Impact speed can change during the solve. Only repartition the stack if the player's contacts change.
+                let count = 0, changed = false
+                for (let i = 0; i < playerContacts.length; i++) {
+                    const pair = playerContacts[i]
+                    if (!stickyBlockFor(pair)) continue
+                    if (stickyPairs[count] !== pair) changed = true
+                    stickyPairs[count++] = pair
                 }
-                if (!stickyPairs.length) return orig.call(this, pairs, timeScale)
-                otherPairs.length = 0
-                for (let i = 0; i < pairs.length; i++) {
-                    if (!stickyBlockFor(pairs[i])) otherPairs.push(pairs[i])
+                if (count !== stickyPairs.length) changed = true
+                stickyPairs.length = count
+                if (!count) return solve.call(resolver, local, timeScale)
+                if (changed) {
+                    otherPairs.length = 0
+                    for (let i = 0, j = 0; i < local.length; i++) {
+                        if (local[i] === stickyPairs[j]) j++
+                        else otherPairs.push(local[i])
+                    }
                 }
-                if (otherPairs.length) orig.call(this, otherPairs, timeScale)
-                savedBlocks.length = 0
-                for (let i = 0; i < stickyPairs.length; i++) {
-                    const block = stickyBlockFor(stickyPairs[i])
-                    if (block && !savedBlocks.some(entry => entry.block === block)) {
-                        savedBlocks.push({ block, isStatic: block.isStatic, invMass: block.inverseMass, invInertia: block.inverseInertia })
+                if (otherPairs.length) solve.call(resolver, otherPairs, timeScale)
+                //Only the player sees an immovable surface. Other impacts above still push the block.
+                let saved = 0
+                try {
+                    for (let i = 0; i < stickyPairs.length; i++) {
+                        const block = stickyBlockFor(stickyPairs[i])
+                        if (!block) continue //already frozen for another part of the player, or hit too fast
+                        const entry = savedBlocks[saved] ??= {}
+                        saved++
+                        entry.block = block
                         block.isStatic = true
                         if (freezeMass) {
+                            entry.invMass = block.inverseMass
+                            entry.invInertia = block.inverseInertia
                             block.inverseMass = 0
                             block.inverseInertia = 0
                         }
                     }
-                }
-                try {
-                    orig.call(this, stickyPairs, timeScale)
+                    solve.call(resolver, stickyPairs, timeScale)
                 } finally {
-                    for (let i = 0; i < savedBlocks.length; i++) {
+                    for (let i = 0; i < saved; i++) {
                         const entry = savedBlocks[i]
-                        entry.block.isStatic = entry.isStatic
+                        entry.block.isStatic = false
                         if (freezeMass) {
                             entry.block.inverseMass = entry.invMass
                             entry.block.inverseInertia = entry.invInertia
                         }
+                        entry.block = null
                     }
-                    stickyPairs.length = otherPairs.length = savedBlocks.length = 0
                 }
             }
-            Matter.Resolver.preSolvePosition = function (pairs) {
-                origPrePos.call(this, pairs)
+            const solver = {
+                regular, local,
+                solvePositions(timeScale, iterations) {
+                    resolver.preSolvePosition(local)
+                    for (let i = 0; i < playerContacts.length; i++) {
+                        const block = stickyBlockFor(playerContacts[i])
+                        if (block) block.totalContacts = Math.max(0, block.totalContacts - playerContacts[i].activeContacts.length)
+                    }
+                    for (let i = 0; i < iterations; i++) solveWithSticky(resolver.solvePosition, timeScale, false)
+                },
+                preSolveVelocity() {
+                    solveWithSticky(resolver.preSolveVelocity, undefined, true)
+                },
+                solveVelocity(timeScale) { //Matter solves joints after each iteration, including contacts in this group
+                    solveWithSticky(resolver.solveVelocity, timeScale, true)
+                },
+                endVelocities() {
+                    playerContacts.length = stickyPairs.length = otherPairs.length = 0
+                    local.length = regular.length = 0
+                }
+            }
+            return pairs => {
+                if (!m.isSticky || !player?.stickyBlock) return null
                 for (let i = 0; i < pairs.length; i++) {
-                    const block = stickyBlockFor(pairs[i])
-                    if (block) block.totalContacts = Math.max(0, block.totalContacts - pairs[i].activeContacts.length)
+                    const pair = pairs[i]
+                    if (!pair.isActive || pair.isSensor) continue
+                    const { parentA, parentB } = pair.collision
+                    const other = parentA === player ? parentB : parentB === player ? parentA : null
+                    if (other && !other.isStatic && canStick(other)) playerContacts.push(pair)
                 }
+                if (!playerContacts.length) return null
+                //Keep moving bodies connected by contacts in one solver, including sensors (they count toward totalContacts).
+                //A shared static floor can't transfer impulses. Constraints run separately on the whole world.
+                for (let i = 0; i < pairs.length; i++) {
+                    const { parentA, parentB } = pairs[i].collision
+                    if (parentA.isStatic || parentB.isStatic) continue
+                    const a = root(parentA), b = root(parentB)
+                    if (a !== b) parents.set(a, b)
+                }
+                const group = root(player)
+                for (let i = 0; i < pairs.length; i++) {
+                    const { parentA, parentB } = pairs[i].collision
+                    if (root(parentA.isStatic ? parentB : parentA) === group) local.push(pairs[i])
+                    else regular.push(pairs[i])
+                }
+                parents.clear()
+                return solver
             }
-            Matter.Resolver.solvePosition = function (pairs, timeScale) {
-                return solveWithSticky.call(this, origPos, pairs, timeScale, false)
-            }
-            Matter.Resolver.preSolveVelocity = function (pairs) {
-                return solveWithSticky.call(this, origPreVel, pairs, undefined, true)
-            }
-            Matter.Resolver.solveVelocity = function (pairs, timeScale) {
-                return solveWithSticky.call(this, origVel, pairs, timeScale, true)
-            }
-        },
-        uninstallStickyResolver() { //restore Matter.Resolver when adhesion is removed so non-adhesion runs have zero resolver overhead
-            const orig = Matter.Resolver.stickyOriginals
-            if (!orig) return
-            Matter.Resolver.preSolvePosition = orig.origPrePos
-            Matter.Resolver.solvePosition = orig.origPos
-            Matter.Resolver.preSolveVelocity = orig.origPreVel
-            Matter.Resolver.solveVelocity = orig.origVel
-            delete Matter.Resolver.stickyOriginals
         },
         isPolarDefense: false,
         updatePolarDefense() {
@@ -2816,7 +3045,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     m.drawToes(15, 5);
                 } else {
                     ctx.lineTo(m.foot.x - 13, m.foot.y + 8);
@@ -3065,7 +3294,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     m.drawToes(14, 5);
                 } else {
                     ctx.lineTo(m.foot.x - 12, m.foot.y + 8);
@@ -3388,7 +3617,7 @@ const m = {
 
                     //toe lines
                     ctx.beginPath();
-                    if (m.onGround) {
+                    if (m.isLegGround) {
                         m.drawToes(13, 5, 2);
                     } else {
                         ctx.moveTo(m.foot.x, m.foot.y);
@@ -3598,7 +3827,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     m.drawToes(15, 5);
                 } else {
                     ctx.lineTo(m.foot.x - 13, m.foot.y + 8);
@@ -3838,7 +4067,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     m.drawToes(15, 5);
                 } else {
                     ctx.lineTo(m.foot.x - 13, m.foot.y + 8);
@@ -4010,7 +4239,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     m.drawToes(15, 5);
                 } else {
                     ctx.lineTo(m.foot.x - 13, m.foot.y + 8);
@@ -4092,7 +4321,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     m.drawToes(15, 5);
                 } else {
                     ctx.lineTo(m.foot.x - 13, m.foot.y + 8);
@@ -4180,7 +4409,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                const footDrop = m.onGround ? 5 : 10
+                const footDrop = m.isLegGround ? 5 : 10
                 m.drawToes(15, footDrop);
                 ctx.lineWidth = 1;
                 ctx.stroke();
@@ -4493,7 +4722,7 @@ const m = {
                 //toe lines
                 ctx.beginPath();
                 ctx.moveTo(m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     m.drawToes(15, 5);
                 } else {
                     ctx.lineTo(m.foot.x - 13, m.foot.y + 8);
@@ -4633,7 +4862,7 @@ const m = {
                 ctx.beginPath();
                 addPixelLine(m.hip.x, m.hip.y, m.knee.x, m.knee.y);
                 addPixelLine(m.knee.x, m.knee.y, m.foot.x, m.foot.y);
-                if (m.onGround) {
+                if (m.isLegGround) {
                     const slope = m.legSlope * m.flipLegs
                     const toeX = 14 / Math.sqrt(1 + slope * slope)
                     const toeY = toeX * slope
@@ -4909,6 +5138,7 @@ const m = {
     },
     isBlockConstrained(who) {
         if (!who) return false;
+        if (who.ngIsJointed) return true; //Matter.Joint
         if (typeof cons !== "undefined") {
             for (let i = 0, len = cons.length; i < len; i++) {
                 if (cons[i].bodyA === who || cons[i].bodyB === who) return true;
@@ -4931,7 +5161,14 @@ const m = {
         }
         m.holdingConstraintStuck = 0;
     },
+    pullBlockBack(block) { //a held block can be past a thin wall, returns true if it was, and puts it on the player's side, call after its collisionFilter is set
+        if (Vector.magnitude(Vector.sub(block.position, m.pos)) > 150 * Math.max(1, player.scale)) return false //left behind, like by a teleport
+        const doors = body.filter(who => (who.isStatic || who.ngIsJointed) && who !== block && Matter.Detector.canCollide(block.collisionFilter, who.collisionFilter))
+        if (!(block.collisionFilter.mask & cat.map && Matter.Query.rayAny(map, block.position, m.pos)) && !Matter.Query.rayAny(doors, block.position, m.pos)) return false
+        return b.moveBeforeWall(block, doors)
+    },
     drop() {
+        const isCarried = m.isHolding && !m.holdingConstraint
         m.releaseHoldingConstraint();
         if (m.isHolding) {
             m.fieldCDcycle = m.cycle + 15;
@@ -4943,6 +5180,10 @@ const m = {
             if (!m.holdingTarget.isStatic) {
                 m.holdingTarget.collisionFilter.category = cat.body;
                 m.holdingTarget.collisionFilter.mask = m.blockMask(m.holdingTarget)
+                if (isCarried && m.pullBlockBack(m.holdingTarget)) { //it overlaps the player now, so it can't hit them until it's away from them
+                    m.holdingTarget.collisionFilter.mask &= ~cat.player
+                    m.solidifyThrownBlock(m.holdingTarget)
+                }
             }
             m.holdingTarget = null;
         }
@@ -5087,7 +5328,7 @@ const m = {
         if (block.collisionMask === undefined) return mask
         return arguments.length > 1 ? mask & block.collisionMask : block.collisionMask
     },
-    solidifyThrownBlock(block) { //thrown blocks don't hit you until they are 100 away
+    solidifyThrownBlock(block) { //thrown blocks don't hit you until they are 100 away, or farther if you're big
         let wait = 12 //game cycles before the first check
         simulation.ephemera.push({
             do() {
@@ -5098,7 +5339,7 @@ const m = {
                 if (--wait > 0) return
                 const dx = block.position.x - player.position.x;
                 const dy = block.position.y - player.position.y;
-                if (dx * dx + dy * dy > 10000 && block !== m.holdingTarget) {
+                if (dx * dx + dy * dy > 10000 * Math.max(1, player.scale * player.scale) && !(m.isHolding && block === m.holdingTarget)) {
                     block.collisionFilter.category = cat.body; //make solid
                     block.collisionFilter.mask = m.blockMask(block); //can hit player now
                     simulation.removeEphemera(this)
@@ -5123,7 +5364,7 @@ const m = {
     groupThrowGather() { //while charging a throw, pull nearby blocks in and hold them up
         const range = 810000
         for (let i = 0; i < body.length; i++) {
-            if (body[i].isStatic) continue
+            if (body[i].isStatic || body[i].isLevelPart) continue
             const sub = Vector.sub(m.pos, body[i].position)
             const dist2 = Vector.magnitudeSquared(sub)
             if (dist2 < range) {
@@ -5136,15 +5377,11 @@ const m = {
                 }
             }
         }
-        ctx.beginPath();
-        ctx.arc(m.pos.x, m.pos.y, Math.sqrt(range), 0, 2 * Math.PI);
-        ctx.fillStyle = "rgba(245,245,255,0.15)";
-        ctx.fill();
     },
     groupThrowRelease(exclude, charge) { //throw all nearby blocks along aim direction
         const range = 810000
         for (let i = 0; i < body.length; i++) {
-            if (body[i] !== exclude && !body[i].isStatic) {
+            if (body[i] !== exclude && !body[i].isStatic && !body[i].isLevelPart) {
                 const dist2 = Vector.magnitudeSquared(Vector.sub(m.pos, body[i].position))
                 if (dist2 < range) {
                     const blockSpeed = 90 * charge * Math.min(0.85, 0.8 / Math.pow(body[i].mass, 0.25)) * Math.pow((range - dist2) / range, 0.2)
@@ -5152,6 +5389,7 @@ const m = {
                         x: body[i].velocity.x * 0.5 + Math.cos(m.angle) * blockSpeed,
                         y: body[i].velocity.y * 0.5 + Math.sin(m.angle) * blockSpeed
                     });
+                    if (tech.isBlockAttract) b.magnetizeBlock(body[i])
                 }
             }
         }
@@ -5455,9 +5693,10 @@ const m = {
                     const charge = Math.min(m.throwCharge / 5, 1)
                     let speed = m.throwSpeed(charge, m.holdingTarget.mass)
 
-                    if (Matter.Query.collides(m.holdingTarget, map).length !== 0) {
+                    if (m.pullBlockBack(m.holdingTarget)) {
+                        speed = 0 //it was past a wall, so it just drops
+                    } else if (Matter.Query.collides(m.holdingTarget, map).length !== 0) {
                         speed *= 0.7 //drop speed by 30% if touching map
-                        if (Matter.Query.rayAny(map, m.holdingTarget.position, m.pos)) speed = 0 //drop to zero if the center of the block can't see the center of the player through the map
                     }
                     m.throwCharge = 0;
                     m.throwCycle = m.cycle + 180 //used to detect if a block was thrown in the last 3 seconds
@@ -5474,6 +5713,7 @@ const m = {
                     if (tech.isStaticBlock && !m.holdingTarget.isImmutable) m.holdingTarget.isStatic = true
                     if (tech.isAddBlockMass && !m.holdingTarget.isInvulnerable && !m.holdingTarget.isImmutable) m.growThrownBlock(m.holdingTarget)
                     m.holdingTarget.onThrow?.()
+                    if (tech.isBlockAttract) b.magnetizeBlock(m.holdingTarget)
                     if (tech.isGroupThrow) m.groupThrowRelease(m.holdingTarget, charge)
                 }
             }
@@ -5546,6 +5786,7 @@ const m = {
                     m.holdingTarget.friction = m.holdingTarget.frictionStatic = m.holdingTarget.frictionAir = 0.001
                 }
                 m.solidifyThrownBlock(m.holdingTarget)
+                m.pullBlockBack(m.holdingTarget)
 
                 const charge = Math.min(m.throwCharge / 5, 1)
                 const speed = m.throwSpeed(charge, m.holdingTarget.mass)
@@ -5564,6 +5805,7 @@ const m = {
                 m.definePlayerMass() //return to normal player mass
 
                 if (tech.isAddBlockMass && !m.holdingTarget.isInvulnerable && !m.holdingTarget.isImmutable) m.growThrownBlock(m.holdingTarget)
+                if (tech.isBlockAttract) b.magnetizeBlock(m.holdingTarget)
                 m.holdingTarget.onThrow?.()
 
             }
@@ -8517,6 +8759,9 @@ const m = {
                 who.force.x += push.x - pull.x * who.mass * simulation.g
                 who.force.y += push.y - pull.y * who.mass * simulation.g
             },
+            canGuide(who) { //blocks on a rope or joint can be moved even if they can't be picked up, but not level parts
+                return !who.isStatic && (!who.isNotHoldable || (who.ngIsJointed && who.classType === "body"))
+            },
             ballRadius(mass) { //hydrostatic equilibrium, about 47 at 10 mass and 102 at 100 mass, so density grows with mass, but starts at a normal block's
                 return Math.min(22 * Math.cbrt(mass), Math.sqrt(mass / (0.001 * Math.PI)))
             },
@@ -8540,6 +8785,7 @@ const m = {
             merge(ball, who) { //the ball takes the mass of the other block, then press() changes its shape
                 Matter.Composite.remove(engine.world, who)
                 body.splice(body.indexOf(who), 1)
+                m.addEnergy(0.3 * level.isReducedRegen)
                 if (lastTouchedBlock === who) lastTouchedBlock = ball
                 if (!ball.isBall) { //trace the block's outline with enough vertices to become round
                     ball.isBall = true
@@ -8768,7 +9014,7 @@ const m = {
                                 const radius2 = m.fieldRadius * m.fieldRadius
                                 const guided = tech.isPilotMerge ? [] : null
                                 for (let i = 0, len = body.length; i < len; ++i) {
-                                    if (Vector.magnitudeSquared(Vector.sub(body[i].position, m.fieldPosition)) < radius2 && !body[i].isNotHoldable && !body[i].isStatic) {
+                                    if (Vector.magnitudeSquared(Vector.sub(body[i].position, m.fieldPosition)) < radius2 && m.fieldUpgrades[8].canGuide(body[i])) {
                                         const drainBlock = m.fieldUpgrades[8].drain * speedChange * body[i].mass * 0.000095
                                         if (m.energy > drainBlock) {
                                             m.energy -= drainBlock;
@@ -8869,7 +9115,7 @@ const m = {
                 }
                 return false
             },
-            eatBlock(index, hole) { //a block shrank away inside a wormhole
+            eatBlock(index, exit) { //a block shrank away inside a wormhole, exit is the end it didn't fall into
                 Matter.Composite.remove(engine.world, body[index]);
                 body.splice(index, 1);
                 m.fieldRange *= 0.8
@@ -8877,10 +9123,13 @@ const m = {
                     m.addEnergy(0.03 * m.coupling * level.isReducedRegen)
                     for (let i = 0, len = Math.min(15, m.coupling / 5); i < len; i++) simulation.energyGenGraphic()
                 }
-                if (tech.isWormholeWorms) { //pandimensional spermia
+                if (tech.isWormholeWorms) { //transdimensional worms
+                    const velocity = Vector.mult(Vector.rotate(m.hole.unit, Math.PI / 2), exit === m.hole.pos2 ? -10 : 10) //out of the exit, away from the other end
                     for (let i = 0, len = 1 + Math.floor(4 * Math.random()); i < len; i++) {
-                        b.worm(Vector.add(hole, Vector.rotate({ x: m.fieldRange * 0.4, y: 0 }, 2 * Math.PI * Math.random())))
-                        Matter.Body.setVelocity(bullet[bullet.length - 1], Vector.mult(Vector.rotate(m.hole.unit, Math.PI / 2), -10));
+                        b.worm(Vector.add(exit, Vector.rotate({ x: m.fieldRange * 0.4, y: 0 }, 2 * Math.PI * Math.random())))
+                        const worm = bullet[bullet.length - 1]
+                        worm.isInHole = true //already went through, so geodesics doesn't send it back
+                        Matter.Body.setVelocity(worm, velocity);
                     }
                 }
                 if (tech.isBlockDup && tech.blockDupCount < 0.4) {
@@ -9061,7 +9310,7 @@ const m = {
                                     if (!body[i].isImmutable && Vector.magnitude(Vector.sub(hole, body[i].position)) < shrinkRange) {
                                         Matter.Body.scale(body[i], shrinkScale, shrinkScale);
                                         if (body[i].mass < 0.05) {
-                                            m.fieldUpgrades[9].eatBlock(i, m.hole.pos2) //worms always come out of the second hole
+                                            m.fieldUpgrades[9].eatBlock(i, hole === m.hole.pos1 ? m.hole.pos2 : m.hole.pos1) //worms come out of the opposite end
                                             break
                                         }
                                     }

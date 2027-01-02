@@ -161,7 +161,7 @@ const saveGame = {
     // taking a save
     // ****************************************************************************************************
     runtimeState() { //saved in full: these objects are rebuilt, not reset from the plain-data baseline
-        const held = m.holdingConstraint ? null : m.holdingTarget
+        const held = m.isHolding && !m.holdingConstraint ? m.holdingTarget : null
         return {
             playerScale: tech.isScaleInvariance ? player.scale : null,
             pendingActions: saveGame.copy(simulation.pendingActions || []),

@@ -25,10 +25,15 @@ const simulation = {
         simulation.draw.body();
         if (!m.isTimeDilated) mobs.loop();
         m.draw();
+        let shots = bullet.length
         m.hold();
+        b.muzzleCheck(shots)
         level.customTopLayer();
         simulation.draw.drawMapPath();
+        level.drawOverMap();
+        shots = bullet.length
         b.fire();
+        b.muzzleCheck(shots)
         b.bulletRemove();
         b.bulletDraw();
         if (!m.isTimeDilated) b.bulletDo();
@@ -56,9 +61,12 @@ const simulation = {
         simulation.camera();
         level.custom();
         m.draw();
+        const shots = bullet.length
         m.hold();
+        b.muzzleCheck(shots)
         level.customTopLayer();
         simulation.draw.wireFrame();
+        level.drawOverMap();
         // level.mirrorDoorsDraw();
         if (input.fire && m.fireCDcycle < m.cycle) {
             m.fireCDcycle = m.cycle + 15; //fire cooldown       
@@ -1293,6 +1301,7 @@ const simulation = {
             // background: "#ddd", // used instead:  document.body.style.backgroundColor
             block: "rgba(140,140,140,0.85)",
             blockS: "#222",
+            rope: "#554637",
             map: "#444",
             bullet: "#000"
         }
@@ -1319,7 +1328,7 @@ const simulation = {
         simulation.lastLogTime = 0; //clear previous messages
         spawn.allowShields = true;
         powerUps.totalPowerUps = powerUp.length
-        let holdTarget = saveGame.isResuming ? saveGame.pendingHeldBlock : (m.holdingConstraint ? null : m.holdingTarget) //checkpoints carry plain geometry, normal transitions carry the body
+        let holdTarget = saveGame.isResuming ? saveGame.pendingHeldBlock : (m.isHolding && !m.holdingConstraint ? m.holdingTarget : null) //checkpoints carry plain geometry, normal transitions carry the body
         if (holdTarget && b.isMineBlock?.(holdTarget)) holdTarget = null //undetonated mines are refunded instead of copied as plain blocks
         saveGame.pendingHeldBlock = null
         tech.deathSpawnsFromBoss = 0;
@@ -1346,26 +1355,25 @@ const simulation = {
             for (let i = 0; i < count; i++) powerUps.spawnDelay(types[Math.floor(Math.random() * types.length)], 1)
         }
 
-        function removeAll(array) {
-            // for (let i = 0; i < array.length; ++i) Matter.Composite.remove(engine.world, array[i]);
-            for (let i = 0; i < array.length; ++i) Matter.Composite.remove(engine.world, array[i]);
-        }
-        removeAll(map);
+        //empties the whole world, since some levels add bodies and constraints that aren't in the arrays below
+        const keep = [player, m.plasmaBall, m.fieldUpgrades[8].collider] //the player and the bodies fields hold on to between levels
+        const kept = engine.world.bodies.filter(who => keep.includes(who))
+        Composite.clear(engine.world, false);
+        Composite.add(engine.world, kept);
         map = [];
-        removeAll(body);
         body = [];
         lastTouchedBlock = null;
-        removeAll(mob);
         mob = [];
         simulation.removeEphemera("mob alerts", true);
-        removeAll(powerUp);
+        simulation.ephemera = simulation.ephemera.filter(effect => effect.name !== "mob rope") //there can be more than one
         powerUp = [];
-        removeAll(cons);
         cons = [];
-        removeAll(consBB);
         consBB = [];
-        removeAll(composite);
         composite = [];
+        level.belts = [];
+        level.pushes = new Map();
+        level.overMap = new Set();
+        if (typeof windField !== "undefined") windField.clear();
         // if player was holding something this makes a new copy to hold
         if (holdTarget && m.alive) {
             len = body.length;

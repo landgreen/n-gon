@@ -21,6 +21,7 @@ Object.assign(levelEditor, {
                 <li>Drag the squares around a selection to resize it. Hold alt to move or resize without snapping to the grid.</li>
                 <li>The shapes at the top of <b>add</b> make ramps, domes, stairs, and more.</li>
                 <li>Select a map piece or block and press <b>V</b> or <b>vertices</b> to edit its corners. These shapes can't have inward dents; use several pieces to make those.</li>
+                <li><b>scale</b> makes map pieces and blocks that many times bigger, or smaller with a number below 1. Hold shift when clicking it to shrink instead.</li>
                 <li>The angle box and ↻ buttons rotate your selection. Hold shift when clicking a ↻ button to turn the other way. Drag the round handle above one object to turn it, and hold shift to end at a right angle.</li>
                 <li>⌘Z undoes a change, ⌘⇧Z redoes it. <b>History</b> lets you return to an earlier step.</li>
                 <li>⌘X cuts, ⌘C copies, and ⌘V pastes at the mouse. Use ctrl instead of ⌘ on Windows or Linux. Delete removes the selection. The keys under the info box do the same when clicked.</li>
@@ -61,6 +62,9 @@ Object.assign(levelEditor, {
             <p>A <b>button</b>, <b>toggle</b>, <b>zone</b>, <b>keyhole</b>, or <b>logic</b> timer can control other objects. A button responds to weight, a toggle is a lever, a zone detects something inside it, a timer switches on and off, and a keyhole needs a matching key.</p>
             <p>Select a control, press <b>link</b>, then click the object you want it to control. For example, a linked <b>door</b> opens while the button is pressed. Press esc to stop linking.</p>
             <p>A block's <b>constraint</b> can pin it to a point in the level, or set its <b>anchor</b> to another block to tie the two together, like a chain or a pendulum.</p>
+            <p>A <b>hinge</b>, <b>slider</b>, or <b>weld</b> holds a block more firmly. Click one in the <b>element</b> list, then click a block to attach it to the level. A weld then asks for a second block, they don't have to touch. To hinge two blocks together, select both first. Turn on its <b>motor</b> to make windmills and lifts, set <b>limits</b> to stop it going too far, and use <b>breakAt</b> for bridges that snap.</p>
+            <p>A <b>rope</b> lets a block swing or holds a mob back, and only pulls when it's tight. It lets go when its mob dies. Click it, then the block to tie it to, or select two blocks first to tie them together. Set its <b>pulleys</b> to run it over wheels, so pulling one block down lifts the other. Its <b>winch</b> winds it in and out to lift its block, <b>reel</b> is how far, and a button can run it. Drag its ends and wheels to move them. Without a winch, a linked button cuts it.</p>
+            <p>Set the <b>surface</b> of any map piece or block to <b>belt</b> and its top carries everything on it. Turn off <b>isBeltTopOnly</b> to move every side, so walls and ceilings carry things too.</p>
             <p>Link two controls to the same object and either can turn it on. Link one control to another and both must be on. For example, link a zone to a logic timer, then the timer to a laser, to make the laser pulse only while something is in the zone.</p>`],
         ["code", `
             <p>Code is optional. For behavior the editor's tools can't make, <b>code</b> at the bottom of the level's info box (click empty space) lets you add your own JavaScript.</p>

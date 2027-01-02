@@ -76,7 +76,7 @@ Object.assign(levelEditor, {
                     stroke: who.stroke,
                 }))
                 const end = (body, point) => [round(body.position.x + point.x), round(body.position.y + point.y + 100000)]
-                const links = made.cons.concat(made.consBB, made.constraints).filter(c => c.bodyA && c.bodyB).map(c => [...end(c.bodyA, c.pointA), ...end(c.bodyB, c.pointB)]) //tails, legs, and chains, not ends pinned to the level, a spider's are at 0, 0 until it moves
+                const links = made.cons.concat(made.consBB, made.constraints).filter(c => c.bodyA && c.bodyB && !c.isJoint).map(c => [...end(c.bodyA, c.pointA), ...end(c.bodyB, c.pointB)]) //tails, legs, and chains, not ends pinned to the level, a spider's are at 0, 0 until it moves
                 const orbs = powerUp.slice(spawned.powerUp).map(who => [round(who.position.x), round(who.position.y + 100000), round(who.size), who.color])
                 if (shapes.length) pictures[name] = { shapes, links, orbs }
             } catch (error) { } //it's only a picture
@@ -228,6 +228,10 @@ Object.assign(levelEditor, {
         elevator: `<rect x="6" y="12" width="14" height="3" fill="#586370"/><path d="M13 11V3M10 5.5L13 2L16 5.5" fill="none" stroke="#444" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`,
         vanish: `<rect x="3" y="7" width="20" height="4" fill="rgba(88,99,112,0.3)" stroke="#586370" stroke-dasharray="2 1.5"/>`,
         chain: `<path d="M3 4Q13 13 23 4" fill="none" stroke="rgba(0,0,0,0.2)" stroke-width="0.8"/><g fill="rgba(140,140,140,0.85)" stroke="#444" stroke-width="0.7"><circle cx="6" cy="6.3" r="2.2"/><circle cx="10.3" cy="8" r="2.2"/><circle cx="15" cy="8.2" r="2.2"/><circle cx="19.5" cy="6.6" r="2.2"/></g><circle cx="3" cy="4" r="1.3" fill="#444"/><circle cx="23" cy="4" r="1.3" fill="#444"/>`, //level.chain attached: gray round links sagging between two pins
+        joint: `<rect x="2" y="9" width="13" height="4" fill="#999" stroke="#444" stroke-width="0.8"/><rect x="11" y="6" width="13" height="4" fill="#999" stroke="#444" stroke-width="0.8" transform="rotate(-38 13 9)"/><circle cx="13.5" cy="10" r="1.8" fill="#233"/>`,
+        "joint:slider": `<path d="M2 12H24M2 9.5V14.5M24 9.5V14.5" stroke="#444" stroke-width="1.1"/><rect x="8" y="4" width="10" height="8" fill="#999" stroke="#444" stroke-width="0.8"/><path d="M6 5L3.5 7.5L6 10M20 5L22.5 7.5L20 10" fill="none" stroke="#444" stroke-width="1"/>`,
+        "joint:weld": `<rect x="2" y="4" width="11" height="8" fill="#999" stroke="#444" stroke-width="0.8"/><rect x="13" y="4" width="11" height="8" fill="#999" stroke="#444" stroke-width="0.8"/><path d="M10.5 5.5L15.5 10.5M15.5 5.5L10.5 10.5" stroke="#233" stroke-width="1.8"/>`,
+        rope: `<path d="M8 1L17 9" stroke="#554637" stroke-width="1.3"/><circle cx="8" cy="1.8" r="1.3" fill="#444"/><rect x="14.5" y="8" width="7" height="6" fill="#999" stroke="#444" stroke-width="0.8" transform="rotate(-38 18 11)"/>`,
         spinner: `<rect x="5" y="7" width="17" height="3" fill="#999" stroke="#444" stroke-width="0.8" transform="rotate(-22 13.5 8.5)"/><circle cx="13.5" cy="8.5" r="1.5" fill="#444"/><path d="M4.5 8A8 7 0 0 1 12 1.5" fill="none" stroke="#444" stroke-width="1.1"/><path d="M12 1.5L9.4 0.5M12 1.5L9.9 3.3" stroke="#444" stroke-width="1.1" stroke-linecap="round"/>`,
         buzzsaw: `<path d="M13 .5L13.8 2.6L18.3 2.7L17.7 4.7L20.5 8L18.6 9L18.3 13.3L16.3 12.6L13 15.5L12.2 13.4L7.7 13.3L8.3 11.3L5.5 8L7.4 7L7.7 2.7L9.7 3.4Z" fill="#555" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>`,
         wind: `<path d="M2 4H15A2.5 2.5 0 1 0 12.5 1.5M2 8H21A2.5 2.5 0 1 1 18.5 10.5M4 12H13" fill="none" stroke="#69c" stroke-width="1.5" stroke-linecap="round"/>`,
@@ -247,6 +251,7 @@ Object.assign(levelEditor, {
         dispenser: `<rect x="6" y="1" width="14" height="2.5" fill="rgba(0,150,140,0.6)"/><rect x="7.5" y="1.7" width="7" height="1" fill="rgb(0,230,200)"/><path d="M6 13V3.5M20 3.5V13" stroke="rgba(0,150,140,0.75)" stroke-width="1.1" stroke-dasharray="2 1.5"/><rect x="9.5" y="6" width="7" height="7" fill="rgba(140,140,140,0.85)"/>`, //level.dispenser: the teal back plate and its timer, dashed sides, a block coming out
         nest: `<polygon points="21,8 17,14.9 9,14.9 5,8 9,1.1 17,1.1" fill="rgb(150,40,120)"/><circle cx="13" cy="8" r="3.2" fill="rgba(255,120,220,0.7)"/><circle cx="2.5" cy="3" r="1.6" fill="rgb(255,80,80)"/><circle cx="23.5" cy="13" r="1.6" fill="rgb(255,80,80)"/>`, //level.nest: the purple hexagon with its glow and two little mobs
         scale: `<g transform="translate(5.2 9.35) scale(0.12 0.3)"><polygon points="165,12 -35,12 -5,-8 135,-8" fill="#444"/><rect x="2" y="-21" width="126" height="20" fill="hsl(40,100%,62%)"/></g>`, //level.scale: the button picture, amber
+        target: `<rect x="20" y="1" width="4" height="14" fill="#444"/><rect x="17" y="2.5" width="3" height="11" fill="hsl(40,100%,62%)" stroke="#333" stroke-width="0.7"/><rect x="7.5" y="5" width="6" height="6" fill="rgba(140,140,140,0.85)" transform="rotate(12 10.5 8)"/><path d="M1.5 6H5M2.5 10H5.5" stroke="#444" stroke-width="1" stroke-linecap="round"/>`, //level.target: a block flying at an amber plate on a wall
         mobClear: `<rect x="3" y="2" width="20" height="12" fill="rgba(80,200,120,0.1)" stroke="rgba(80,200,120,0.7)" stroke-dasharray="2 1.5"/><path d="M9 8.5L12 11L17.5 5" fill="none" stroke="rgb(60,160,90)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`, //mob clear: a box that's checked off
         logic: `<path d="M3 5.5H8M3 10.5H8M19 8H24" stroke="#444" stroke-width="1.3"/><path d="M8 2H13A6 6 0 0 1 13 14H8Z" fill="#fff" stroke="#444" stroke-width="1.3"/>`, //the and gate symbol
         drip: `<path d="M13 1V9" stroke="rgba(0,0,0,0.25)" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M13 7C10.5 10.5 9.5 11.5 9.5 12.5A3.5 3.5 0 0 0 16.5 12.5C16.5 11.5 15.5 10.5 13 7Z" fill="hsl(160,100%,35%)"/>`,
@@ -301,6 +306,7 @@ Object.assign(levelEditor, {
         if (drawn) return { picture: levelEditor.svgIcon(drawn[2]), tip: `${preset || type.label}, ${preset ? type.tips[preset] : type.tip}` }
         if (name === "powerUp") return type.names.includes(preset) ? { picture: levelEditor.orb(preset), tip: `${preset}, ${type.tips[preset]}` } : null
         if (name === "namedMob") return levelElements.mobNames().includes(preset) ? { picture: levelEditor.mobIcons?.[preset] || `<span class="le-recent-name">${levelEditor.escape(preset)}</span>`, tip: preset } : null
+        if (preset && !type.names?.includes(preset)) return null
         return { picture: levelEditor.elementIcon(arg) || `<span class="le-recent-name">${levelEditor.escape(preset || type.label)}</span>`, tip: `${preset || type.label}, ${(preset && type.tips?.[preset]) || type.tip || `add ${type.label}`}` }
     },
     recentAddSlots() { //the row's four args: the draw elements to start, a saved one that isn't in the lists anymore shows a default that isn't in the row

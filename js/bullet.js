@@ -162,8 +162,10 @@ const b = {
                     return
                 }
                 this.count++
+                const start = bullet.length
                 b.superBall({ x: m.pos.x + 30 * Math.cos(m.angle), y: m.pos.y + 30 * Math.sin(m.angle) },
                     { x: this.speed * Math.cos(m.angle), y: this.speed * Math.sin(m.angle) }, 11 * tech.bulletSize)
+                b.muzzleCheck(start)
                 m.fireCDcycle = Math.max(m.fireCDcycle, m.cycle + this.delay) //don't shorten a longer cooldown, like from salvo
                 if (this.count >= this.num) simulation.removeEphemera(this)
             }
@@ -181,7 +183,9 @@ const b = {
                 this.num--
                 gun.ammo--
                 simulation.updateGunHUD()
+                const start = bullet.length
                 b.harpoon({ x: m.pos.x + 30 * Math.cos(m.angle), y: m.pos.y + 30 * Math.sin(m.angle) }, null, this.angle, this.harpoonSize, true, this.totalCycles)
+                b.muzzleCheck(start)
                 this.angle += this.spread
             }
         })
@@ -247,14 +251,43 @@ const b = {
             b.guns[b.activeGun].do();
         }
     },
-    muzzleCheck(start) { //not used right now, call after a gun fires with start = bullet.length from before it fired
-        //bullets spawn in front of the player and move before their first collision check, so next to a wall they can land past its middle and get pushed out the far side
+    muzzleCheck(start) { //call after the player shoots, with start = bullet.length from before
+        //shots start in front of the player, which can be past a thin wall they're standing next to, so put those on the player's side of it
+        if (start >= bullet.length) return
+        const doors = body.filter(who => who.isStatic || who.ngIsJointed)
         for (let i = start; i < bullet.length; i++) {
             const who = bullet[i]
-            if (who.isSensor || !(who.collisionFilter.mask & cat.map)) continue //bullets that go through walls
-            const hit = vertexCollision(m.pos, Vector.add(who.position, who.velocity), [map]) //from the player to where the bullet's first step ends
-            if (hit.who && Matter.Detector.canCollide(who.collisionFilter, hit.who.collisionFilter)) Matter.Body.setPosition(who, Vector.sub(hit, who.velocity)) //first step ends on the wall's surface instead
+            const filter = who.collisionFilter
+            if (who.isSensor || who.isStatic || who.botType || !(filter.mask & (cat.map | cat.body))) continue //goes through walls
+            if (Vector.magnitude(Vector.sub(who.position, m.pos)) > 100 * Math.max(1, player.scale)) continue //it didn't come from the player
+            b.moveBeforeWall(who, doors)
         }
+    },
+    moveBeforeWall(who, doors) { //put the shot or block on the player's side of the first wall it can hit
+        const sub = Vector.sub(who.position, m.pos)
+        const distance = Vector.magnitude(sub)
+        if (distance < 1) return false
+        const dir = Vector.div(sub, distance)
+        let front = 0 //how far it sticks out ahead of its center
+        for (const v of who.vertices) front = Math.max(front, (v.x - who.position.x) * dir.x + (v.y - who.position.y) * dir.y)
+        const end = Vector.add(who.position, Vector.mult(dir, front))
+        const isMapHit = who.collisionFilter.mask & cat.map && Matter.Query.rayAny(map, m.pos, end)
+        if (!isMapHit && !doors.length) return false
+        const solid = wall => !wall.isSensor && Matter.Detector.canCollide(who.collisionFilter, wall.collisionFilter)
+        const walls = doors.filter(solid)
+        if (isMapHit) {
+            const near = Matter.Query.ngNear(map, Math.min(m.pos.x, end.x), Math.min(m.pos.y, end.y), Math.max(m.pos.x, end.x), Math.max(m.pos.y, end.y))
+            for (const wall of near) if (solid(wall)) walls.push(wall)
+        }
+        const hit = vertexCollision(m.pos, end, [walls])
+        if (!hit.who || Matter.Vertices.contains(hit.who.vertices, m.pos)) return false
+        const room = Math.sqrt(hit.dist2) - front - 1 //can be a little behind their head, that's still inside the player
+        Matter.Body.setPosition(who, Vector.add(m.pos, Vector.mult(dir, Math.max(room, -25 * player.scale))))
+        if (who.from) {
+            who.from.x = who.position.x
+            who.from.y = who.position.y
+        }
+        return true
     },
     isFreeShot() { //desublimated ammunition: every other crouched shot costs no ammo
         return !!(tech.crouchAmmoCount && m.crouch && !(tech.crouchAmmoCount % 2))
@@ -795,6 +828,7 @@ const b = {
     explosionWave(where, radius, dmgScale = 1) { //wave packet: one isotropic wave that ends at the edge of the explosion it replaces
         if (radius <= 0) return
         const range = radius * b.explosionRange()
+        windField.burst(where, range)
         const dmg = 0.0098 * radius * dmgScale * b.explosionWaveDamageScale()
         b.isoWave360Solo(
             { x: where.x, y: where.y },
@@ -823,6 +857,8 @@ const b = {
         let sub = Vector.sub(where, player.position);
         let dist = Vector.magnitude(sub);
         if (tech.isSmartRadius && (radius > dist - 50) && m.immuneCycle < m.cycle) radius = Math.max(dist - 50, 1)
+
+        windField.burst(where, radius)
 
         if (tech.isExplodeRadio && !isKnockbackOnly) { //radiation explosion
             radius *= 1.25; //alert range
@@ -4639,7 +4675,7 @@ const b = {
                 this.isDetonated = true
             },
             do() {
-                if (m.holdingTarget !== this && !this.isStatic) this.force.y -= this.mass * simulation.g; //float like a zero-g laser mine
+                if (!(m.isHolding && m.holdingTarget === this) && !this.isStatic) this.force.y -= this.mass * simulation.g; //float like a zero-g laser mine
                 if (!(simulation.cycle % this.lookFrequency) && m.energy > this.drain) { //find mob targets
                     const blocks = body.filter(who => who !== this)
                     for (let i = 0, len = mob.length; i < len; ++i) {
@@ -4658,7 +4694,7 @@ const b = {
             },
             reflections: Math.max(0, tech.laserReflections - 2),
             laserSpin() {
-                if (m.holdingTarget !== this && !this.isStatic) this.force.y -= this.mass * simulation.g;
+                if (!(m.isHolding && m.holdingTarget === this) && !this.isStatic) this.force.y -= this.mass * simulation.g;
                 //drain energy
                 if (m.energy > this.drain) {
                     m.energy -= this.drain
@@ -4680,7 +4716,7 @@ const b = {
                 }
                 if (this.endCycle - 60 < simulation.cycle) {
                     this.do = function () {
-                        if (m.holdingTarget !== this && !this.isStatic) this.force.y -= this.mass * simulation.g;
+                        if (!(m.isHolding && m.holdingTarget === this) && !this.isStatic) this.force.y -= this.mass * simulation.g;
                     } //no laser, no spin
                 }
             },
@@ -4728,6 +4764,16 @@ const b = {
                     for (let i = bubbleStart; i < bubbles.length; i++) bubbles[i].radius *= this.childScale
                 }
                 return result
+            },
+            needlesPerBurst: 15, //instead of 22 nails, needles hit harder and pierce, about 1.65x damage
+            sentryNeedleCost: 1.4, //sentry needles use more shots and fire slower than nails by this much
+            fireNails(num, speed, range, damage) {
+                const shoot = tech.isNeedles ? velocity => {
+                    const angle = Math.atan2(velocity.y, velocity.x)
+                    const offset = 37.5 * tech.bulletSize * this.childScale //half a needle, so its tail doesn't start in the wall this mine is stuck to
+                    b.needle(angle, { x: this.position.x + offset * Math.cos(angle), y: this.position.y + offset * Math.sin(angle) })
+                } : undefined
+                return this.fireChildren(() => b.targetedNail(this.position, num, speed, range, damage, this, shoot))
             },
             onPickUp() {
                 if (this.isStatic) {
@@ -4779,12 +4825,12 @@ const b = {
                     } else if (tech.isSuperMine) {
                         this.fireChildren(() => b.targetedBall(this.position, 22 + 2 * tech.extraSuperBalls, undefined, undefined, undefined, this))
                     } else {
-                        this.fireChildren(() => b.targetedNail(this.position, 22, 40 + 10 * Math.random(), 1200, 2.2, this))
+                        this.fireNails(tech.isNeedles ? this.needlesPerBurst : 22, 40 + 10 * Math.random(), 1200, 2.2)
                     }
                 }
             },
             tryStick() {
-                if (!this.canStick || this.isStatic || m.holdingTarget === this) return false
+                if (!this.canStick || this.isStatic || (m.isHolding && m.holdingTarget === this)) return false
                 const collide = Matter.Query.collides(this, map)
                 if (collide.length > 0) {
                     const surfaceOf = hit => hit.parentA === this ? hit.parentB : hit.parentA
@@ -4815,7 +4861,7 @@ const b = {
                                         let wait = 6 //game cycles
                                         simulation.ephemera.push({
                                             do() {
-                                                if (!body.includes(mine) || mine === m.holdingTarget || !mine.isStatic) { //mine is gone or picked up
+                                                if (!body.includes(mine) || (m.isHolding && mine === m.holdingTarget) || !mine.isStatic) { //mine is gone or picked up
                                                     simulation.removeEphemera(this)
                                                 } else if (--wait < 0) {
                                                     simulation.removeEphemera(this)
@@ -4839,7 +4885,7 @@ const b = {
                 return false
             },
             do() {
-                if (m.holdingTarget === this) return
+                if (m.isHolding && m.holdingTarget === this) return
                 if (!this.tryStick()) {
                     if (this.speed < 1 && this.angularSpeed < 0.01) this.stillCount++
                     if (this.stillCount > 25) {
@@ -4875,7 +4921,8 @@ const b = {
                                     ) {
                                         if (tech.isStun) b.AoEStunEffect(this.position, this.range + mob[i].radius + random); //AoEStunEffect(where, range, cycles = 90 + 60 * Math.random()) {
                                         if (tech.isMineSentry) {
-                                            this.lookFrequency = Math.floor(5 + 7 * b.fireCDscale + 10 * (tech.isOneSuperBall && tech.isSuperMine) + Math.floor(2 * Math.random()))
+                                            const isNeedles = tech.isNeedles && !tech.isFoamMine && !tech.isSuperMine
+                                            this.lookFrequency = Math.floor((5 + 7 * b.fireCDscale + 10 * (tech.isOneSuperBall && tech.isSuperMine) + Math.floor(2 * Math.random())) * (isNeedles ? this.sentryNeedleCost : 1))
                                             // this.endCycle = Infinity
                                             this.shots = tech.sentryAmmo
                                             this.do = function () { //overwrite the do method for this mine
@@ -4893,7 +4940,7 @@ const b = {
                                                             if (Math.random() < 0.33) this.fireChildren(() => b.targetedBall(this.position, 1, 42 + 12 * Math.random(), 1200, false, this))
                                                         }
                                                     } else {
-                                                        this.shots -= this.fireChildren(() => b.targetedNail(this.position, 1, 45 + 5 * Math.random(), 1100, 2.3, this))
+                                                        this.shots -= (tech.isNeedles ? this.sentryNeedleCost : 1) * this.fireNails(1, 45 + 5 * Math.random(), 1100, 2.3)
                                                     }
                                                     if (this.shots < 0) this.endCycle = 0
                                                     if (!(simulation.cycle % (this.lookFrequency * 6))) {
@@ -7314,9 +7361,25 @@ const b = {
             const velocity = Vector.mult(Vector.normalise(Vector.sub(where, who.position)), speed)
             velocity.y -= Math.abs(who.position.x - closestMob.position.x) / 150; //gives an arc, but not a good one
             Matter.Body.setVelocity(who, velocity);
+            if (tech.isBlockAttract) b.magnetizeBlock(who)
         }
     },
-    targetedNail(position, num = 1, speed = 40 + 10 * Math.random(), range = 1200, damage = 1.4, ignoreBody = null) {
+    magnetizeBlock(block) { //remanence tech: a launched block curves toward mobs for 1 second
+        const isAttracted = block.attractCycle > simulation.cycle
+        block.attractCycle = simulation.cycle + 60
+        if (isAttracted) return //already curving, it just lasts longer now
+        simulation.ephemera.push({
+            do() {
+                if (!tech.isBlockAttract || block.attractCycle <= simulation.cycle || (m.isHolding && block === m.holdingTarget) || block.isStatic || !body.includes(block)) {
+                    block.attractCycle = 0
+                    simulation.removeEphemera(this)
+                } else if (!m.isTimeDilated) {
+                    b.attractToMob(block, 1000, 600, false)
+                }
+            }
+        })
+    },
+    targetedNail(position, num = 1, speed = 40 + 10 * Math.random(), range = 1200, damage = 1.4, ignoreBody = null, shoot = velocity => b.nail(position, velocity, damage)) {
         let shotsFired = 0
         const targets = [] //target nearby mobs
         const blocks = ignoreBody ? body.filter(who => who !== ignoreBody) : body
@@ -7340,14 +7403,14 @@ const b = {
                     x: targets[index].x + SPREAD * (Math.random() - 0.5),
                     y: targets[index].y + SPREAD * (Math.random() - 0.5)
                 }
-                b.nail(position, Vector.mult(Vector.normalise(Vector.sub(WHERE, position)), speed), damage)
+                shoot(Vector.mult(Vector.normalise(Vector.sub(WHERE, position)), speed))
                 shotsFired++
             } else { // aim in random direction
                 const ANGLE = 2 * Math.PI * Math.random()
-                b.nail(position, {
+                shoot({
                     x: speed * Math.cos(ANGLE),
                     y: speed * Math.sin(ANGLE)
-                }, damage)
+                })
                 shotsFired++
             }
         }
@@ -7674,6 +7737,7 @@ const b = {
             this.endCycle = simulation.cycle + lifetime;
             this.isFollowingNeedle = false;
             this.do = needleDo;
+            this.from = { x: this.position.x, y: this.position.y };
             delete this.followPlayer;
             simulation.ephemera.push({
                 name: "needle trail",
@@ -7702,6 +7766,33 @@ const b = {
         };
         return shot;
     },
+    needleSink(needle) { //needles don't collide with the map, so if one went into it since last cycle put it back with only its tip in, returns true if it's in the map
+        const { position, from } = needle
+        const isMoved = Math.hypot(position.x - from.x, position.y - from.y) > 5 + 1.2 * needle.speed //like by a portal
+        const half = Vector.mult(Vector.sub(needle.vertices[1], needle.vertices[0]), 0.5) //also works for enlarged mine needles
+        const tail = Vector.sub(isMoved ? position : from, half)
+        const tip = Vector.add(position, half)
+        from.x = position.x
+        from.y = position.y
+        if (!Matter.Query.rayAny(map, tail, tip)) return false
+        if (Matter.Query.point(map, tail).length) { //it started inside
+            if (!Matter.Query.point(map, tip).length) {
+                const exit = vertexCollision(tip, tail, [map]) //exposed part is from the wall face to the tip
+                needle.mapFrom = exit.who ? { x: exit.x, y: exit.y } : null
+                needle.mapHit = exit.who ? { x: tip.x, y: tip.y } : null
+            } else {
+                needle.mapFrom = needle.mapHit = null
+            }
+            return true
+        }
+        const hit = vertexCollision(tail, tip, [map])
+        if (hit.who) {
+            needle.mapFrom = null
+            needle.mapHit = { x: hit.x, y: hit.y }
+            Matter.Body.setPosition(needle, Vector.sub(hit, Vector.mult(half, 0.7 * (1 - Math.random()))))
+        }
+        return true
+    },
     needle(angle = m.angle, where = null, speed = 90) {
         const me = bullet.length;
         const x = where ? where.x : m.pos.x + 40 * Math.cos(m.angle)
@@ -7710,10 +7801,16 @@ const b = {
         Matter.Body.setDensity(bullet[me], 0.00001); //0.001 is normal
         bullet[me].immuneList = []
         bullet[me].dmg = 6
-        const hitMobs = (needle, whom) => {
+        bullet[me].from = { x, y } //where it was last cycle
+        const hitMobs = (needle, whom, stuck = false) => {
             for (let i = 0, len = whom.length; i < len; i++) {
                 const who = whom[i].bodyA === needle ? whom[i].bodyB : whom[i].bodyA
                 if (who && who.mob) {
+                    if (stuck) { //the buried tip can extend past a thin wall
+                        const [a, , , d] = needle.vertices
+                        const from = needle.mapFrom || { x: (a.x + d.x) / 2, y: (a.y + d.y) / 2 }
+                        if (!needle.mapHit || !Matter.Query.rayAny([who], from, needle.mapHit, Math.hypot(a.x - d.x, a.y - d.y))) continue
+                    }
                     let immune = false
                     for (let j = 0; j < needle.immuneList.length; j++) { //check if this needle has hit this mob already
                         if (needle.immuneList[j] === who.id) {
@@ -7793,10 +7890,10 @@ const b = {
             bullet[me].endCycle = simulation.cycle + 100;
             bullet[me].collisionFilter.mask = tech.isShieldPierce ? cat.body : cat.body | cat.mobShield
             bullet[me].do = function () {
+                this.isInMap = b.needleSink(this) //before mobs, so it doesn't hit one on the far side of a wall
                 const whom = Matter.Query.collides(this, mob)
-                if (whom.length && this.speed > 20) { //if touching a mob
-                    hitMobs(this, whom)
-                } else if (Matter.Query.collides(this, map).length) { //stick in walls
+                if (whom.length && this.speed > 20) hitMobs(this, whom, this.isInMap)
+                if (this.isInMap) { //stick in walls
                     this.collisionFilter.mask = 0;
                     Matter.Body.setAngularVelocity(this, 0)
                     Matter.Body.setVelocity(this, {
@@ -7810,7 +7907,7 @@ const b = {
                         b.iceIX(5 + 5 * Math.random(), 2 * Math.PI * Math.random(), this.position) // iceIX(speed = 0, dir = m.angle + Math.PI * 2 * Math.random(), where = { x: m.pos.x + 30 * Math.cos(m.angle), y: m.pos.y + 30 * Math.sin(m.angle) }) {
                         if (0.5 < Math.random()) b.iceIX(5 + 5 * Math.random(), 2 * Math.PI * Math.random(), this.position)
                     }
-                } else if (this.speed < 30) {
+                } else if (!whom.length && this.speed < 30) {
                     this.force.y += this.mass * 0.001; //no gravity until it slows down to improve aiming
                 }
                 if (tech.isNailAttract) b.attractToMob(this)
@@ -7828,7 +7925,7 @@ const b = {
             bullet[me].do = function () {
                 const hits = this.immuneList.length
                 needleDo.call(this)
-                if (this.immuneList.length > hits || (!tech.isNeedleTunnel && Matter.Query.collides(this, map).length)) this.endCycle = 0 //nanowires still tunnel through the map
+                if (this.immuneList.length > hits || (!tech.isNeedleTunnel && this.isInMap)) this.endCycle = 0 //nanowires still tunnel through the map
             }
         }
         Matter.Body.setVelocity(bullet[me], {
@@ -9685,7 +9782,9 @@ const b = {
                                 coolDown();
                                 if (isTimedShot) tech.shotgunTimingEndCycle = m.fireCDcycle; //semi-automatic damage lasts until the cooldown after the last repeater shot
                                 b.muzzleFlash(35);
+                                const start = bullet.length
                                 chooseBulletType();
+                                b.muzzleCheck(start)
                             }
                         }
                     })
@@ -10066,7 +10165,9 @@ const b = {
                             }
                             if (m.isTimeDilated) return
                             count++
+                            const start = bullet.length
                             if (!(count % launchDelay)) fireMissile()
+                            b.muzzleCheck(start)
                             if (totalMissiles < 1 || !m.alive) simulation.removeEphemera(this)
                         }
                     })
@@ -10834,7 +10935,7 @@ const b = {
                 } else if (tech.isSuperMine) {
                     return `<strong>super ball${suffix}</strong>`
                 } else {
-                    return `<strong>nail${suffix}</strong>`
+                    return `<strong>${tech.isNeedles ? "needle" : "nail"}${suffix}</strong>`
                 }
             },
             charge: 0,
@@ -10891,6 +10992,7 @@ const b = {
                 }
                 if (tech.isStaticBlock && !mine.isImmutable) mine.isStatic = true
                 if (tech.isAddBlockMass && !mine.isInvulnerable && !mine.isImmutable && m.growThrownBlock) m.growThrownBlock(mine)
+                if (tech.isBlockAttract) b.magnetizeBlock(mine)
                 if (tech.isGroupThrow && m.groupThrowRelease) m.groupThrowRelease(mine, charge)
                 const elapsed = Math.max(0, m.cycle - this.chargeStartCycle)
                 const period = Math.floor(48 * b.fireCDscale) //0.75x of the original 36-cycle fire rate

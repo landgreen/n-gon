@@ -21,8 +21,11 @@ const levelData = {
             ],
         })
     },
-    clearHash(data) { //renaming a level preserves its clear
-        return String(Math.hash(JSON.stringify({ ...data, name: "" })))
+    clearHash(data) { //renaming a level or changing how it's tested preserves its clear
+        return String(Math.hash(JSON.stringify({ ...data, name: "", testLevelsCleared: undefined })))
+    },
+    testLevelsCleared(data) { //level.levelsCleared in the editor and its tests, a training level is always played at 1, see level.start()
+        return data.isTraining ? 1 : data.testLevelsCleared
     },
     normalize(data) { //fills in anything missing, so the rest of the code can trust the data
         if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("expected level data")
@@ -41,6 +44,8 @@ const levelData = {
         if (!Array.isArray(data.mobVeto)) data.mobVeto = []
         data.loadout = levelData.normalizeLoadout(data.loadout)
         if (data.mobTier === undefined) data.mobTier = null //a training level's tier, "1" to "5", checkValues() below makes anything else null
+        const testLevelsCleared = Math.round(Number(data.testLevelsCleared))
+        data.testLevelsCleared = testLevelsCleared >= 1 ? Math.min(13, testLevelsCleared) : 5 //a progression level's test depth, 13 is a run's last level, only the editor uses it
         delete data.level //removed training-level setting, mobTier sets training difficulty instead
         data.isTraining = data.isTraining !== false //a training level unless it's a progression level, see level.isTrainingLevel() and the info box's training | progression
         data.elements = Array.isArray(data.elements) ? data.elements.filter(el => el && typeof el === "object" && typeof el.type === "string" && /^\w+$/.test(el.type)) : [] //a type is a name, the editor shows it
@@ -60,6 +65,11 @@ const levelData = {
                 el.gate = "timer"
             }
             if (el.type === "bezier") levelData.bezierToPath(el) //the path's curves do it now
+            if (el.type === "drip") { //an older save's falls from one spot, up to 40 cycles late
+                if (el.x2 === undefined) el.x2 = el.x
+                if (el.periodMax === undefined) el.periodMax = Number(el.period) + 40
+            }
+            if (el.type === "slime" && el.isFloating === undefined) el.isFloating = false //blocks sank in an older save's
             if (el.type === "block") delete el.carryPlayer //every heavy enough block carries the player now, see m.carryOnBlock()
             if ("turned" in el) { //how far a shape or path has been turned, for the angle box, see levelElements.turnOf()
                 const turned = typeof el.turned === "number" && Number.isFinite(el.turned) ? levelElements.wrapTurn(el.turned) : 0
@@ -86,7 +96,7 @@ const levelData = {
             if (el.type === "namedMob" && !levelElements.mobNames().includes(el.name)) el.name = "starter"
             if ("veto" in el && !Array.isArray(el.veto)) el.veto = []
             const point = value => Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
-            for (const key of ["vertices", "spots"]) {
+            for (const key of ["vertices", "spots", "over"]) {
                 if (el[key] !== undefined && (!Array.isArray(el[key]) || !el[key].every(point))) throw new Error(`${el.type} #${el.id}: ${key} must be a list of coordinate pairs`)
             }
             if (el.vertices && el.vertices.length < (el.type === "path" ? 2 : 3)) throw new Error(`${el.type} #${el.id}: too few vertices`)
@@ -98,6 +108,11 @@ const levelData = {
                 if (runs && runs.options && runs.options.includes("on")) el.runs = el.runs === "while on" ? "on" : "off"
             }
             if (type) levelElements.checkValues(el, type.props, type.defaults()) //export writes settings into javascript, so each has to be its kind
+            if (el.type === "joint" && el.min > el.max) [el.min, el.max] = [el.max, el.min]
+            if (el.type === "drip") {
+                if (el.x2 < el.x) [el.x, el.x2] = [el.x2, el.x]
+                if (el.periodMax < el.period) el.periodMax = el.period
+            }
             if (el.edited) levelData.normalizeEdited(el)
         }
         levelElements.checkValues(data, levelElements.level.props.filter(prop => prop.key !== "name"), defaults)
@@ -519,7 +534,7 @@ const levelData = {
         })
     },
     mark() { //how long the lists are, made() is what was added since
-        return { map: map.length, body: body.length, cons: cons.length, consBB: consBB.length, composite: composite.length, constraints: engine.world.constraints.length }
+        return { map: map.length, body: body.length, cons: cons.length, consBB: consBB.length, composite: composite.length, constraints: engine.world.constraints.length, belts: level.belts.length }
     },
     made(start) {
         return {
@@ -529,6 +544,7 @@ const levelData = {
             consBB: consBB.slice(start.consBB),
             composite: composite.slice(start.composite),
             constraints: engine.world.constraints.slice(start.constraints),
+            belts: level.belts.slice(start.belts),
         }
     },
     authorLog: data => `<strong>${levelData.escape(data.name)}</strong> by <span class='color-var'>${levelData.escape(data.author.trim())}</span>`, //what community levels log when they load, the author is plain text
@@ -543,6 +559,7 @@ const levelData = {
         document.body.style.backgroundColor = data.background
         color.map = data.mapColor
         color.block = data.blockColor
+        color.rope = data.ropeColor
         simulation.g = simulation.gDefault * data.gravity
         level.fallMode = data.fall === "sky" ? "start" : ""
         const isSight = data.isLineOfSight && (!levelEditor.isActive || levelEditor.isTesting || levelEditor.isFullTest) //while editing it would hide the level, so only quick test and full test show it
@@ -801,17 +818,26 @@ const levelData = {
             const index = list.indexOf(who)
             if (index !== -1) list.splice(index, 1)
         }
+        for (const who of runtime.maps) who.isOutOfMap = true //so wrapped ropes let go of deleted or hidden map pieces
         for (const who of runtime.bodies.concat(runtime.maps)) {
             if (m.holdingTarget === who) m.drop()
             if (lastTouchedBlock === who) lastTouchedBlock = null
+            level.pushes.delete(who)
             Composite.remove(engine.world, who)
             removeFrom(body, who)
             removeFrom(map, who)
         }
+        for (const belt of runtime.belts) removeFrom(level.belts, belt)
         for (const who of runtime.cons) removeFrom(cons, who)
         for (const who of runtime.consBB) removeFrom(consBB, who)
         for (const who of runtime.composite) removeFrom(composite, who)
-        for (const who of runtime.cons.concat(runtime.consBB, runtime.composite, runtime.constraints)) Composite.remove(engine.world, who)
+        for (const who of runtime.cons.concat(runtime.consBB, runtime.composite, runtime.constraints)) {
+            if (who.isJoint) {
+                who.isBroken = true
+                if (who.bodyB?.winches) who.bodyB.winches.all = who.bodyB.winches.all.filter(entry => entry.rope !== who)
+            }
+            Composite.remove(engine.world, who)
+        }
         if (runtime.remove) runtime.remove()
     },
     rebuild(ids) { //rebuild elements after they change, ids that aren't in the data anymore are just removed, "all" rebuilds everything
@@ -822,8 +848,13 @@ const levelData = {
         for (const el of data.elements) { //a buzzsaw switches between follower and physics body when a constraint is added or removed
             if (el.type === "buzzsaw" && Boolean(levelData.runtimes.get(el.id)?.composite?.length) !== levelElements.isConstrained(el, data)) changed.add(el.id)
         }
-        for (const el of data.elements) {
-            if (levelElements.types[el.type]?.rebuildWithRefs && levelElements.refKeys(el).some(key => changed.has(el[key]))) changed.add(el.id)
+        for (let size = 0; size !== changed.size;) { //until nothing new turns up, a machine of jointed blocks rebuilds together
+            size = changed.size
+            for (const el of data.elements) {
+                const type = levelElements.types[el.type]
+                if (type?.rebuildWithRefs && levelElements.holdKeys(el).some(key => changed.has(el[key]))) changed.add(el.id)
+                if (type?.rebuildsHeld && changed.has(el.id)) for (const key of levelElements.holdKeys(el)) if (el[key] && !levelElements.isRopeMob(el[key], data)) changed.add(el[key]) //a joint is made where its blocks start, so they go back there
+            }
         }
         const elements = new Map(data.elements.map(el => [el.id, el]))
         const order = new Map(levelData.inBuildOrder(data).map((el, i) => [el.id, i]))
@@ -839,6 +870,7 @@ const levelData = {
             const el = elements.get(id)
             if (!el) continue
             const runtime = levelData.build(el, true)
+            if (old?.mob) runtime.mob = old.mob //mobs only spawn when the level loads, its rope can still find it
             if (runtime.maps.length) isMapChanged = true
             levelData.runtimes.set(id, runtime)
         }
@@ -865,6 +897,7 @@ const levelData = {
     store: {
         prefix: "localLevel:",
         versionPrefix: "localLevelVersions:", //each level's saved versions, the editor's history menu, see levelEditor.saveVersion()
+        viewPrefix: "localLevelView:", //what the editor's explorer hides and locks in each level, see levelEditor.saveExplorerView()
         indexKey: "localLevels", //{ names: [], recent: "" }
         levels: null, //name: data, loaded on first use
         recent: "", //the level the editor opened last
@@ -1002,6 +1035,7 @@ const levelData = {
             delete levelData.store.levels[name]
             levelData.store.write(levelData.store.prefix + name, null)
             levelData.store.write(levelData.store.versionPrefix + name, null)
+            levelData.store.write(levelData.store.viewPrefix + name, null)
             if (levelData.store.recent === name) levelData.store.recent = ""
             levelData.store.saveIndex()
             levelData.store.sync()
@@ -1025,8 +1059,10 @@ const levelData = {
                 return false
             }
             levelData.store.write(levelData.store.prefix + oldName, null) //only once the new name is saved and listed
-            const versions = levelData.store.read(levelData.store.versionPrefix + oldName)
-            if (versions && levelData.store.write(levelData.store.versionPrefix + newName, versions)) levelData.store.write(levelData.store.versionPrefix + oldName, null) //they're only backups, a failure keeps them under the old name
+            for (const prefix of [levelData.store.versionPrefix, levelData.store.viewPrefix]) { //only backups and what the explorer hides, a failure keeps them under the old name
+                const value = levelData.store.read(prefix + oldName)
+                if (value && levelData.store.write(prefix + newName, value)) levelData.store.write(prefix + oldName, null)
+            }
             levelData.store.sync()
             levelData.store.renameInPool(oldName, newName)
             return true
